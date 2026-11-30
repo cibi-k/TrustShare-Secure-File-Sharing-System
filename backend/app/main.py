@@ -2,14 +2,53 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.core.database import engine, Base
+from app.core.database import engine, Base, SessionLocal
+from app.core.security import get_password_hash
 from app.models import *  # Import all models to ensure schema registration
+from app.models.user import User
 from app.api.v1.router import api_router
+
+def seed_demo_accounts():
+    """Seeds guaranteed working demonstration credentials for Milestone 1 presentation."""
+    db = SessionLocal()
+    try:
+        demo_accounts = [
+            ("intern@trustshare.io", "Cibi K (Intern)", "UserPassword123!", "User"),
+            ("admin@trustshare.io", "Admin Security Lead", "AdminPassword123!", "Admin"),
+            ("guest@trustshare.io", "Guest Auditor", "GuestPassword123!", "Guest")
+        ]
+        for email, full_name, password, role in demo_accounts:
+            existing = db.query(User).filter(User.email == email).first()
+            if not existing:
+                u = User(
+                    email=email,
+                    full_name=full_name,
+                    hashed_password=get_password_hash(password),
+                    role=role,
+                    storage_quota_bytes=settings.DEFAULT_STORAGE_QUOTA_BYTES,
+                    storage_used_bytes=0,
+                    is_active=True
+                )
+                db.add(u)
+            else:
+                # Ensure password hash is fresh and matched
+                existing.hashed_password = get_password_hash(password)
+                existing.role = role
+                existing.is_active = True
+                db.add(existing)
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        print(f"Demo account seeding notice: {e}")
+    finally:
+        db.close()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Ensure all tables are created on startup
     Base.metadata.create_all(bind=engine)
+    # Seed demonstration credentials
+    seed_demo_accounts()
     yield
 
 app = FastAPI(
