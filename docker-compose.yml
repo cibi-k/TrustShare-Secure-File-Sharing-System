@@ -1,0 +1,104 @@
+version: '3.8'
+
+services:
+  # ---------------------------------------------------
+  # 1. PostgreSQL Relational Database
+  # ---------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: trustshare_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: trustshare_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------
+  # 2. MongoDB Document Database
+  # ---------------------------------------------------
+  mongodb:
+    image: mongo:7.0
+    container_name: trustshare_mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------
+  # 3. Redis In-Memory Cache & Session Store
+  # ---------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: trustshare_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------
+  # 4. FastAPI Backend API Server
+  # ---------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: trustshare_backend
+    restart: always
+    environment:
+      - DATABASE_URL=postgresql+psycopg2://postgres:postgrespassword@postgres:5432/trustshare_db
+      - MONGODB_URL=mongodb://mongodb:27017
+      - MONGODB_DB_NAME=trustshare_logs
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=trustshare_docker_secure_key_2026
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend_storage:/app/storage_root
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ---------------------------------------------------
+  # 5. React Frontend Client
+  # ---------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: trustshare_frontend
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  mongodb_data:
+  redis_data:
+  backend_storage:
