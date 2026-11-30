@@ -1,0 +1,139 @@
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+from sqlalchemy import or_
+from app.core.database import get_db, check_relational_connection
+from app.core.mongodb import check_mongodb_connection
+from app.core.redis_client import check_redis_connection
+from app.models.file import File
+from app.models.folder import Folder
+from app.models.user import User
+from app.models.audit import AuditLog
+from app.services.auth_service import get_current_user
+
+router = APIRouter()
+
+@router.get("/stats")
+def get_dashboard_stats(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Computes all analytical metrics required for the TrustShare Dashboard:
+    - Total active files
+    - Storage usage vs quota
+    - Breakdown by category
+    - Recent file records
+    - User audit trail / recent activity
+    - Multi-database connectivity status
+    """
+    # Active files query
+    active_files_q = db.query(File).filter(File.owner_id == current_user.id, File.is_trashed == False)
+    total_files = active_files_q.count()
+
+    # Category counts
+    docs_count = active_files_q.filter(or_(
+        File.mime_type.ilike("%pdf%"),
+        File.mime_type.ilike("%word%"),
+        File.mime_type.ilike("%document%"),
+        File.mime_type.ilike("%sheet%"),
+        File.mime_type.ilike("%presentation%"),
+        File.mime_type.ilike("%text%"),
+        File.original_name.ilike("%.doc%"),
+        File.original_name.ilike("%.xls%"),
+        File.original_name.ilike("%.ppt%"),
+        File.original_name.ilike("%.txt")
+    )).count()
+
+    images_count = active_files_q.filter(File.mime_type.ilike("image/%")).count()
+    media_count = active_files_q.filter(or_(File.mime_type.ilike("audio/%"), File.mime_type.ilike("video/%"))).count()
+    archives_count = active_files_q.filter(or_(
+        File.mime_type.ilike("%zip%"),
+        File.mime_type.ilike("%tar%"),
+        File.mime_type.ilike("%rar%"),
+        File.original_name.ilike("%.zip"),
+        File.original_name.ilike("%.tar%"),
+        File.original_name.ilike("%.gz")
+    )).count()
+    code_count = active_files_q.filter(or_(
+        File.mime_type.ilike("%javascript%"),
+        File.mime_type.ilike("%json%"),
+        File.mime_type.ilike("%python%"),
+        File.mime_type.ilike("%html%"),
+        File.original_name.ilike("%.py"),
+        File.original_name.ilike("%.js"),
+        File.original_name.ilike("%.ts"),
+        File.original_name.ilike("%.json"),
+        File.original_name.ilike("%.html"),
+        File.original_name.ilike("%.css")
+    )).count()
+
+    other_count = max(0, total_files - (docs_count + images_count + media_count + archives_count + code_count))
+
+    # Storage percentage calculation
+    quota = current_user.storage_quota_bytes or (1024 * 1024 * 1024)
+    used = current_user.storage_used_bytes or 0
+    used_percentage = min(100.0, round((used / quota) * 100, 2)) if quota > 0 else 0.0
+
+    # Recent 6 files
+    recent_files = active_files_q.order_by(File.created_at.desc()).limit(6).all()
+
+    # Recent 8 audit activities
+    recent_logs = (
+        db.query(AuditLog)
+        .filter(AuditLog.user_id == current_user.id)
+        .order_by(AuditLog.created_at.desc())
+        .limit(8)
+        .all()
+    )
+
+    activities = [
+        {
+            "id": log.id,
+            "action": log.action,
+            "details": log.details,
+            "timestamp": log.created_at.isoformat() if log.created_at else None
+        }
+        for log in recent_logs
+    ]
+
+    # Database connectivity snapshot
+    database_status = {
+        "postgresql_relational": check_relational_connection().get("status"),
+        "mongodb_document": check_mongodb_connection().get("status"),
+        "redis_cache": check_redis_connection().get("status")
+    }
+
+    return {
+        "user": {
+            "full_name": current_user.full_name,
+            "email": current_user.email,
+            "role": current_user.role
+        },
+        "storage": {
+            "used_bytes": used,
+            "quota_bytes": quota,
+            "used_percentage": used_percentage,
+            "total_files": total_files
+        },
+        "categories": {
+            "documents": docs_count,
+            "images": images_count,
+            "media": media_count,
+            "archives": archives_count,
+            "code": code_count,
+            "other": other_count
+        },
+        "recent_files": [
+            {
+                "id": f.id,
+                "name": f.original_name,
+                "size_bytes": f.file_size_bytes,
+                "mime_type": f.mime_type,
+                "is_starred": f.is_starred,
+                "created_at": f.created_at.isoformat() if f.created_at else None
+            }
+            for f in recent_files
+        ],
+        "recent_activities": activities,
+        "database_status": database_status
+    }

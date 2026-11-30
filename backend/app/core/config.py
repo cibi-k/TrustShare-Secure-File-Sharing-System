@@ -1,0 +1,61 @@
+import os
+from typing import List
+from pydantic_settings import BaseSettings
+
+class Settings(BaseSettings):
+    PROJECT_NAME: str = "TrustShare"
+    VERSION: str = "1.0.0"
+    API_V1_STR: str = "/api/v1"
+    
+    # Security & JWT
+    SECRET_KEY: str = "trustshare_development_super_secret_jwt_key_2026_change_in_production"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 Hours
+    
+    # 1. Relational Database (PostgreSQL / SQLite fallback)
+    # Default is SQLite for reliable zero-config testing & offline evaluations.
+    # Set DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/trustshare_db in .env for PostgreSQL.
+    DATABASE_URL: str = "sqlite:///./trustshare.db"
+
+    # 2. Document Database (MongoDB for Activity Logs & Security Audits)
+    MONGODB_URL: str = "mongodb://localhost:27017"
+    MONGODB_DB_NAME: str = "trustshare_logs"
+    MONGODB_ENABLED: bool = True
+
+    # 3. In-Memory Cache & Session Store (Redis)
+    REDIS_URL: str = "redis://localhost:6379/0"
+    REDIS_ENABLED: bool = True
+    
+    # Storage Engine Configuration
+    STORAGE_TYPE: str = "local"  # "local" | "s3" | "azure"
+    LOCAL_STORAGE_DIR: str = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "..", "storage_root")
+    )
+    MAX_FILE_SIZE_BYTES: int = 50 * 1024 * 1024  # 50 MB
+    DEFAULT_STORAGE_QUOTA_BYTES: int = 1 * 1024 * 1024 * 1024  # 1 GB per user
+    
+    # Allowed File Extensions for Secure Uploads (Security Task 7)
+    ALLOWED_EXTENSIONS: List[str] = [
+        ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+        ".txt", ".csv", ".json", ".xml", ".html", ".css", ".js", ".ts", ".py",
+        ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp",
+        ".mp3", ".wav", ".mp4", ".mov", ".mkv",
+        ".zip", ".tar", ".gz", ".7z", ".rar"
+    ]
+
+    # CORS Origins for Frontend Integration
+    CORS_ORIGINS: List[str] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
+
+    class Config:
+        env_file = ".env"
+        case_sensitive = True
+
+settings = Settings()
+
+# Ensure local storage directory exists
+os.makedirs(settings.LOCAL_STORAGE_DIR, exist_ok=True)

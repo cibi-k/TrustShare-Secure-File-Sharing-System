@@ -1,0 +1,198 @@
+# TrustShare – RESTful API Documentation
+**Infosys Springboard Internship Program**  
+**API Version:** `v1`  
+**Base URL:** `http://localhost:8000/api/v1`  
+**Authentication:** HTTP Bearer Token (`Authorization: Bearer <JWT_ACCESS_TOKEN>`)  
+**Interactive Swagger UI:** `http://localhost:8000/docs`  
+**ReDoc Documentation:** `http://localhost:8000/redoc`  
+
+---
+
+## 1. Authentication Endpoints (`/api/v1/auth`)
+
+### 1.1 Register User
+* **Method:** `POST /api/v1/auth/register`
+* **Access:** Public
+* **Request Body:**
+```json
+{
+  "full_name": "Alex Morgan",
+  "email": "alex.intern@trustshare.io",
+  "password": "SecurePassword123!",
+  "role": "User"
+}
+```
+* **Response (201 Created):**
+```json
+{
+  "id": "e4d76508-3a1b-4c2d-9e5f-1a2b3c4d5e6f",
+  "email": "alex.intern@trustshare.io",
+  "full_name": "Alex Morgan",
+  "role": "User",
+  "storage_quota_bytes": 1073741824,
+  "storage_used_bytes": 0,
+  "is_active": true,
+  "created_at": "2026-11-30T15:00:00Z",
+  "updated_at": "2026-11-30T15:00:00Z"
+}
+```
+
+### 1.2 User Login
+* **Method:** `POST /api/v1/auth/login`
+* **Access:** Public
+* **Request Body:**
+```json
+{
+  "email": "alex.intern@trustshare.io",
+  "password": "SecurePassword123!"
+}
+```
+* **Response (200 OK):**
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type": "bearer",
+  "user": {
+    "id": "e4d76508-3a1b-4c2d-9e5f-1a2b3c4d5e6f",
+    "email": "alex.intern@trustshare.io",
+    "full_name": "Alex Morgan",
+    "role": "User",
+    "storage_quota_bytes": 1073741824,
+    "storage_used_bytes": 0,
+    "is_active": true
+  }
+}
+```
+
+### 1.3 Get Current User Profile
+* **Method:** `GET /api/v1/auth/me`
+* **Access:** Authenticated (Bearer Token)
+* **Response (200 OK):** Current user object with active storage usage.
+
+### 1.4 User Logout
+* **Method:** `POST /api/v1/auth/logout`
+* **Access:** Authenticated
+* **Response (200 OK):** `{"message": "Logged out successfully"}`
+
+### 1.5 List All Users (Admin Governance)
+* **Method:** `GET /api/v1/auth/users`
+* **Access:** Admin Role Only (`require_admin`)
+* **Response (200 OK):** Array of all registered user entities.
+
+---
+
+## 2. File Management Endpoints (`/api/v1/files`)
+
+### 2.1 Secure File Upload
+* **Method:** `POST /api/v1/files/upload`
+* **Access:** Authenticated (Restricted for Guests)
+* **Content-Type:** `multipart/form-data`
+* **Form Parameters:**
+  - `file`: Binary file stream (Max: 50 MB, allowed formats).
+  - `folder_id` *(Optional)*: Target folder UUID.
+* **Response (201 Created):**
+```json
+{
+  "id": "f8837af7-61f7-70c2-9a3b-2c4d5e6f7a8b",
+  "owner_id": "e4d76508-3a1b-4c2d-9e5f-1a2b3c4d5e6f",
+  "folder_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+  "filename": "70c24cb1075b4e47a2dbdc74775aea15.txt",
+  "original_name": "milestone1_spec.txt",
+  "mime_type": "text/plain",
+  "file_size_bytes": 93,
+  "file_hash": "2efb967b10241da2d123456789abcdef0123456789abcdef0123456789abcdef",
+  "is_starred": false,
+  "is_trashed": false,
+  "created_at": "2026-11-30T15:02:30Z",
+  "updated_at": "2026-11-30T15:02:30Z"
+}
+```
+
+### 2.2 List Files
+* **Method:** `GET /api/v1/files/`
+* **Access:** Authenticated
+* **Query Parameters:**
+  - `folder_id` *(string, optional)*: Filter by folder UUID or `"root"`.
+  - `category` *(string, optional)*: `"documents"`, `"images"`, `"media"`, `"archives"`, `"code"`.
+  - `search` *(string, optional)*: Search substring against file names.
+  - `is_starred` *(boolean, optional)*: Filter starred assets.
+  - `is_trashed` *(boolean, optional, default: false)*: Trash bin toggle.
+
+### 2.3 Download Authentic File
+* **Method:** `GET /api/v1/files/{file_id}/download`
+* **Access:** Authenticated
+* **Response (200 OK):** Binary file stream with `Content-Disposition: attachment; filename="<original_name>"`.
+
+### 2.4 Update File Metadata
+* **Method:** `PATCH /api/v1/files/{file_id}`
+* **Access:** Authenticated (Restricted for Guests)
+* **Request Body:**
+```json
+{
+  "original_name": "renamed_report.pdf",
+  "folder_id": "target_folder_uuid",
+  "is_starred": true,
+  "is_trashed": false
+}
+```
+
+### 2.5 Delete File
+* **Method:** `DELETE /api/v1/files/{file_id}?permanent=false`
+* **Access:** Authenticated (Restricted for Guests)
+* **Query Parameter:** `permanent` (boolean)
+  - `false`: Moves file to trash.
+  - `true`: Permanently removes physical file from disk and decrements storage quota.
+
+### 2.6 Generate Expiring Share Link
+* **Method:** `POST /api/v1/files/{file_id}/share`
+* **Access:** Authenticated (Restricted for Guests)
+* **Request Body:**
+```json
+{
+  "access_level": "viewer",
+  "expires_in_hours": 72
+}
+```
+* **Response (200 OK):**
+```json
+{
+  "share_token": "5c191e0a170a46459f0f296238b1f7a2",
+  "share_url": "http://localhost:8000/api/v1/files/shared/5c191e0a170a46459f0f296238b1f7a2",
+  "access_level": "viewer",
+  "expires_at": "2026-12-03T15:00:00Z",
+  "file": { ... }
+}
+```
+
+### 2.7 Public Shared File Access
+* **Method:** `GET /api/v1/files/shared/{share_token}?download=false`
+* **Access:** Public (Governed by Share Token and Expiration)
+* **Query Parameter:** `download=true` returns binary stream; `download=false` returns JSON preview metadata.
+
+---
+
+## 3. Folder Management Endpoints (`/api/v1/folders`)
+
+* `GET /api/v1/folders/` — Retrieve all folders owned by current user with file counts.
+* `POST /api/v1/folders/` — Create new folder with name and color tag.
+* `DELETE /api/v1/folders/{folder_id}` — Delete folder (files moved to root safely).
+
+---
+
+## 4. Analytical Dashboard & Health Endpoints
+
+### 4.1 Dashboard Analytics
+* **Method:** `GET /api/v1/dashboard/stats`
+* **Access:** Authenticated
+* **Response (200 OK):** Aggregated metrics including:
+  - User details & role
+  - Storage used, quota, and utilized percentage
+  - Categorized counts (documents, images, media, archives, code)
+  - 6 most recent files
+  - 8 most recent audit log entries
+  - Database connectivity snapshot (PostgreSQL, MongoDB, Redis)
+
+### 4.2 Multi-Database System Health Check
+* **Method:** `GET /api/v1/health/databases`
+* **Access:** Public
+* **Response (200 OK):** Live status of PostgreSQL, MongoDB, and Redis connections.
