@@ -18,6 +18,9 @@ import { RecentActivityList } from './components/dashboard/RecentActivityList';
 
 // Files
 import { FileManagementView } from './components/files/FileManagementView';
+import { SharedWithMeView } from './components/files/SharedWithMeView';
+import { SharedLinkLanding } from './components/files/SharedLinkLanding';
+import { AdminGovernanceView } from './components/admin/AdminGovernanceView';
 import { UploadModal } from './components/files/UploadModal';
 import { FolderManagerModal } from './components/files/FolderManagerModal';
 import { FileShareModal } from './components/files/FileShareModal';
@@ -33,10 +36,14 @@ export default function App() {
   const [authView, setAuthView] = useState('login'); // 'login' | 'register'
 
   // Navigation & filters
-  const [currentTab, setCurrentTab] = useState('dashboard'); // 'dashboard' | 'files' | 'starred' | 'trash'
+  const [sharedTokenParam, setSharedTokenParam] = useState(() =>
+    new URLSearchParams(window.location.search).get('share')
+  );
+  const [currentTab, setCurrentTab] = useState('dashboard'); // 'dashboard' | 'files' | 'shared-with-me' | 'starred' | 'trash' | 'admin'
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [stats, setStats] = useState(null);
   const [files, setFiles] = useState([]);
+  const [sharedWithMe, setSharedWithMe] = useState([]);
   const [folders, setFolders] = useState([]);
   const [activeFolderId, setActiveFolderId] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -120,7 +127,22 @@ export default function App() {
     fetchStats();
     fetchFolders();
     fetchFiles();
+    if (currentTab === 'shared-with-me') {
+      fetchSharedWithMe();
+    }
     refreshUser();
+  };
+
+  const fetchSharedWithMe = async () => {
+    setLoadingData(true);
+    try {
+      const res = await api.get('/files/shared-with-me');
+      setSharedWithMe(res.data);
+    } catch (err) {
+      console.error('Failed to load shared files:', err);
+    } finally {
+      setLoadingData(false);
+    }
   };
 
   useEffect(() => {
@@ -131,7 +153,10 @@ export default function App() {
   }, [user]);
 
   useEffect(() => {
-    if (user) {
+    if (!user) return;
+    if (currentTab === 'shared-with-me') {
+      fetchSharedWithMe();
+    } else if (currentTab !== 'admin') {
       fetchFiles();
     }
   }, [user, currentTab, activeFolderId, selectedCategory, searchQuery]);
@@ -233,6 +258,54 @@ export default function App() {
     }
   };
 
+  // Handler: Restore File from Trash
+  const handleRestoreFile = async (file) => {
+    try {
+      await api.patch(`/files/${file.id}`, { is_trashed: false });
+      reloadAll();
+      showToast(`Restored "${file.original_name}"`);
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Failed to restore file.', 'error');
+    }
+  };
+
+  // Handler: Rename File
+  const handleRenameFile = async (file, newName) => {
+    try {
+      const res = await api.patch(`/files/${file.id}`, { original_name: newName });
+      setDetailFileTarget(res.data);
+      reloadAll();
+      showToast(`Renamed to "${res.data.original_name}"`);
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Failed to rename file.', 'error');
+    }
+  };
+
+  // Handler: Move File to Folder
+  const handleMoveFile = async (file, folderId) => {
+    try {
+      const res = await api.patch(`/files/${file.id}`, { folder_id: folderId || '' });
+      setDetailFileTarget(res.data);
+      reloadAll();
+      showToast('Updated folder location');
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Failed to move file.', 'error');
+    }
+  };
+
+  // Public shared link view (?share=<token>)
+  if (sharedTokenParam) {
+    return (
+      <SharedLinkLanding
+        shareToken={sharedTokenParam}
+        onBackToApp={() => {
+          window.history.replaceState({}, '', window.location.pathname);
+          setSharedTokenParam(null);
+        }}
+      />
+    );
+  }
+
   // Loading state
   if (authLoading) {
     return (
@@ -284,6 +357,7 @@ export default function App() {
           setActiveFolderId(null);
         }}
         storageStats={stats?.storage}
+        userRole={user.role}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -361,6 +435,15 @@ export default function App() {
                 </div>
               </div>
             </>
+          ) : currentTab === 'shared-with-me' ? (
+            <SharedWithMeView
+              items={sharedWithMe}
+              loading={loadingData}
+              onDownload={handleDownload}
+              onViewDetails={(f) => setDetailFileTarget(f)}
+            />
+          ) : currentTab === 'admin' && user.role === 'Admin' ? (
+            <AdminGovernanceView currentUser={user} onToast={showToast} />
           ) : (
             <FileManagementView
               currentTab={currentTab}
@@ -373,6 +456,7 @@ export default function App() {
               onDownload={handleDownload}
               onShare={(f) => setShareFileTarget(f)}
               onDelete={handleDelete}
+              onRestore={handleRestoreFile}
               onToggleStar={handleToggleStar}
               onViewDetails={(f) => setDetailFileTarget(f)}
               onOpenUpload={() => setIsUploadOpen(true)}
@@ -410,12 +494,17 @@ export default function App() {
         isOpen={!!detailFileTarget}
         onClose={() => setDetailFileTarget(null)}
         file={detailFileTarget}
+        folders={folders}
+        currentUserId={user.id}
         onDownload={handleDownload}
         onShare={(f) => {
           setDetailFileTarget(null);
           setShareFileTarget(f);
         }}
         onDelete={handleDelete}
+        onRestore={handleRestoreFile}
+        onRename={handleRenameFile}
+        onMoveFolder={handleMoveFile}
         isReadOnly={isReadOnly}
       />
 

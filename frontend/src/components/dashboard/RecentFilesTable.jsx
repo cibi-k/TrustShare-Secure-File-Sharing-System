@@ -11,7 +11,9 @@ import {
   Trash2,
   Star,
   Info,
-  UploadCloud
+  UploadCloud,
+  Lock,
+  RotateCcw
 } from 'lucide-react';
 import { Button } from '../ui/Button';
 
@@ -20,10 +22,12 @@ export const RecentFilesTable = ({
   onDownload,
   onShare,
   onDelete,
+  onRestore,
   onToggleStar,
   onViewDetails,
   onOpenUpload,
-  isReadOnly = false
+  isReadOnly = false,
+  isTrashView = false
 }) => {
   const getFileIcon = (mime = '', name = '') => {
     const lower = name.toLowerCase();
@@ -126,9 +130,15 @@ export const RecentFilesTable = ({
                     <button
                       type="button"
                       onClick={() => onViewDetails(file)}
-                      className="truncate max-w-[160px] sm:max-w-xs text-left font-medium text-slate-800 hover:text-[#15803D] transition-colors"
+                      className="truncate max-w-[150px] sm:max-w-xs text-left font-medium text-slate-800 hover:text-[#15803D] transition-colors inline-flex items-center gap-1.5"
                     >
-                      {file.original_name}
+                      <span className="truncate">{file.original_name}</span>
+                      {file.is_encrypted && (
+                        <Lock
+                          className="w-3 h-3 text-[#15803D] shrink-0"
+                          title="AES-256-GCM Encrypted"
+                        />
+                      )}
                     </button>
                   </div>
                 </td>
@@ -146,15 +156,17 @@ export const RecentFilesTable = ({
                 {/* Actions */}
                 <td className="py-3 pr-5 pl-4 text-right whitespace-nowrap">
                   <div className="inline-flex items-center justify-end gap-1">
-                    <button
-                      type="button"
-                      title="Download"
-                      onClick={() => onDownload(file)}
-                      className="p-1.5 text-slate-400 hover:text-[#15803D] hover:bg-[#DCFCE7]/70 rounded-lg transition-all duration-150 hover:scale-105"
-                    >
-                      <Download className="w-4 h-4" />
-                    </button>
-                    {!isReadOnly && (
+                    {!isTrashView && (
+                      <button
+                        type="button"
+                        title="Download"
+                        onClick={() => onDownload(file)}
+                        className="p-1.5 text-slate-400 hover:text-[#15803D] hover:bg-[#DCFCE7]/70 rounded-lg transition-all duration-150 hover:scale-105"
+                      >
+                        <Download className="w-4 h-4" />
+                      </button>
+                    )}
+                    {!isTrashView && !isReadOnly && (
                       <button
                         type="button"
                         title="Share"
@@ -162,6 +174,16 @@ export const RecentFilesTable = ({
                         className="p-1.5 text-slate-400 hover:text-[#15803D] hover:bg-[#DCFCE7]/70 rounded-lg transition-all duration-150 hover:scale-105"
                       >
                         <Share2 className="w-4 h-4" />
+                      </button>
+                    )}
+                    {isTrashView && !isReadOnly && onRestore && (
+                      <button
+                        type="button"
+                        title="Restore from Trash"
+                        onClick={() => onRestore(file)}
+                        className="p-1.5 text-slate-400 hover:text-[#15803D] hover:bg-[#DCFCE7]/70 rounded-lg transition-all duration-150 hover:scale-105"
+                      >
+                        <RotateCcw className="w-4 h-4" />
                       </button>
                     )}
                     <button
@@ -175,7 +197,7 @@ export const RecentFilesTable = ({
                     {!isReadOnly && (
                       <button
                         type="button"
-                        title="Delete"
+                        title={isTrashView ? 'Delete Permanently' : 'Move to Trash'}
                         onClick={() => onDelete(file)}
                         className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all duration-150 hover:scale-105"
                       >

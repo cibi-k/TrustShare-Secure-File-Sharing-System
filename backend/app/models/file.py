@@ -16,6 +16,8 @@ class File(Base):
     mime_type = Column(String(100), default="application/octet-stream", nullable=False)
     file_size_bytes = Column(BigInteger, default=0, nullable=False)
     file_hash = Column(String(64), nullable=True)           # SHA-256 integrity hash
+    is_encrypted = Column(Boolean, default=True, nullable=False)
+    encryption_algorithm = Column(String(32), default="AES-256-GCM", nullable=False)
     
     is_starred = Column(Boolean, default=False, nullable=False)
     is_trashed = Column(Boolean, default=False, nullable=False)

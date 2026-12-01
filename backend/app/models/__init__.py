@@ -4,5 +4,6 @@ from app.models.folder import Folder
 from app.models.file import File
 from app.models.permission import FilePermission
 from app.models.audit import AuditLog
+from app.models.revoked_token import RevokedToken
 
-__all__ = ["Base", "User", "Folder", "File", "FilePermission", "AuditLog"]
+__all__ = ["Base", "User", "Folder", "File", "FilePermission", "AuditLog", "RevokedToken"]

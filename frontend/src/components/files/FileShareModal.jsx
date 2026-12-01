@@ -1,27 +1,56 @@
-import React, { useState } from 'react';
-import { Share2, Copy, Check, Shield, Clock } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Share2, Copy, Check, Shield, Clock, Mail, Ban, ExternalLink } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
 import api from '../../services/api';
 
 export const FileShareModal = ({ isOpen, onClose, file }) => {
   const [accessLevel, setAccessLevel] = useState('viewer');
   const [expiresInHours, setExpiresInHours] = useState(72);
+  const [recipientEmail, setRecipientEmail] = useState('');
   const [shareData, setShareData] = useState(null);
+  const [existingShares, setExistingShares] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loadingShares, setLoadingShares] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
+
+  const fetchShares = async () => {
+    if (!file) return;
+    setLoadingShares(true);
+    try {
+      const res = await api.get(`/files/${file.id}/shares`);
+      setExistingShares(res.data);
+    } catch {
+      setExistingShares([]);
+    } finally {
+      setLoadingShares(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen && file) {
+      fetchShares();
+    }
+  }, [isOpen, file]);
 
   const handleGenerateLink = async () => {
     if (!file) return;
     setLoading(true);
     setError('');
     try {
-      const res = await api.post(`/files/${file.id}/share`, {
+      const payload = {
         access_level: accessLevel,
         expires_in_hours: expiresInHours,
-      });
+      };
+      if (recipientEmail.trim()) {
+        payload.shared_with_email = recipientEmail.trim();
+      }
+      const res = await api.post(`/files/${file.id}/share`, payload);
       setShareData(res.data);
+      setRecipientEmail('');
+      fetchShares();
     } catch (err) {
       setError(err.response?.data?.detail || 'Failed to generate share link.');
     } finally {
@@ -29,16 +58,30 @@ export const FileShareModal = ({ isOpen, onClose, file }) => {
     }
   };
 
-  const handleCopy = () => {
-    if (shareData?.share_url) {
-      navigator.clipboard.writeText(shareData.share_url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+  const handleRevokeShare = async (permissionId) => {
+    try {
+      await api.delete(`/files/shares/${permissionId}`);
+      fetchShares();
+      if (shareData?.permission_id === permissionId) {
+        setShareData(null);
+      }
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to revoke share link.');
     }
+  };
+
+  const getWebShareUrl = (token) => `${window.location.origin}/?share=${token}`;
+
+  const handleCopy = (token) => {
+    const url = getWebShareUrl(token);
+    navigator.clipboard.writeText(url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   const resetState = () => {
     setShareData(null);
+    setRecipientEmail('');
     setCopied(false);
     setError('');
     onClose();
@@ -56,9 +99,11 @@ export const FileShareModal = ({ isOpen, onClose, file }) => {
     { hours: 720, label: '30 days' },
   ];
 
+  const activeShares = existingShares.filter((s) => !s.is_revoked);
+
   return (
     <Modal isOpen={isOpen} onClose={resetState} title="Share File">
-      <div className="space-y-5">
+      <div className="space-y-4">
         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
           <p className="text-[11px] font-medium text-slate-400">File</p>
           <p className="text-sm font-semibold text-slate-900 truncate mt-0.5">
@@ -74,6 +119,16 @@ export const FileShareModal = ({ isOpen, onClose, file }) => {
 
         {!shareData ? (
           <div className="space-y-4">
+            <Input
+              label="Share with user email (optional)"
+              type="email"
+              name="recipientEmail"
+              icon={Mail}
+              placeholder="teammate@trustshare.io"
+              value={recipientEmail}
+              onChange={(e) => setRecipientEmail(e.target.value)}
+            />
+
             {/* Permissions */}
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
@@ -134,18 +189,28 @@ export const FileShareModal = ({ isOpen, onClose, file }) => {
         ) : (
           <div className="space-y-4 animate-fade-in">
             <div className="p-3.5 bg-[#F0FDF4] border border-[#DCFCE7] rounded-xl">
-              <p className="text-xs font-medium text-[#166534] mb-2">Share link ready</p>
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs font-medium text-[#166534]">Share link ready</p>
+                <a
+                  href={getWebShareUrl(shareData.share_token)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[11px] text-[#15803D] hover:underline inline-flex items-center gap-1 font-medium"
+                >
+                  Open <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
               <div className="flex items-center gap-2">
                 <input
                   type="text"
                   readOnly
-                  value={shareData.share_url}
+                  value={getWebShareUrl(shareData.share_token)}
                   className="w-full text-xs bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-700 font-mono select-all focus:outline-none focus:border-[#15803D]"
                 />
                 <Button
                   variant="subtle"
                   size="sm"
-                  onClick={handleCopy}
+                  onClick={() => handleCopy(shareData.share_token)}
                   icon={copied ? Check : Copy}
                 >
                   {copied ? 'Copied' : 'Copy'}
@@ -157,6 +222,7 @@ export const FileShareModal = ({ isOpen, onClose, file }) => {
               <span className="inline-flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5 text-[#15803D]" />
                 {shareData.access_level} access
+                {shareData.shared_with_email ? ` (${shareData.shared_with_email})` : ''}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-slate-400" />
@@ -167,10 +233,47 @@ export const FileShareModal = ({ isOpen, onClose, file }) => {
               </span>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end">
-              <Button variant="secondary" onClick={resetState}>
+            <div className="flex items-center justify-between pt-2">
+              <Button variant="ghost" size="sm" onClick={() => setShareData(null)}>
+                Create another
+              </Button>
+              <Button variant="secondary" size="sm" onClick={resetState}>
                 Done
               </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Active Share Links List with Revoke */}
+        {activeShares.length > 0 && (
+          <div className="pt-3 border-t border-slate-100 space-y-2">
+            <p className="text-xs font-medium text-slate-500">
+              Active Share Links ({activeShares.length})
+            </p>
+            <div className="space-y-1.5 max-h-32 overflow-y-auto">
+              {activeShares.map((s) => (
+                <div
+                  key={s.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 text-xs"
+                >
+                  <div className="min-w-0">
+                    <span className="font-medium text-slate-700 capitalize">
+                      {s.access_level}
+                    </span>
+                    <span className="text-slate-400 mx-1.5">·</span>
+                    <span className="text-slate-500 truncate">
+                      {s.shared_with_email || `Token ${s.share_token.slice(0, 8)}...`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRevokeShare(s.id)}
+                    className="text-rose-600 hover:bg-rose-50 px-2 py-1 rounded-lg font-medium inline-flex items-center gap-1 transition-colors shrink-0"
+                  >
+                    <Ban className="w-3 h-3" /> Revoke
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
         )}

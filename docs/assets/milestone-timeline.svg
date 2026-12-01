@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 205" width="960" height="205" role="img" aria-label="TrustShare Single-Line Milestone Timeline: Milestone 1 Completed, Milestone 2 Upcoming, Milestone 3 Planned, Final Milestone Planned">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 205" width="960" height="205" role="img" aria-label="TrustShare Single-Line Milestone Timeline: Milestone 1 Completed, Milestone 2 Completed, Milestone 3 Planned, Final Milestone Planned">
   <defs>
     <linearGradient id="activeTrack" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#15803D"/>
-      <stop offset="100%" stop-color="#22C55E"/>
+      <stop offset="0%" stop-color="#166534"/>
+      <stop offset="100%" stop-color="#15803D"/>
     </linearGradient>
     <style>
       .pulse-ring {
@@ -16,7 +16,7 @@
       }
       @keyframes pulseRing {
         0%, 100% { opacity: 0.45; transform: scale(1); }
-        50% { opacity: 0.12; transform: scale(1.26); }
+        50% { opacity: 0.14; transform: scale(1.24); }
       }
       @keyframes dashMove {
         from { stroke-dashoffset: 28; }
@@ -31,18 +31,17 @@
   <!-- Clean White Container -->
   <rect x="2" y="2" width="956" height="201" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
 
-  <!-- Continuous Horizontal Connecting Line (Single Line) -->
-  <!-- Base Planned Track -->
+  <!-- Continuous Horizontal Connecting Line -->
   <line x1="120" y1="68" x2="840" y2="68" stroke="#E2E8F0" stroke-width="4" stroke-linecap="round"/>
-  <!-- Completed Segment: Milestone 1 -> Transition toward Milestone 2 -->
-  <line x1="120" y1="68" x2="290" y2="68" stroke="url(#activeTrack)" stroke-width="4" stroke-linecap="round"/>
-  <!-- Animated Flow Segment approaching Milestone 2 -->
-  <line x1="290" y1="68" x2="360" y2="68" stroke="#15803D" stroke-width="4" stroke-linecap="round" class="flow-dash"/>
+  <!-- Completed Track: Milestone 1 -> Milestone 2 -->
+  <line x1="120" y1="68" x2="360" y2="68" stroke="url(#activeTrack)" stroke-width="4" stroke-linecap="round"/>
+  <!-- Transition Flow approaching Milestone 3 -->
+  <line x1="360" y1="68" x2="480" y2="68" stroke="#22C55E" stroke-width="3.5" stroke-linecap="round" class="flow-dash"/>
 
   <!-- ==================== MILESTONE 1: COMPLETED ==================== -->
   <g transform="translate(120, 68)">
     <circle cx="0" cy="0" r="24" fill="#DCFCE7"/>
-    <circle cx="0" cy="0" r="18" fill="#15803D"/>
+    <circle cx="0" cy="0" r="18" fill="#166534"/>
     <path d="M-7 0.5 L-2 5.5 L7 -5" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <text x="120" y="114" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Milestone 1</text>
@@ -50,16 +49,16 @@
   <rect x="74" y="148" width="92" height="24" rx="12" fill="#DCFCE7" stroke="#BBF7D0" stroke-width="1"/>
   <text x="120" y="164" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#166534" letter-spacing="0.4">COMPLETED</text>
 
-  <!-- ==================== MILESTONE 2: UPCOMING ==================== -->
+  <!-- ==================== MILESTONE 2: COMPLETED ==================== -->
   <g transform="translate(360, 68)">
     <circle cx="0" cy="0" r="24" fill="#DCFCE7" class="pulse-ring"/>
-    <circle cx="0" cy="0" r="18" fill="#FFFFFF" stroke="#15803D" stroke-width="3"/>
-    <circle cx="0" cy="0" r="6.5" fill="#15803D"/>
+    <circle cx="0" cy="0" r="18" fill="#15803D"/>
+    <path d="M-7 0.5 L-2 5.5 L7 -5" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <text x="360" y="114" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Milestone 2</text>
-  <text x="360" y="134" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#475569">Databases &amp; Encryption</text>
-  <rect x="315" y="148" width="90" height="24" rx="12" fill="#F0FDF4" stroke="#15803D" stroke-width="1"/>
-  <text x="360" y="164" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#15803D" letter-spacing="0.4">UPCOMING</text>
+  <text x="360" y="134" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#475569">AES-256, Share &amp; Governance</text>
+  <rect x="314" y="148" width="92" height="24" rx="12" fill="#DCFCE7" stroke="#BBF7D0" stroke-width="1"/>
+  <text x="360" y="164" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#166534" letter-spacing="0.4">COMPLETED</text>
 
   <!-- ==================== MILESTONE 3: PLANNED ==================== -->
   <g transform="translate(600, 68)">
@@ -77,7 +76,7 @@
     <circle cx="0" cy="0" r="5" fill="#94A3B8"/>
   </g>
   <text x="840" y="114" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#334155">Final Milestone</text>
-  <text x="840" y="134" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#64748B">Testing &amp; Deployment</text>
+  <text x="840" y="134" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#64748B">Hardening &amp; Deployment</text>
   <rect x="798" y="148" width="84" height="24" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
   <text x="840" y="164" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#64748B" letter-spacing="0.4">PLANNED</text>
 </svg>

@@ -7,291 +7,314 @@
 
 # TrustShare – Secure File-Sharing System
 
-**A minimal, role-governed file-sharing and collaboration platform built with React, Tailwind CSS, and FastAPI.**
+**A minimal, role-governed file-sharing platform featuring AES-256-GCM encryption at rest, SHA-256 integrity verification, JWT revocation, expiring share links, and Admin governance.**
 
-[![Status](https://img.shields.io/badge/Milestone_1-Completed-15803D?style=flat-square)](./docs/MILESTONE1_STATUS.md)
+[![Milestone 1](https://img.shields.io/badge/Milestone_1-Completed-166534?style=flat-square)](./docs/MILESTONE1_STATUS.md)
+[![Milestone 2](https://img.shields.io/badge/Milestone_2-Completed-15803D?style=flat-square)](./docs/MILESTONE2_REPORT.md)
 [![Branch](https://img.shields.io/badge/Branch-Cibi--K-166534?style=flat-square)](https://github.com/springboardmentor3010s/TrustShare-Secure-File-Sharing-System/tree/Cibi-K)
 [![React](https://img.shields.io/badge/React-18.3-15803D?style=flat-square&logo=react&logoColor=white)](https://react.dev)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-166534?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-15803D?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Python](https://img.shields.io/badge/Python-3.12-166534?style=flat-square&logo=python&logoColor=white)](https://www.python.org)
+[![Encryption](https://img.shields.io/badge/Encryption-AES--256--GCM-166534?style=flat-square)](./docs/MILESTONE2_REPORT.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-DCFCE7?style=flat-square&labelColor=166534)](./LICENSE)
 
-[Overview](#project-overview) · [Timeline](#milestone-timeline) · [Features](#key-features) · [Screenshots](#application-screenshots) · [Architecture](#project-architecture) · [Setup](#how-to-install-and-run) · [Docs](#project-documentation)
+[Objectives](#project-objectives) · [Timeline](#milestone-progress-timeline) · [Milestone 2](#milestone-2-implementation--status) · [Architecture](#system-architecture) · [Security](#security-implementation) · [Screenshots](#application-screenshots) · [Setup & Run](#how-to-run-the-project) · [Testing](#testing-instructions)
 
 </div>
 
 ---
 
-<a id="milestone-timeline"></a>
-## Milestone Timeline
+<a id="project-objectives"></a>
+## 1. Project Description & Objectives
 
-> Development follows a phased four-stage delivery roadmap for the **Infosys Springboard Internship Program**.
+**TrustShare** is a secure digital file-sharing and collaboration platform built under the **Infosys Springboard Internship Program** on branch `Cibi-K`. It enables authenticated users to encrypt, store, organize, share, and audit sensitive files inside a distraction-free green-and-white workspace (`#166534`, `#15803D`, `#DCFCE7`).
+
+- **Primary Objectives:**
+  - Enforce strict authentication and Role-Based Access Control (`Admin`, `User`, `Guest`).
+  - Protect stored assets using server-side **AES-256-GCM** encryption and **SHA-256** integrity verification.
+  - Enable controlled external and user-targeted file sharing with expiration and revocation.
+  - Provide real-time administrative oversight over registered accounts, storage quotas, and audit logs.
+
+---
+
+## 2. Problem Statement & Solution Overview
+
+- **Problem Statement:** Ad-hoc file transfers expose teams to plaintext storage leaks, untracked downloads, expired or non-revocable public links, and weak permission boundaries between standard users, guests, and administrators.
+- **Solution Overview:** TrustShare decouples a **React 18 + Tailwind CSS** client from a hardened **FastAPI** backend. Inbound files are format-checked, hashed (`SHA-256`), encrypted with per-file derived **AES-256-GCM** subkeys inside a `TSENC1` envelope before touching disk, and served cleanly with role validation, token revocation, and audit logging.
+
+---
+
+<a id="milestone-progress-timeline"></a>
+## 3. Milestone Progress Timeline
 
 <div align="center">
-  <a href="./docs/MILESTONE1_STATUS.md">
+  <a href="./docs/MILESTONE2_REPORT.md">
     <img src="./docs/assets/milestone-timeline.svg" alt="TrustShare Single-Line Milestone Timeline" width="960" />
   </a>
 </div>
 
 <details>
-<summary>View compact milestone status table (static fallback)</summary>
+<summary>Mobile-friendly milestone status summary (text fallback)</summary>
 
-| Stage | Focus Area | Status | Notes |
+| Stage | Scope | Status | Reference |
 | :--- | :--- | :--- | :--- |
-| **Milestone 1** | Project Initialization, Design & Core Setup | **COMPLETED** | Core auth, RBAC, upload/download, folders, sharing, dashboard, and UI delivered |
-| **Milestone 2** | Databases & Server-Side Encryption | **UPCOMING** | Full PostgreSQL/MongoDB/Redis deployment & AES-256 encryption at rest |
-| **Milestone 3** | Cloud Storage & Extended Collaboration | **PLANNED** | Cloud object storage adapters (AWS S3 / Azure Blob) & collaboration controls |
-| **Final Milestone** | Security Hardening & Final Deployment | **PLANNED** | Production HTTPS deployment, final QA verification, and final review |
+| **Milestone 1** | Project Initialization, Design Process & Core Setup | **COMPLETED** | [`docs/MILESTONE1_STATUS.md`](./docs/MILESTONE1_STATUS.md) |
+| **Milestone 2** | AES-256-GCM Encryption, Security Hardening, Share Governance & Admin Panel | **COMPLETED** | [`docs/MILESTONE2_REPORT.md`](./docs/MILESTONE2_REPORT.md) |
+| **Milestone 3** | Cloud Storage Providers (AWS S3 / Azure Blob) & Extended Collaboration | **PLANNED** | — |
+| **Final Milestone** | Production HTTPS Hardening & Final Deployment | **PLANNED** | — |
 
 </details>
 
 ---
 
-<a id="project-overview"></a>
-## Project Overview
+## 4. Milestone Status Breakdown
 
-**TrustShare** is a web-based secure file-sharing and workspace management platform designed to help teams store, organize, verify, and exchange files safely under explicit permission boundaries.
+### Completed Milestone 1
+- Email/password registration, login (`bcrypt` + HS256 JWT), and profile/logout controls.
+- Role-Based Access Control (`Admin`, `User`, `Guest` read-only tier).
+- Workspace dashboard with storage quota bar, category filter chips, recent files, and activity feed.
+- File upload/download, folder creation/deletion, duplicate filename resolution, Starred files, and Trash bin.
+- Basic expiring share link generation and SHA-256 checksum computation.
 
-- **Why It Was Built:** Developed as part of the **Infosys Springboard Internship Program** to apply secure full-stack engineering, clean UI/UX design, and modular cloud-ready backend architecture.
-- **Problem Solved:** Conventional ad-hoc file sharing lacks role-based access enforcement, link expiration controls, file integrity checks, and unified activity visibility.
-- **Core Purpose:** Provide an intuitive, distraction-free platform where users can authenticate safely, organize files into folders, verify file integrity via SHA-256 checksums, and distribute expiring access links.
+<a id="milestone-2-implementation--status"></a>
+### Milestone 2 Implementation & Status *(Verified Scope)*
+- **AES-256-GCM Encryption at Rest:** Per-file HKDF-SHA256 derived subkeys + `TSENC1` binary envelope (`salt + nonce + AES-GCM ciphertext + tag`) via [`backend/app/core/encryption.py`](./backend/app/core/encryption.py).
+- **Live Integrity & Decryption Verification:** Encrypted downloads verify GCM tag + plaintext `SHA-256` automatically; on-demand `POST /api/v1/files/{id}/verify` exposed in the File Details drawer.
+- **JWT Logout Revocation & Rate Limiting:** Tokens carry `jti` claims checked against `revoked_tokens` (and Redis when active); `POST /auth/login` enforces brute-force `429` throttling.
+- **Security Middleware:** Adds `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy`.
+- **Enhanced Sharing & File Lifecycle:** User-targeted email sharing, **Shared with Me** inbox view, public **Shared Link Landing Page** (`/?share=<token>`), link **Revoke** (`DELETE /files/shares/{id}`), inline file **Rename**, **Move Folder**, and **Restore from Trash**.
+- **Admin Governance Panel:** Admin-only tab to inspect active encryption/database status, activate/deactivate user accounts (`PATCH /auth/users/{id}/status`), and filter audit logs (`GET /auth/audit-logs`).
+- **Safe Database Schema Migration:** Automatic non-destructive `ALTER TABLE` upgrades (`ensure_milestone2_schema`) preserving Milestone 1 records.
 
 ---
 
-<a id="key-features"></a>
-## Key Features
+## 5. Main Features
 
 | Feature | Summary |
 | :--- | :--- |
-| **🔐 Authentication & Registration** | Sign-up and sign-in workflows backed by salted `bcrypt` password hashing and stateless HS256 JWT tokens. |
-| **🛡️ Role-Based Access Control** | Enforces **`Admin`**, **`User`**, and **`Guest`** tiers at both API dependency guards and UI controls. |
-| **📊 Clean Workspace Dashboard** | Real-time file counts, storage quota meter, category filter pills, recent files list, and recent audit activity. |
-| **📤 Secure Upload & Download** | Drag-and-drop uploads with progress tracking, file extension allowlisting, duplicate name resolution, and binary downloads. |
-| **📁 Folder Management** | Create custom color-tagged folders, filter files by folder breadcrumbs, and safely remove folders without losing contents. |
-| **🔗 Expiring File Sharing** | Generate unique share tokens (`/api/v1/files/shared/{token}`) with `Viewer`/`Editor` levels and 24h–30d expiration. |
-| **🧬 SHA-256 Integrity Checksum** | Computes streaming SHA-256 digests on every uploaded file and exposes copyable verification hashes in File Details. |
-| **⭐ Starred & Trash Views** | Pin important assets to **Starred**, soft-delete items to **Trash**, or permanently delete files to reclaim quota. |
-| **📜 Activity Tracking** | Logs authentication, uploads, downloads, share link creation, and deletions into user audit feeds. |
+| **AES-256-GCM Storage Encryption** | Files encrypted at rest on disk using unique random salt and nonce per upload. |
+| **On-Demand Integrity Verification** | Re-verifies AES-GCM authentication tag and SHA-256 hash directly from File Details. |
+| **Role-Based Access Control** | Distinct `Admin`, `User`, and read-only `Guest` workflows enforced in UI and API. |
+| **Direct & Public Expiring Sharing** | Share with specific user emails (`Shared with Me`) or copy public `/?share=` links with instant revocation. |
+| **Complete File Lifecycle** | Upload, decrypt & download, rename, move across folders, star, soft-delete, restore, and purge. |
+| **JWT Revocation & Rate Limiting** | Logout invalidates bearer tokens immediately via `jti`; login endpoint resists brute-force attacks. |
+| **Admin Governance Dashboard** | Monitor database/crypto health, toggle user status, and filter live security audit logs. |
+| **Responsive Green & White UI** | Built for desktop, tablet, and mobile (`390×844` drawer navigation). |
 
 ---
 
-<a id="technology-stack"></a>
-## Technology Stack
+## 6. Technology Stack
 
-TrustShare maintains a strict boundary between **actively running Milestone 1 components** and **configured/planned Milestone 2+ integrations**.
-
-| Layer | Actively Used (Milestone 1) | Configured / Planned (Upcoming Milestones) |
+| Layer | Actively Running Locally | Configured / Planned |
 | :--- | :--- | :--- |
-| **Frontend** | React `18.3.1`, Vite `5.4`, Tailwind CSS `3.4`, Axios, Lucide Icons | Extended UI views for upcoming collaborative & encryption workflows |
-| **Backend** | Python `3.12`, FastAPI `0.115.0`, Pydantic `2.9.2`, SQLAlchemy `2.0.35`, Uvicorn | Production reverse-proxy & HTTPS gateway hardening |
-| **Database** | SQLite local relational default (Users, Folders, Files, Permissions, AuditLogs) | PostgreSQL `16`, MongoDB `7.0`, and Redis `7` (`docker-compose.yml` & client drivers staged; graceful fallback active) |
-| **Storage & Security** | `LocalStorageProvider`, `passlib` + `bcrypt`, `python-jose` JWT, RBAC guards, SHA-256 | AES-256 server-side encryption at rest, AWS S3 / Azure Blob Storage providers |
+| **Frontend** | React `18.3.1`, Vite `5.4`, Tailwind CSS `3.4`, Axios `1.7.7`, Lucide Icons | — |
+| **Backend** | Python `3.12`, FastAPI `0.115.0`, Pydantic `2.9.2`, SQLAlchemy `2.0.35`, Uvicorn `0.30.6` | Production ASGI + HTTPS reverse proxy |
+| **Security & Crypto** | `cryptography 50.0.0` (`AES-256-GCM`, `HKDF-SHA256`), `passlib` + `bcrypt 4.0.1`, `python-jose` JWT (`jti` revocation) | KMS / Vault external key rotation |
+| **Database** | SQLite local relational persistence (`trustshare.db`) with `ensure_milestone2_schema` | PostgreSQL `16`, MongoDB `7.0`, and Redis `7` (`psycopg2`, `pymongo`, `redis` drivers + `docker-compose.yml` ready) |
+| **Storage** | Modular `LocalStorageProvider` (`TSENC1` encrypted envelopes) | AWS S3 / Azure Blob (`StorageProvider` subclasses planned in Milestone 3) |
 
 ---
 
-<a id="application-screenshots"></a>
-## Application Screenshots
+<a id="system-architecture"></a>
+## 7. System Architecture & Database Architecture
 
-All screenshots below are captured directly from the running TrustShare Milestone 1 interface.
-
-<table>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <img src="./docs/assets/screenshots/login.png" alt="TrustShare Login Screen" />
-      <br />
-      <sub><strong>1. Login Page</strong> — Minimal card with password toggle and quick demo access</sub>
-    </td>
-    <td width="50%" align="center" valign="top">
-      <img src="./docs/assets/screenshots/register.png" alt="TrustShare Registration Screen" />
-      <br />
-      <sub><strong>2. Registration Page</strong> — Account sign-up with User, Admin, and Guest role selection</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <img src="./docs/assets/screenshots/dashboard.png" alt="TrustShare Dashboard Screen" />
-      <br />
-      <sub><strong>3. Dashboard</strong> — Live storage metrics, category filters, recent files & activity</sub>
-    </td>
-    <td width="50%" align="center" valign="top">
-      <img src="./docs/assets/screenshots/file-management.png" alt="TrustShare File Management Screen" />
-      <br />
-      <sub><strong>4. File Management</strong> — Folder pills, breadcrumbs, and file action controls</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <img src="./docs/assets/screenshots/upload.png" alt="TrustShare File Upload Modal" />
-      <br />
-      <sub><strong>5. File Upload Modal</strong> — Drag-and-drop zone, folder assignment & upload trigger</sub>
-    </td>
-    <td width="50%" align="center" valign="top">
-      <img src="./docs/assets/screenshots/sharing.png" alt="TrustShare File Sharing Modal" />
-      <br />
-      <sub><strong>6. File Sharing Modal</strong> — Viewer/Editor permissions, expiry & copyable link</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <img src="./docs/assets/screenshots/guest-view.png" alt="TrustShare Guest Read-Only RBAC View" />
-      <br />
-      <sub><strong>7. Guest View (RBAC)</strong> — Read-only badge with write controls cleanly restricted</sub>
-    </td>
-    <td width="50%" align="center" valign="middle">
-      <img src="./docs/assets/screenshots/mobile-view.png" alt="TrustShare Mobile Responsive Dashboard" width="215" />
-      <br />
-      <sub><strong>8. Mobile Responsive View</strong> — Clean stacked layout (<code>390×844</code>) with drawer navigation</sub>
-    </td>
-  </tr>
-</table>
-
----
-
-<a id="project-documentation"></a>
-## Project Documentation
-
-### Formal Milestone 1 Deliverables (`.docx`)
-
-| # | Document | Focus |
-| :-: | :--- | :--- |
-| 1 | [**Project Objectives and Secure Collaboration Workflows**](./docs/word_documents/TrustShare_Project_Objectives_and_Secure_Collaboration_Workflows.docx) | Scope, user roles, threat model, and collaboration lifecycle |
-| 2 | [**System Architecture and Database Schema**](./docs/word_documents/TrustShare_System_Architecture_and_Database_Schema.docx) | Multi-tier design, ER schema, storage interface, and caching strategy |
-| 3 | [**UI Wireframes and Workflow Planning**](./docs/word_documents/TrustShare_UI_Wireframes_and_Workflow_Planning.docx) | Design palette (`#166534`, `#15803D`, `#DCFCE7`), layouts & user journeys |
-| 4 | [**Milestone 1 Application Screenshots – Every View**](./docs/word_documents/TrustShare_Milestone1_Screenshots_Every_View.docx) | Complete visual gallery covering all 13 desktop, modal, role & mobile views |
-
-<details>
-<summary>Additional technical Markdown specifications in <code>docs/</code></summary>
-
-- [`docs/SYSTEM_ARCHITECTURE.md`](./docs/SYSTEM_ARCHITECTURE.md) — Architecture blueprint and layer responsibilities
-- [`docs/DATABASE_SCHEMA.md`](./docs/DATABASE_SCHEMA.md) — Relational, document, and key-value schema details
-- [`docs/USER_WORKFLOWS.md`](./docs/USER_WORKFLOWS.md) — End-to-end sequence diagrams
-- [`docs/API_DOCUMENTATION.md`](./docs/API_DOCUMENTATION.md) — REST endpoint specifications
-- [`docs/UI_WIREFRAMES.md`](./docs/UI_WIREFRAMES.md) — Component wireframes and UI rules
-- [`docs/MILESTONE1_STATUS.md`](./docs/MILESTONE1_STATUS.md) — Milestone 1 task verification tracker
-- [`docs/DEMONSTRATION_CHECKLIST.md`](./docs/DEMONSTRATION_CHECKLIST.md) — Step-by-step evaluation walkthrough
-
-</details>
-
----
-
-<a id="project-architecture"></a>
-## Project Architecture
-
-TrustShare separates presentation, API validation/business logic, and modular storage & data drivers:
-
+### System Architecture
 ```mermaid
 flowchart LR
-    FE["React 18 + Tailwind Frontend\n(Axios + JWT Bearer Interceptor)"] -->|"REST API / JSON & Multipart"| API["FastAPI Backend\n(Auth, RBAC Guards, Validation, SHA-256)"]
+    FE["React 18 + Tailwind Frontend\n(Shared Landing, Dashboard, Files, Admin Panel)"] -->|"REST API + JWT Bearer"| SEC["FastAPI Gateway & Middleware\n(Security Headers, Rate Limit, RBAC, JTI Check)"]
 
-    API -->|"SQLAlchemy 2.0"| DB[("Relational Database\nSQLite (M1 Default) / PostgreSQL (M2)")]
-    API -->|"StorageProvider"| FS[("File Storage\nLocal Disk (M1) / Cloud Object Storage (Planned)")]
-    API -.->|"Drivers + Safe Fallback"| AUX[("Telemetry & Cache\nMongoDB & Redis (Configured for M2)")]
+    SEC --> CRYPTO["Crypto & Integrity Engine\n(AES-256-GCM + HKDF + SHA-256)"]
+    SEC --> ORM["SQLAlchemy ORM\n(Safe M2 Schema Migration)"]
+    SEC -.->|"30s Cooldown Fallback"| AUX["MongoDB & Redis Clients\n(Telemetry & Session Cache)"]
+
+    CRYPTO --> DISK[("Encrypted Local Storage\n(TSENC1 Envelopes)")]
+    ORM --> DB[("SQLite (Local Active) /\nPostgreSQL 16 (Configured)")]
 
     classDef primary fill:#15803D,stroke:#166534,color:#FFFFFF,stroke-width:1.5px;
     classDef soft fill:#DCFCE7,stroke:#15803D,color:#166534,stroke-width:1.5px;
     classDef neutral fill:#F8FAFC,stroke:#CBD5E1,color:#334155,stroke-width:1.5px;
 
-    class FE,API primary;
-    class DB,FS soft;
+    class FE,SEC primary;
+    class CRYPTO,ORM,DISK,DB soft;
     class AUX neutral;
 ```
 
+### Database Schema Summary
+- **Relational Tables (`users`, `folders`, `files`, `file_permissions`, `audit_logs`, `revoked_tokens`):** Enforce referential integrity, encrypted asset metadata (`is_encrypted`, `encryption_algorithm`), revocation state (`is_revoked`, `revoked_tokens.jti`), user-targeted sharing (`shared_with_email`), and relational audit logs.
+- **NoSQL & Cache Integrations:** `MongoClient` (`user_activity_logs`, `file_activity_logs`, `security_audit_events`) and `Redis` (`user_session:{id}`, `revoked_token:{jti}`, `login_fail:{key}`, `file_downloads:{id}`) connect automatically when running and degrade safely to SQLite / thread-safe memory fallbacks when offline.
+
 ---
 
-<a id="how-to-install-and-run"></a>
-## How to Install and Run
+<a id="security-implementation"></a>
+## 8. Security Implementation
+
+- **Authenticated Encryption at Rest:** Uploads compute plaintext `SHA-256` checksums, derive a fresh 256-bit key per file via `HKDF-SHA256` + 16-byte random salt, and encrypt payloads with `AES-256-GCM` (12-byte random nonce + file-name associated data).
+- **Tamper-Proof Downloads:** Both private downloads and public share downloads decrypt ciphertext in memory, validate the GCM tag, and verify decrypted bytes against `File.file_hash`.
+- **Safe Key Management:** Master key is loaded via `FILE_ENCRYPTION_KEY` environment variable (or generated once into gitignored `.trustshare_local.key` in local dev). No keys or passwords are committed to Git.
+- **Session & Brute-Force Protection:** Logout persists `jti` in `revoked_tokens` + Redis to block token reuse; repeated failed logins return `429 Too Many Requests`.
+- **Role Governance:** `Guest` accounts receive `403 Forbidden` on write endpoints; `Admin` governance routes require `require_admin`.
+
+---
+
+<a id="application-screenshots"></a>
+## 9. Application Screenshots
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="./docs/assets/screenshots/file-details-integrity.png" alt="Encrypted File Details and Integrity Verification" />
+      <br />
+      <sub><strong>1. AES-256-GCM Details &amp; Live Integrity Verification</strong></sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="./docs/assets/screenshots/share-revoke.png" alt="Enhanced Share Modal with User Email and Revoke" />
+      <br />
+      <sub><strong>2. User Email Sharing, Link Copy &amp; Instant Revocation</strong></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="./docs/assets/screenshots/shared-landing.png" alt="Public Shared File Decrypt and Download Landing" />
+      <br />
+      <sub><strong>3. Public Shared File Landing (<code>/?share=&lt;token&gt;</code>)</strong></sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="./docs/assets/screenshots/shared-with-me.png" alt="Shared with Me Collaborator Inbox" />
+      <br />
+      <sub><strong>4. Shared with Me View</strong></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="./docs/assets/screenshots/admin-panel.png" alt="Admin Governance and Security Panel" />
+      <br />
+      <sub><strong>5. Admin Governance, DB Health &amp; Audit Trail</strong></sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="./docs/assets/screenshots/dashboard.png" alt="Workspace Dashboard" />
+      <br />
+      <sub><strong>6. Main Workspace Dashboard</strong></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="./docs/assets/screenshots/login.png" alt="Login Screen" />
+      <br />
+      <sub><strong>7. Login Screen</strong></sub>
+    </td>
+    <td width="50%" align="center" valign="middle">
+      <img src="./docs/assets/screenshots/mobile-view.png" alt="Mobile Responsive Dashboard" width="215" />
+      <br />
+      <sub><strong>8. Mobile Responsive Layout (<code>390×844</code>)</strong></sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary>Additional UI &amp; Word Deliverables (<code>docs/</code>)</summary>
+
+- [`docs/MILESTONE2_REPORT.md`](./docs/MILESTONE2_REPORT.md) — Milestone 2 implementation, security & test report
+- [`docs/SYSTEM_ARCHITECTURE.md`](./docs/SYSTEM_ARCHITECTURE.md) — Updated architecture blueprint
+- [`docs/DATABASE_SCHEMA.md`](./docs/DATABASE_SCHEMA.md) — Updated schema including `revoked_tokens` & M2 fields
+- [`docs/API_DOCUMENTATION.md`](./docs/API_DOCUMENTATION.md) — Complete REST endpoint reference
+- [`docs/word_documents/TrustShare_Project_Objectives_and_Secure_Collaboration_Workflows.docx`](./docs/word_documents/TrustShare_Project_Objectives_and_Secure_Collaboration_Workflows.docx)
+- [`docs/word_documents/TrustShare_System_Architecture_and_Database_Schema.docx`](./docs/word_documents/TrustShare_System_Architecture_and_Database_Schema.docx)
+- [`docs/word_documents/TrustShare_UI_Wireframes_and_Workflow_Planning.docx`](./docs/word_documents/TrustShare_UI_Wireframes_and_Workflow_Planning.docx)
+- [`docs/word_documents/TrustShare_Milestone1_Screenshots_Every_View.docx`](./docs/word_documents/TrustShare_Milestone1_Screenshots_Every_View.docx)
+
+</details>
+
+---
+
+<a id="how-to-run-the-project"></a>
+## 10. Installation, Environment, Database Setup & Running Locally
 
 ### Prerequisites
-
-- **Python** `3.10+` (verified with Python `3.12`)
+- **Python** `3.10+` (verified on Python `3.12`)
 - **Node.js** `18+` and **npm**
-- **Git**
+- **Git** *(Docker Desktop optional for external PostgreSQL, MongoDB, and Redis containers)*
 
-### 1. Clone the Repository
-
+### 1. Clone Branch `Cibi-K`
 ```bash
 git clone -b Cibi-K https://github.com/springboardmentor3010s/TrustShare-Secure-File-Sharing-System.git
 cd TrustShare-Secure-File-Sharing-System
 ```
 
-### 2. Backend Setup & Startup
+### 2. Environment Variables (`backend/.env`)
+Copy [`backend/.env.example`](./backend/.env.example) to `backend/.env` and customize secrets cleanly:
+```bash
+cp backend/.env.example backend/.env
+```
+Key variables:
+- `SECRET_KEY` — Strong random JWT signing secret
+- `FILE_ENCRYPTION_KEY` — 32-byte URL-safe base64 AES-256 key (auto-generated into gitignored `.trustshare_local.key` in local dev if omitted)
+- `ENCRYPTION_ENABLED=true`
+- `DATABASE_URL=sqlite:///./trustshare.db` *(or PostgreSQL connection URI)*
+- `MONGODB_URL` / `REDIS_URL` *(used automatically when services are running)*
 
+### 3. Database Setup
+- **Zero-Config Local Mode:** Start the FastAPI backend; SQLAlchemy creates tables, applies `ensure_milestone2_schema()`, and seeds quick-demo accounts (`User`, `Admin`, `Guest`) automatically.
+- **Optional External Multi-Container Stack:** Start PostgreSQL, MongoDB, and Redis with Docker Compose:
+  ```bash
+  docker-compose up -d postgres mongodb redis
+  ```
+
+### 4. Backend Setup & Startup
 ```bash
 cd backend
 pip install -r requirements.txt
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-> Copy `backend/.env.example` to `backend/.env` before starting if you want custom configuration. By default, SQLite initializes automatically (`trustshare.db`) along with non-blocking fallback if external database services are offline.
-
-### 3. Frontend Setup & Startup
-
-Open a second terminal from the repository root:
-
+### 5. Frontend Setup & Startup
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-### Local Service URLs
-
-| Service | URL |
+### Application & API URLs
+| Resource | URL |
 | :--- | :--- |
-| **Web Application (Frontend)** | `http://localhost:5173` |
+| **TrustShare Web App** | `http://localhost:5173` |
 | **Backend API Root** | `http://127.0.0.1:8000` |
-| **Interactive Swagger API Docs** | `http://127.0.0.1:8000/docs` |
+| **Swagger / OpenAPI Docs** | `http://127.0.0.1:8000/docs` |
 
-> **Demo Access:** Pre-seeded accounts for `User`, `Admin`, and `Guest` roles can be filled in one click directly from the Login page, or you can register a new account on the Sign Up view.
+> Pre-seeded demo credentials (`User`, `Admin`, `Guest`) can be filled cleanly using the quick-demo buttons on the Login screen without storing passwords in documentation.
 
-<details>
-<summary>Verification commands (build & automated QA)</summary>
+---
+
+<a id="testing-instructions"></a>
+## 11. Testing Instructions
 
 ```bash
-# Frontend production build check
-cd frontend && npm run build
+# 1. With backend running on port 8000 — Milestone 2 HTTP, AES-256, RBAC & Security Suite (12/12)
+cd backend
+python -u test_milestone2.py
 
-# Backend end-to-end QA suite (16 checks)
-cd backend && python -u test_e2e.py
+# 2. Milestone 1 & Storage Crypto Regression Suite (16/16)
+cd backend
+python -u test_e2e.py
+
+# 3. Frontend Production Build Check
+cd frontend
+npm run build
 ```
 
-</details>
+---
+
+## 12. Known Limitations & Future Enhancements
+
+- **Known Environment Limitation:** In offline/local evaluation where Docker Desktop and local PostgreSQL (`5432`), MongoDB (`27017`), and Redis (`6379`) daemons are stopped, the application operates truthfully on SQLite + in-memory fallbacks, and `/api/v1/health/databases` / the Admin Panel accurately report MongoDB and Redis as `disconnected`.
+- **Future Enhancements (Milestone 3 & Final Milestone):**
+  - Full production container deployment connecting PostgreSQL, MongoDB, and Redis live.
+  - AWS S3 / Azure Blob `StorageProvider` implementations.
+  - HTTPS/TLS reverse proxy configuration and final deployment hardening.
 
 ---
 
-## Security Highlights
+## Contributors & Project Attribution
 
-Only verified Milestone 1 controls implemented in the active codebase are listed below:
-
-- **Password Hashing:** User credentials are salted and hashed with `bcrypt` via `passlib` before persistence; plaintext passwords are never stored.
-- **Stateless JWT Authentication:** Login issues signed `HS256` JSON Web Tokens attached automatically by the Axios request interceptor.
-- **Role-Based Access Control (RBAC):** FastAPI route dependencies (`get_current_user`, `require_admin`, `require_not_guest`) restrict write operations for `Guest` accounts, mirrored cleanly in the UI.
-- **Streaming SHA-256 Integrity:** Every uploaded file is hashed chunk-by-chunk during upload so file checksums can be inspected and compared against tampering.
-- **Upload Guardrails:** Enforces an allowed extension policy (blocking executable extensions), a configurable `50 MB` file limit, and per-user storage quotas (`1 GB` default).
-- **Expiring Share Tokens:** File sharing issues time-limited access tokens (`24 hours` to `30 days`) validated server-side on download.
-
-> **Milestone Boundary Note:** Server-side AES-256 encryption at rest and live production PostgreSQL/MongoDB/Redis service orchestration are intentionally scheduled for upcoming milestones and are **not** claimed as active in Milestone 1.
-
----
-
-## Future Development
-
-Planned work aligned with the project milestone roadmap:
-
-- **Milestone 2 (Upcoming):** Full production PostgreSQL, MongoDB, and Redis service integration, plus AES-256 server-side encryption at rest.
-- **Milestone 3 (Planned):** Cloud object storage integrations (AWS S3 / Azure Blob Storage) behind the existing `StorageProvider` interface and extended collaboration features.
-- **Final Milestone (Planned):** HTTPS/TLS deployment hardening, end-to-end validation, and final project presentation.
-
----
-
-## Project Information
-
-| Attribute | Details |
-| :--- | :--- |
-| **Project Name** | TrustShare – Secure File-Sharing System |
-| **Program** | Infosys Springboard Internship Program |
-| **Repository** | [TrustShare-Secure-File-Sharing-System](https://github.com/springboardmentor3010s/TrustShare-Secure-File-Sharing-System) |
-| **Development Branch** | `Cibi-K` |
-| **Current Status** | **Milestone 1 Completed** |
-| **License** | [MIT License](./LICENSE) |
+- **Developer:** Cibi K (`Cibi-K` branch)
+- **Program:** Infosys Springboard Internship Program
+- **Repository:** [TrustShare-Secure-File-Sharing-System](https://github.com/springboardmentor3010s/TrustShare-Secure-File-Sharing-System/tree/Cibi-K)
+- **License:** [MIT License](./LICENSE)

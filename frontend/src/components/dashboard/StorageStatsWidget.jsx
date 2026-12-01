@@ -16,6 +16,8 @@ export const StorageStatsWidget = ({ stats, userName, userRole, onOpenUpload }) 
   const quota = stats?.storage?.quota_bytes || 1024 * 1024 * 1024;
   const percentage = stats?.storage?.used_percentage || 0;
   const totalFiles = stats?.storage?.total_files || 0;
+  const encryptedFiles = stats?.storage?.encrypted_files || 0;
+  const encryptionEnabled = stats?.storage?.encryption_enabled ?? true;
   const isGuest = userRole === 'Guest';
 
   return (
@@ -57,7 +59,11 @@ export const StorageStatsWidget = ({ stats, userName, userRole, onOpenUpload }) 
           <div className="text-2xl font-semibold tracking-tight text-slate-900">
             {totalFiles}
           </div>
-          <p className="text-xs text-slate-400 mt-1">Active files in vault</p>
+          <p className="text-xs text-slate-400 mt-1">
+            {encryptionEnabled
+              ? `${encryptedFiles} encrypted with AES-256-GCM`
+              : 'Active files in vault'}
+          </p>
         </div>
 
         {/* Storage Used */}

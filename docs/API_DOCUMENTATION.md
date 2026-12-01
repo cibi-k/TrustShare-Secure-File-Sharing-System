@@ -72,12 +72,24 @@
 ### 1.4 User Logout
 * **Method:** `POST /api/v1/auth/logout`
 * **Access:** Authenticated
+* **Behavior:** Persists JWT `jti` into `revoked_tokens` + Redis revocation cache so the token cannot be reused.
 * **Response (200 OK):** `{"message": "Logged out successfully"}`
 
 ### 1.5 List All Users (Admin Governance)
 * **Method:** `GET /api/v1/auth/users`
 * **Access:** Admin Role Only (`require_admin`)
 * **Response (200 OK):** Array of all registered user entities.
+
+### 1.6 Toggle User Account Status (Admin Governance)
+* **Method:** `PATCH /api/v1/auth/users/{user_id}/status`
+* **Access:** Admin Role Only (`require_admin`)
+* **Request Body:** `{"is_active": false}`
+* **Behavior:** Activates or deactivates non-self accounts and logs `USER_STATUS_CHANGE`.
+
+### 1.7 Query System Audit Logs (Admin Governance)
+* **Method:** `GET /api/v1/auth/audit-logs?action=&limit=50`
+* **Access:** Admin Role Only (`require_admin`)
+* **Response (200 OK):** Audit trail events joined with user email/name.
 
 ---
 
@@ -143,31 +155,33 @@
   - `false`: Moves file to trash.
   - `true`: Permanently removes physical file from disk and decrements storage quota.
 
-### 2.6 Generate Expiring Share Link
+### 2.6 Generate Expiring Share Link / User Share
 * **Method:** `POST /api/v1/files/{file_id}/share`
-* **Access:** Authenticated (Restricted for Guests)
+* **Access:** Authenticated Owner (Restricted for Guests)
 * **Request Body:**
 ```json
 {
   "access_level": "viewer",
-  "expires_in_hours": 72
+  "expires_in_hours": 72,
+  "shared_with_email": "teammate@trustshare.io"
 }
 ```
-* **Response (200 OK):**
-```json
-{
-  "share_token": "5c191e0a170a46459f0f296238b1f7a2",
-  "share_url": "http://localhost:8000/api/v1/files/shared/5c191e0a170a46459f0f296238b1f7a2",
-  "access_level": "viewer",
-  "expires_at": "2026-12-03T15:00:00Z",
-  "file": { ... }
-}
-```
+* **Response (200 OK):** Returns `permission_id`, `share_token`, `share_url`, `shared_with_email`, `access_level`, `expires_at`, `is_revoked`, and `file`.
 
 ### 2.7 Public Shared File Access
 * **Method:** `GET /api/v1/files/shared/{share_token}?download=false`
-* **Access:** Public (Governed by Share Token and Expiration)
-* **Query Parameter:** `download=true` returns binary stream; `download=false` returns JSON preview metadata.
+* **Access:** Public (Governed by Share Token, Revocation & Expiration)
+* **Query Parameter:** `download=true` decrypts AES-256-GCM content on the fly and streams authentic bytes; `download=false` returns preview metadata including encryption & SHA-256 hash.
+
+### 2.8 Verify File Encryption & SHA-256 Integrity
+* **Method:** `POST /api/v1/files/{file_id}/verify`
+* **Access:** Authenticated Owner or Authorized Recipient
+* **Response (200 OK):** Decrypts stored payload, verifies GCM auth tag + SHA-256 match, logs `INTEGRITY_VERIFY`, and returns verification proof.
+
+### 2.9 Shared with Me / Manage & Revoke Shares
+* `GET /api/v1/files/shared-with-me` — Lists active, non-revoked, non-expired files shared with current user's account.
+* `GET /api/v1/files/{file_id}/shares` — Lists share permissions for an owned file.
+* `DELETE /api/v1/files/shares/{permission_id}` — Immediately revokes an active share link (`410 Gone` for subsequent recipients).
 
 ---
 

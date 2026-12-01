@@ -1,7 +1,7 @@
 # TrustShare – System Architecture
 **Infosys Springboard Internship Program**  
 **Project:** TrustShare – Secure File-Sharing System  
-**Milestone:** Milestone 1 (Initialization, Core Architecture & Secure Storage Engine)  
+**Milestone:** Milestone 2 Updated Architecture (Encryption, Revocation, Sharing & Governance)  
 
 ---
 
@@ -89,10 +89,12 @@ TrustShare implements the **Strategy Pattern** for physical storage via an abstr
 
 ---
 
-## 4. Security Architecture
+## 4. Security Architecture (Milestone 1 & Milestone 2)
 
 1. **Password Hashing:** Passlib with `bcrypt` (12 rounds of salt). Plaintext passwords never enter the persistence layer.
-2. **Stateless JWT Authorization:** Tokens signed using HS256 with user ID subject claims and explicit expiration timestamps.
-3. **Defense Against Traversal Attacks:** Physical filenames are generated as UUID hex strings (`uuid4().hex + ext`). Original user filenames are stored only as metadata.
-4. **File Type Allowlist:** Inbound uploads are checked against an allowlist of 30+ enterprise document, image, media, archive, and code extensions. Executables (`.exe`, `.bat`, `.cmd`, `.sh`) are blocked.
-5. **Storage Quota Enforcement:** Before saving, user quotas (1 GB default) are checked against cumulative storage used, preventing server disk exhaustion.
+2. **Stateless JWT Authorization & Logout Revocation:** Tokens signed using HS256 with unique `jti`, `sub`, and expiration timestamps. `POST /auth/logout` revokes active `jti` entries via Redis + persistent `revoked_tokens` table.
+3. **Brute-Force Rate Limiting & Security Headers:** `POST /auth/login` enforces sliding-window IP/email rate limiting (`429 Too Many Requests`), and FastAPI security middleware injects `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy`.
+4. **AES-256-GCM Server-Side Encryption at Rest:** `app/core/encryption.py` derives unique per-file 256-bit subkeys via HKDF-SHA256 from `FILE_ENCRYPTION_KEY` (or gitignored local keyfile `.trustshare_local.key`), encrypting disk payloads inside a `TSENC1` binary envelope (`magic + 16B salt + 12B nonce + AES-GCM ciphertext + 16B tag`). Files are decrypted in memory and SHA-256 verified upon download or `POST /files/{id}/verify`.
+5. **Defense Against Traversal Attacks:** Physical filenames are generated as UUID hex strings (`uuid4().hex + ext`) verified with `os.path.commonpath`.
+6. **File Type Allowlist & Storage Quota Enforcement:** Inbound uploads validate 30+ safe extensions (blocking executables), enforce `50 MB` max upload size, and check cumulative user storage quotas (`1 GB` default).
+7. **Share Access Governance:** File shares support target user email (`Shared with Me`), link expiration (`24h`–`30d`), permission levels (`viewer` / `editor`), public web preview (`/?share=<token>`), and immediate owner revocation (`DELETE /files/shares/{permission_id}`).

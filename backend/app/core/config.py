@@ -1,16 +1,25 @@
 import os
-from typing import List
+from typing import List, Optional
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "TrustShare"
-    VERSION: str = "1.0.0"
+    VERSION: str = "2.0.0"
     API_V1_STR: str = "/api/v1"
     
     # Security & JWT
     SECRET_KEY: str = "trustshare_development_super_secret_jwt_key_2026_change_in_production"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 Hours
+    LOGIN_RATE_LIMIT_MAX_ATTEMPTS: int = 15
+    LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
+
+    # Server-Side AES-256-GCM Encryption
+    ENCRYPTION_ENABLED: bool = True
+    FILE_ENCRYPTION_KEY: Optional[str] = None
+    LOCAL_KEY_FILE: str = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "..", ".trustshare_local.key")
+    )
     
     # 1. Relational Database (PostgreSQL / SQLite fallback)
     # Default is SQLite for reliable zero-config testing & offline evaluations.
