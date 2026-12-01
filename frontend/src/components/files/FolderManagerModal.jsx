@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FolderPlus, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
@@ -11,18 +11,16 @@ export const FolderManagerModal = ({ isOpen, onClose, onCreateFolder }) => {
   const [error, setError] = useState('');
 
   const colors = [
-    { label: 'Forest Green', value: '#15803D' },
-    { label: 'Dark Emerald', value: '#166534' },
-    { label: 'Ocean Blue', value: '#2563EB' },
-    { label: 'Amber', value: '#D97706' },
-    { label: 'Indigo', value: '#4F46E5' },
+    { label: 'Primary Green', value: '#15803D' },
+    { label: 'Dark Green', value: '#166534' },
+    { label: 'Emerald', value: '#10B981' },
     { label: 'Slate', value: '#475569' },
   ];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!folderName.trim()) {
-      setError('Please provide a folder name.');
+      setError('Please enter a folder name.');
       return;
     }
 
@@ -40,18 +38,18 @@ export const FolderManagerModal = ({ isOpen, onClose, onCreateFolder }) => {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Create New Folder">
+    <Modal isOpen={isOpen} onClose={onClose} title="New Folder">
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium flex items-center gap-2">
+          <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium flex items-center gap-2 animate-fade-in">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         <Input
-          label="Folder Name"
-          placeholder="e.g. Financial Reports, Research Data..."
+          label="Folder name"
+          placeholder="e.g. Project Docs"
           value={folderName}
           onChange={(e) => setFolderName(e.target.value)}
           autoFocus
@@ -59,8 +57,8 @@ export const FolderManagerModal = ({ isOpen, onClose, onCreateFolder }) => {
         />
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
-            Color Accent Tag
+          <label className="block text-xs font-medium text-slate-700 mb-2">
+            Tag color
           </label>
           <div className="flex items-center gap-3">
             {colors.map((c) => (
@@ -69,16 +67,19 @@ export const FolderManagerModal = ({ isOpen, onClose, onCreateFolder }) => {
                 type="button"
                 onClick={() => setColorCode(c.value)}
                 style={{ backgroundColor: c.value }}
-                className={`w-7 h-7 rounded-full transition-transform ${
-                  colorCode === c.value ? 'ring-2 ring-offset-2 ring-slate-800 scale-110' : 'opacity-80 hover:opacity-100'
+                className={`w-6 h-6 rounded-full transition-transform duration-150 ${
+                  colorCode === c.value
+                    ? 'ring-2 ring-offset-2 ring-[#166534] scale-110'
+                    : 'opacity-80 hover:opacity-100 hover:scale-105'
                 }`}
                 title={c.label}
+                aria-label={c.label}
               />
             ))}
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
           <Button variant="secondary" onClick={onClose} type="button">
             Cancel
           </Button>

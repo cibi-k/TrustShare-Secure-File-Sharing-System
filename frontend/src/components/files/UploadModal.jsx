@@ -1,16 +1,30 @@
-import React, { useState, useRef } from 'react';
-import { UploadCloud, File as FileIcon, X, CheckCircle, AlertCircle } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { UploadCloud, CheckCircle, AlertCircle, File as FileIcon } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { ProgressBar } from '../ui/ProgressBar';
 
-export const UploadModal = ({ isOpen, onClose, onUploadSuccess, folders }) => {
+export const UploadModal = ({
+  isOpen,
+  onClose,
+  onUploadSuccess,
+  folders,
+  defaultFolderId = ''
+}) => {
   const [selectedFile, setSelectedFile] = useState(null);
-  const [folderId, setFolderId] = useState('');
+  const [folderId, setFolderId] = useState(defaultFolderId || '');
+  const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setFolderId(defaultFolderId || '');
+      setError('');
+    }
+  }, [isOpen, defaultFolderId]);
 
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
@@ -21,6 +35,7 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess, folders }) => {
 
   const handleDrop = (e) => {
     e.preventDefault();
+    setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       setSelectedFile(e.dataTransfer.files[0]);
       setError('');
@@ -29,6 +44,18 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess, folders }) => {
 
   const handleDragOver = (e) => {
     e.preventDefault();
+    if (!isDragging) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+  };
+
+  const formatSize = (bytes) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   };
 
   const handleUpload = async () => {
@@ -38,7 +65,7 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess, folders }) => {
     }
 
     setUploading(true);
-    setProgress(20);
+    setProgress(12);
     setError('');
 
     const formData = new FormData();
@@ -48,13 +75,9 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess, folders }) => {
     }
 
     try {
-      // Simulating progress step for smooth UI feedback
-      const timer = setInterval(() => {
-        setProgress((prev) => (prev < 80 ? prev + 15 : prev));
-      }, 150);
-
-      const res = await onUploadSuccess(formData);
-      clearInterval(timer);
+      await onUploadSuccess(formData, (pct) => {
+        setProgress(Math.max(15, Math.min(95, pct)));
+      });
       setProgress(100);
 
       setTimeout(() => {
@@ -62,19 +85,27 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess, folders }) => {
         setSelectedFile(null);
         setProgress(0);
         onClose();
-      }, 500);
+      }, 450);
     } catch (err) {
       setUploading(false);
       setProgress(0);
-      setError(err.response?.data?.detail || 'Failed to upload file. Please check size limits.');
+      setError(err.response?.data?.detail || 'Failed to upload file. Please verify file type and size.');
     }
   };
 
+  const handleClose = () => {
+    if (uploading) return;
+    setSelectedFile(null);
+    setError('');
+    setProgress(0);
+    onClose();
+  };
+
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Upload File to Vault">
+    <Modal isOpen={isOpen} onClose={handleClose} title="Upload File">
       <div className="space-y-4">
         {error && (
-          <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium flex items-center gap-2">
+          <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium flex items-center gap-2 animate-fade-in">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -84,11 +115,16 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess, folders }) => {
         <div
           onDrop={handleDrop}
           onDragOver={handleDragOver}
-          onClick={() => fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-colors ${
-            selectedFile
-              ? 'border-[#15803D] bg-emerald-50/30'
-              : 'border-slate-300 hover:border-[#15803D] bg-slate-50/50'
+          onDragLeave={handleDragLeave}
+          onClick={() => !uploading && fileInputRef.current?.click()}
+          className={`border-2 border-dashed rounded-2xl p-8 text-center transition-all duration-200 ${
+            uploading ? 'cursor-default opacity-80' : 'cursor-pointer'
+          } ${
+            isDragging
+              ? 'border-[#15803D] bg-[#DCFCE7]/50 scale-[1.01]'
+              : selectedFile
+              ? 'border-[#15803D]/60 bg-[#F0FDF4]'
+              : 'border-slate-200 hover:border-[#15803D]/60 bg-slate-50/50 hover:bg-[#F0FDF4]/50'
           }`}
         >
           <input
@@ -96,75 +132,84 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess, folders }) => {
             ref={fileInputRef}
             onChange={handleFileChange}
             className="hidden"
+            disabled={uploading}
           />
           {selectedFile ? (
-            <div className="space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center mx-auto">
-                <CheckCircle className="w-6 h-6 text-[#15803D]" />
+            <div className="space-y-2 animate-fade-in">
+              <div className="w-11 h-11 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center mx-auto">
+                {progress === 100 ? (
+                  <CheckCircle className="w-5 h-5 text-[#15803D]" />
+                ) : (
+                  <FileIcon className="w-5 h-5 text-[#15803D]" />
+                )}
               </div>
-              <p className="text-sm font-semibold text-slate-800">{selectedFile.name}</p>
-              <p className="text-xs text-slate-500">
-                {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+              <p className="text-sm font-semibold text-slate-900 truncate max-w-xs mx-auto">
+                {selectedFile.name}
               </p>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedFile(null);
-                }}
-                className="text-xs text-rose-600 hover:underline font-medium inline-block pt-1"
-              >
-                Choose a different file
-              </button>
+              <p className="text-xs text-slate-500">{formatSize(selectedFile.size)}</p>
+              {!uploading && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedFile(null);
+                  }}
+                  className="text-xs text-[#15803D] hover:underline font-medium inline-block pt-1"
+                >
+                  Change file
+                </button>
+              )}
             </div>
           ) : (
             <div className="space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
-                <UploadCloud className="w-6 h-6 text-slate-400" />
+              <div className="w-11 h-11 rounded-xl bg-[#DCFCE7]/70 text-[#15803D] flex items-center justify-center mx-auto transition-transform duration-200">
+                <UploadCloud className="w-5 h-5" />
               </div>
-              <p className="text-sm font-semibold text-slate-700">
-                Drag and drop your file here, or <span className="text-[#15803D]">browse</span>
+              <p className="text-sm font-medium text-slate-700">
+                Drop a file here or <span className="text-[#15803D] font-semibold">browse</span>
               </p>
               <p className="text-xs text-slate-400">
-                Supports all document, code, archive, and media formats up to 50 MB
+                Documents, images, media, archives, or code up to 50 MB
               </p>
             </div>
           )}
         </div>
 
-        {/* Target Folder Selector */}
+        {/* Folder Selector */}
         <div>
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Destination Folder
+          <label className="block text-xs font-medium text-slate-700 mb-1.5">
+            Folder
           </label>
           <select
             value={folderId}
             onChange={(e) => setFolderId(e.target.value)}
-            className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-[#15803D] focus:ring-2 focus:ring-[#DCFCE7]"
+            disabled={uploading}
+            className="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white text-slate-800 focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-[#DCFCE7] transition-all"
           >
-            <option value="">Root / Vault Directory</option>
-            {folders && folders.map((f) => (
-              <option key={f.id} value={f.id}>
-                📁 {f.name}
-              </option>
-            ))}
+            <option value="">All Folders (Root)</option>
+            {folders &&
+              folders.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
           </select>
         </div>
 
-        {/* Progress feedback */}
+        {/* Animated Upload Progress */}
         {uploading && (
-          <div className="space-y-1.5 pt-2">
+          <div className="space-y-2 pt-1 animate-fade-in">
             <div className="flex justify-between text-xs font-medium text-slate-600">
-              <span>Streaming & computing SHA-256 hash...</span>
-              <span>{progress}%</span>
+              <span>{progress === 100 ? 'Upload complete' : 'Uploading securely...'}</span>
+              <span className="text-[#166534] font-semibold">{progress}%</span>
             </div>
-            <ProgressBar progress={progress} />
+            <ProgressBar progress={progress} animated={progress < 100} />
           </div>
         )}
 
-        {/* Modal Actions */}
-        <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
-          <Button variant="secondary" onClick={onClose} disabled={uploading}>
+        {/* Actions */}
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <Button variant="secondary" onClick={handleClose} disabled={uploading}>
             Cancel
           </Button>
           <Button
@@ -173,7 +218,7 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess, folders }) => {
             isLoading={uploading}
             disabled={!selectedFile}
           >
-            Upload to Vault
+            Upload
           </Button>
         </div>
       </div>

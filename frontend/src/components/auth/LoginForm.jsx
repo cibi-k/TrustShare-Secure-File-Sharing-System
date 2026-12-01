@@ -1,18 +1,19 @@
 import React, { useState } from 'react';
-import { Mail, Lock, ShieldCheck, ArrowRight, FolderLock, Sparkles, UserCheck } from 'lucide-react';
+import { Mail, Lock, ArrowRight, FolderLock, Eye, EyeOff } from 'lucide-react';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 
 export const LoginForm = ({ onLogin, onSwitchToRegister }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const demoAccounts = [
-    { label: 'Standard User', email: 'intern@trustshare.io', password: 'UserPassword123!' },
-    { label: 'Administrator', email: 'admin@trustshare.io', password: 'AdminPassword123!' },
-    { label: 'Guest Auditor', email: 'guest@trustshare.io', password: 'GuestPassword123!' },
+    { label: 'User', email: 'intern@trustshare.io', password: 'UserPassword123!' },
+    { label: 'Admin', email: 'admin@trustshare.io', password: 'AdminPassword123!' },
+    { label: 'Guest', email: 'guest@trustshare.io', password: 'GuestPassword123!' },
   ];
 
   const handleFillDemo = (acc) => {
@@ -25,7 +26,7 @@ export const LoginForm = ({ onLogin, onSwitchToRegister }) => {
     e.preventDefault();
     setError('');
     if (!email || !password) {
-      setError('Please provide both your email address and password.');
+      setError('Please enter both your email and password.');
       return;
     }
     setLoading(true);
@@ -41,79 +42,60 @@ export const LoginForm = ({ onLogin, onSwitchToRegister }) => {
   };
 
   return (
-    <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200/80 p-8 sm:p-10">
-      {/* Brand Icon & Heading */}
-      <div className="text-center mb-6">
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#15803D] text-white shadow-md shadow-emerald-700/20 mb-3">
-          <FolderLock className="w-6 h-6 text-white" />
+    <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/80 shadow-lg shadow-slate-200/40 p-7 sm:p-9 animate-slide-up">
+      {/* Brand Header */}
+      <div className="text-center mb-7">
+        <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#15803D] text-white mb-4 shadow-sm">
+          <FolderLock className="w-5 h-5" />
         </div>
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">Welcome to TrustShare</h2>
-        <p className="text-sm text-slate-500 mt-1">Sign in to access your secure enterprise vault</p>
-      </div>
-
-      {/* Demo Credentials Quick-Fill Chips */}
-      <div className="mb-5 p-3 bg-emerald-50/70 border border-emerald-200/80 rounded-xl">
-        <div className="flex items-center justify-between text-xs font-semibold text-[#166534] mb-2">
-          <span className="flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#15803D]" />
-            Demonstration Credentials:
-          </span>
-          <span className="text-[10px] text-emerald-700">One-click fill</span>
-        </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          {demoAccounts.map((acc, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => handleFillDemo(acc)}
-              className="py-1 px-1.5 bg-white hover:bg-emerald-100 text-slate-700 hover:text-[#166534] text-[11px] font-medium rounded-lg border border-emerald-200 shadow-2xs transition-all text-center truncate"
-              title={`${acc.email} / ${acc.password}`}
-            >
-              {acc.label}
-            </button>
-          ))}
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          Sign in to TrustShare
+        </h1>
+        <p className="text-sm text-slate-500 mt-1">
+          Secure file storage and collaboration
+        </p>
       </div>
 
       {error && (
-        <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium leading-relaxed">
+        <div className="mb-5 px-3.5 py-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium animate-fade-in">
           {error}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
-          label="Work Email Address"
+          label="Email"
           type="email"
           name="email"
           icon={Mail}
           placeholder="name@company.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
           required
         />
 
-        <Input
-          label="Password"
-          type="password"
-          name="password"
-          icon={Lock}
-          placeholder="••••••••••••"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-
-        <div className="flex items-center justify-between text-xs pt-1">
-          <label className="flex items-center text-slate-600 cursor-pointer select-none">
-            <input 
-              type="checkbox" 
-              defaultChecked 
-              className="rounded border-slate-300 text-[#15803D] focus:ring-[#15803D] mr-2" 
-            />
-            Remember device
-          </label>
-          <span className="text-[#15803D] hover:underline cursor-pointer font-medium">Forgot password?</span>
+        <div className="relative">
+          <Input
+            label="Password"
+            type={showPassword ? 'text' : 'password'}
+            name="password"
+            icon={Lock}
+            placeholder="Enter your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            className="pr-10"
+            required
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            className="absolute right-3 top-[34px] text-slate-400 hover:text-slate-600 transition-colors p-0.5 rounded"
+          >
+            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
         </div>
 
         <Button
@@ -123,22 +105,46 @@ export const LoginForm = ({ onLogin, onSwitchToRegister }) => {
           isLoading={loading}
           className="w-full mt-2"
         >
-          Sign In to Vault
+          Sign In
         </Button>
       </form>
 
-      {/* Switch to Register */}
-      <div className="mt-6 pt-5 border-t border-slate-100 text-center">
-        <p className="text-xs text-slate-500">
-          New to TrustShare?{' '}
-          <button
-            onClick={onSwitchToRegister}
-            className="text-[#15803D] font-semibold hover:underline inline-flex items-center gap-1"
-          >
-            Create an account <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+      {/* Quick Demo Credentials */}
+      <div className="mt-6 pt-5 border-t border-slate-100">
+        <p className="text-[11px] font-medium text-slate-400 text-center mb-2.5">
+          Quick demo access
         </p>
+        <div className="grid grid-cols-3 gap-2">
+          {demoAccounts.map((acc) => (
+            <button
+              key={acc.label}
+              type="button"
+              onClick={() => handleFillDemo(acc)}
+              className={`py-1.5 px-2 rounded-lg text-xs font-medium border transition-all duration-150 ${
+                email === acc.email
+                  ? 'bg-[#DCFCE7] border-[#15803D]/40 text-[#166534]'
+                  : 'bg-slate-50/70 hover:bg-[#DCFCE7]/50 border-slate-200/80 text-slate-600 hover:text-[#166534]'
+              }`}
+              title={`${acc.email}`}
+            >
+              {acc.label}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {/* Switch to Register */}
+      <p className="mt-6 text-center text-xs text-slate-500">
+        Don&apos;t have an account?{' '}
+        <button
+          type="button"
+          onClick={onSwitchToRegister}
+          className="text-[#15803D] hover:text-[#166534] font-semibold inline-flex items-center gap-1 hover:underline transition-colors"
+        >
+          Create account
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </p>
     </div>
   );
 };
