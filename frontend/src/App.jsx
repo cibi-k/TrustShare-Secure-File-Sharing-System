@@ -23,18 +23,18 @@ import { FolderManagerModal } from './components/files/FolderManagerModal';
 import { FileShareModal } from './components/files/FileShareModal';
 import { FileDetailsDrawer } from './components/files/FileDetailsDrawer';
 
-// Icons & UI
-import { ShieldCheck, Lock, HardDrive, KeyRound, ArrowRight } from 'lucide-react';
-import { Button } from './components/ui/Button';
+// Icons
+import { ArrowRight, CheckCircle, AlertCircle, X } from 'lucide-react';
 
 export default function App() {
   const { user, loading: authLoading, login, register, logout, refreshUser } = useAuth();
-  
+
   // Auth page switch state
   const [authView, setAuthView] = useState('login'); // 'login' | 'register'
 
-  // Dashboard & files data
+  // Navigation & filters
   const [currentTab, setCurrentTab] = useState('dashboard'); // 'dashboard' | 'files' | 'starred' | 'trash'
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [stats, setStats] = useState(null);
   const [files, setFiles] = useState([]);
   const [folders, setFolders] = useState([]);
@@ -48,6 +48,21 @@ export default function App() {
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
   const [shareFileTarget, setShareFileTarget] = useState(null);
   const [detailFileTarget, setDetailFileTarget] = useState(null);
+
+  // Toast feedback state
+  const [toast, setToast] = useState(null);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const isReadOnly = user?.role === 'Guest';
 
   // Fetch Dashboard Stats
   const fetchStats = async () => {
@@ -101,7 +116,6 @@ export default function App() {
     }
   };
 
-  // Refresh all state
   const reloadAll = () => {
     fetchStats();
     fetchFolders();
@@ -123,11 +137,18 @@ export default function App() {
   }, [user, currentTab, activeFolderId, selectedCategory, searchQuery]);
 
   // Handler: File Upload
-  const handleUploadSuccess = async (formData) => {
+  const handleUploadSuccess = async (formData, onProgress) => {
     const res = await api.post('/files/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (progressEvent) => {
+        if (onProgress && progressEvent.total) {
+          const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          onProgress(percent);
+        }
+      },
     });
     reloadAll();
+    showToast(`Uploaded "${res.data.original_name}"`);
     return res.data;
   };
 
@@ -139,19 +160,25 @@ export default function App() {
       parent_id: activeFolderId,
     });
     fetchFolders();
+    showToast(`Folder "${name}" created`);
   };
 
   // Handler: Delete Folder
   const handleDeleteFolder = async (folderId) => {
-    if (window.confirm('Are you sure you want to delete this folder? Files inside will be moved to root.')) {
-      await api.delete(`/folders/${folderId}`);
-      setActiveFolderId(null);
-      fetchFolders();
-      fetchFiles();
+    if (window.confirm('Delete this folder? Files inside will remain in root.')) {
+      try {
+        await api.delete(`/folders/${folderId}`);
+        setActiveFolderId(null);
+        fetchFolders();
+        fetchFiles();
+        showToast('Folder deleted');
+      } catch (err) {
+        showToast(err.response?.data?.detail || 'Failed to delete folder.', 'error');
+      }
     }
   };
 
-  // Handler: Download File (Real browser binary stream)
+  // Handler: Download File
   const handleDownload = async (file) => {
     try {
       const response = await api.get(`/files/${file.id}/download`, {
@@ -165,9 +192,9 @@ export default function App() {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      fetchStats(); // Update audit trail
+      fetchStats();
     } catch (err) {
-      alert('Failed to download file. Please try again.');
+      showToast(err.response?.data?.detail || 'Failed to download file.', 'error');
     }
   };
 
@@ -179,7 +206,7 @@ export default function App() {
       });
       fetchFiles();
     } catch (err) {
-      console.error('Failed to star file:', err);
+      showToast(err.response?.data?.detail || 'Failed to update file.', 'error');
     }
   };
 
@@ -187,7 +214,7 @@ export default function App() {
   const handleDelete = async (file) => {
     const isTrashTab = currentTab === 'trash';
     const message = isTrashTab
-      ? `Permanently delete '${file.original_name}'? This cannot be undone and will restore your storage quota.`
+      ? `Permanently delete '${file.original_name}'? This cannot be undone.`
       : `Move '${file.original_name}' to trash?`;
 
     if (window.confirm(message)) {
@@ -199,109 +226,55 @@ export default function App() {
           setDetailFileTarget(null);
         }
         reloadAll();
+        showToast(isTrashTab ? 'File permanently deleted' : 'Moved to trash');
       } catch (err) {
-        alert('Failed to delete file.');
+        showToast(err.response?.data?.detail || 'Failed to delete file.', 'error');
       }
     }
   };
 
-  // Loading screen during session restoration
+  // Loading state
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="text-center space-y-3">
-          <div className="w-10 h-10 border-3 border-[#15803D] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-semibold text-slate-700">Initializing TrustShare Vault...</p>
+        <div className="text-center space-y-3 animate-fade-in">
+          <div className="w-8 h-8 border-2 border-[#15803D] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-medium text-slate-500">Loading TrustShare...</p>
         </div>
       </div>
     );
   }
 
-  // Unauthenticated: Render Login / Register with Internship Project Hero
+  // Unauthenticated: Minimal Login / Register
   if (!user) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col justify-between selection:bg-emerald-100 selection:text-emerald-900">
-        {/* Top Navbar */}
-        <header className="bg-white border-b border-slate-200/80 px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#15803D] flex items-center justify-center text-white shadow-sm">
-              <Lock className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <span className="font-bold text-lg tracking-tight text-slate-900 block leading-tight">TrustShare</span>
-              <span className="text-[10px] uppercase tracking-wider text-[#15803D] font-semibold">Secure File-Sharing System</span>
-            </div>
-          </div>
-          <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 font-medium">
-            <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-[#166534] border border-emerald-200">
-              Infosys Springboard Internship
-            </span>
-          </div>
-        </header>
+      <div className="min-h-screen bg-white relative flex items-center justify-center p-4 sm:p-6 overflow-hidden">
+        {/* Subtle soft green ambient glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(220,252,231,0.55),_transparent_60%)]"
+        />
 
-        {/* Center Auth Card with Value Props */}
-        <main className="flex-1 flex items-center justify-center p-6 my-8">
-          <div className="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-            {/* Left Value Props (Visible on large screens) */}
-            <div className="hidden lg:block space-y-6 pr-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 text-[#166534] text-xs font-semibold">
-                <ShieldCheck className="w-4 h-4" />
-                <span>Milestone 1 Verified Prototype</span>
-              </div>
-              <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">
-                Secure digital collaboration built on trust and role governance.
-              </h1>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                TrustShare ensures enterprise assets remain tamper-proof with streaming SHA-256 integrity verification, Bcrypt password hashing, and modular cloud storage abstraction.
-              </p>
-
-              <div className="space-y-3 pt-2">
-                {[
-                  { title: 'Role-Based Access Control', desc: 'Granular Admin, User, and Guest permission boundaries.' },
-                  { title: 'Modular Storage Layer', desc: 'Seamless migration between local disk, AWS S3, or Azure Blob.' },
-                  { title: 'Cryptographic Integrity', desc: 'SHA-256 hash calculated automatically during upload streaming.' },
-                ].map((feat, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-3 bg-white rounded-xl border border-slate-200/80 shadow-2xs">
-                    <div className="w-7 h-7 rounded-lg bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0 mt-0.5">
-                      <ShieldCheck className="w-4 h-4 text-[#15803D]" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-800">{feat.title}</h4>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{feat.desc}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Right Card: Login or Register */}
-            <div className="flex justify-center">
-              {authView === 'login' ? (
-                <LoginForm
-                  onLogin={login}
-                  onSwitchToRegister={() => setAuthView('register')}
-                />
-              ) : (
-                <RegisterForm
-                  onRegister={register}
-                  onSwitchToLogin={() => setAuthView('login')}
-                />
-              )}
-            </div>
-          </div>
+        <main key={authView} className="relative z-10 w-full flex justify-center">
+          {authView === 'login' ? (
+            <LoginForm
+              onLogin={login}
+              onSwitchToRegister={() => setAuthView('register')}
+            />
+          ) : (
+            <RegisterForm
+              onRegister={register}
+              onSwitchToLogin={() => setAuthView('login')}
+            />
+          )}
         </main>
-
-        {/* Footer */}
-        <footer className="bg-white border-t border-slate-200/80 py-4 px-6 text-center text-xs text-slate-500">
-          <span>TrustShare • Designed for Infosys Springboard Internship Program</span>
-        </footer>
       </div>
     );
   }
 
   // Authenticated Application
   return (
-    <div className="min-h-screen bg-slate-50/60 flex">
+    <div className="min-h-screen bg-slate-50/40 flex">
       {/* Sidebar */}
       <Sidebar
         currentTab={currentTab}
@@ -311,11 +284,12 @@ export default function App() {
           setActiveFolderId(null);
         }}
         storageStats={stats?.storage}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      {/* Main Workspace Content */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        {/* Navbar */}
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
         <Navbar
           user={user}
           onLogout={logout}
@@ -323,57 +297,73 @@ export default function App() {
           onOpenNewFolder={() => setIsNewFolderOpen(true)}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
-        {/* Dynamic Page Views */}
-        <main className="p-6 sm:p-8 max-w-7xl w-full mx-auto space-y-8 flex-1">
+        <main
+          key={`${currentTab}-${activeFolderId || 'root'}`}
+          className="p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 flex-1 animate-slide-up"
+        >
           {currentTab === 'dashboard' ? (
             <>
-              {/* Welcome & Storage Metrics */}
-              <StorageStatsWidget stats={stats} userName={user.full_name} />
+              <StorageStatsWidget
+                stats={stats}
+                userName={user.full_name}
+                userRole={user.role}
+                onOpenUpload={() => setIsUploadOpen(true)}
+              />
 
-              {/* Categories Grid */}
+              {/* Category Filter Strip */}
               <CategoryGrid
                 categories={stats?.categories}
                 selectedCategory={selectedCategory}
                 onSelectCategory={setSelectedCategory}
               />
 
-              {/* Main Section: Recent Files & Audit Feed */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-                {/* Recent Files Table (2 Columns) */}
+              {/* Recent Files & Activity */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                 <div className="lg:col-span-2 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-semibold text-slate-800 uppercase tracking-wider">
-                      {selectedCategory ? `${selectedCategory.toUpperCase()} Files` : 'Recent Files in Vault'}
+                    <h2 className="text-sm font-semibold text-slate-900">
+                      {selectedCategory
+                        ? `${selectedCategory.charAt(0).toUpperCase() + selectedCategory.slice(1)} Files`
+                        : 'Recent Files'}
                     </h2>
                     <button
+                      type="button"
                       onClick={() => setCurrentTab('files')}
-                      className="text-xs text-[#15803D] hover:underline font-semibold flex items-center gap-1"
+                      className="text-xs text-[#15803D] hover:text-[#166534] font-medium inline-flex items-center gap-1 transition-colors"
                     >
-                      View All Files <ArrowRight className="w-3.5 h-3.5" />
+                      View all <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
-                  <RecentFilesTable
-                    files={files}
-                    onDownload={handleDownload}
-                    onShare={(f) => setShareFileTarget(f)}
-                    onDelete={handleDelete}
-                    onToggleStar={handleToggleStar}
-                    onViewDetails={(f) => setDetailFileTarget(f)}
-                    onOpenUpload={() => setIsUploadOpen(true)}
-                  />
+                  {loadingData && files.length === 0 ? (
+                    <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-xs text-slate-400">
+                      Loading files...
+                    </div>
+                  ) : (
+                    <RecentFilesTable
+                      files={files}
+                      onDownload={handleDownload}
+                      onShare={(f) => setShareFileTarget(f)}
+                      onDelete={handleDelete}
+                      onToggleStar={handleToggleStar}
+                      onViewDetails={(f) => setDetailFileTarget(f)}
+                      onOpenUpload={() => setIsUploadOpen(true)}
+                      isReadOnly={isReadOnly}
+                    />
+                  )}
                 </div>
 
-                {/* Audit Trail (1 Column) */}
-                <div className="lg:col-span-1 space-y-3">
+                <div className="lg:col-span-1">
                   <RecentActivityList activities={stats?.recent_activities} />
                 </div>
               </div>
             </>
           ) : (
             <FileManagementView
+              currentTab={currentTab}
               files={files}
               folders={folders}
               activeFolderId={activeFolderId}
@@ -386,6 +376,7 @@ export default function App() {
               onToggleStar={handleToggleStar}
               onViewDetails={(f) => setDetailFileTarget(f)}
               onOpenUpload={() => setIsUploadOpen(true)}
+              isReadOnly={isReadOnly}
             />
           )}
         </main>
@@ -397,6 +388,7 @@ export default function App() {
         onClose={() => setIsUploadOpen(false)}
         onUploadSuccess={handleUploadSuccess}
         folders={folders}
+        defaultFolderId={currentTab === 'files' ? activeFolderId || '' : ''}
       />
 
       {/* New Folder Modal */}
@@ -424,7 +416,35 @@ export default function App() {
           setShareFileTarget(f);
         }}
         onDelete={handleDelete}
+        isReadOnly={isReadOnly}
       />
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-medium animate-slide-up ${
+            toast.type === 'error'
+              ? 'bg-white border-rose-200 text-rose-700'
+              : 'bg-white border-[#DCFCE7] text-[#166534]'
+          }`}
+        >
+          {toast.type === 'error' ? (
+            <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+          ) : (
+            <CheckCircle className="w-4 h-4 text-[#15803D] shrink-0" />
+          )}
+          <span>{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="text-slate-400 hover:text-slate-600 ml-1"
+            aria-label="Dismiss"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
