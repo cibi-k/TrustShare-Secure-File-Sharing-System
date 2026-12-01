@@ -3,9 +3,11 @@ import {
   FolderLock,
   LayoutDashboard,
   FolderKanban,
+  Users,
   Trash2,
   Star,
   HardDrive,
+  ShieldCheck,
   X
 } from 'lucide-react';
 import { ProgressBar } from '../ui/ProgressBar';
@@ -14,15 +16,26 @@ export const Sidebar = ({
   currentTab,
   onSelectTab,
   storageStats,
+  userRole = 'User',
   mobileOpen = false,
   onCloseMobile = () => {}
 }) => {
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'files', label: 'My Files', icon: FolderKanban },
+    {
+      id: 'shared-with-me',
+      label: 'Shared with Me',
+      icon: Users,
+      badge: storageStats?.shared_with_me_count || 0,
+    },
     { id: 'starred', label: 'Starred', icon: Star },
     { id: 'trash', label: 'Trash', icon: Trash2 },
   ];
+
+  if (userRole === 'Admin') {
+    menuItems.push({ id: 'admin', label: 'Admin Panel', icon: ShieldCheck });
+  }
 
   const formatBytes = (bytes) => {
     if (!bytes || bytes === 0) return '0 B';
@@ -80,7 +93,12 @@ export const Sidebar = ({
                   isActive ? 'text-[#15803D]' : 'text-slate-400 group-hover:text-slate-600'
                 }`}
               />
-              <span>{item.label}</span>
+              <span className="flex-1 text-left">{item.label}</span>
+              {item.badge > 0 && (
+                <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-white text-[#166534] border border-[#BBF7D0]">
+                  {item.badge}
+                </span>
+              )}
             </button>
           );
         })}

@@ -20,6 +20,7 @@ export const FileManagementView = ({
   onDownload,
   onShare,
   onDelete,
+  onRestore,
   onToggleStar,
   onViewDetails,
   onOpenUpload,
@@ -165,10 +166,12 @@ export const FileManagementView = ({
           onDownload={onDownload}
           onShare={onShare}
           onDelete={onDelete}
+          onRestore={onRestore}
           onToggleStar={onToggleStar}
           onViewDetails={onViewDetails}
           onOpenUpload={onOpenUpload}
           isReadOnly={isReadOnly}
+          isTrashView={currentTab === 'trash'}
         />
       </div>
     </div>

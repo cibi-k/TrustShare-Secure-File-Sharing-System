@@ -1,26 +1,43 @@
 import logging
+import time
 from typing import Dict, Any, Optional
 from app.core.config import settings
 
 logger = logging.getLogger("trustshare.redis")
 
 _redis_client = None
+_redis_down_until: float = 0.0
+_COOLDOWN_SECONDS = 30.0
 
-def get_redis_client():
+
+def _is_in_cooldown() -> bool:
+    return time.monotonic() < _redis_down_until
+
+
+def _mark_down() -> None:
+    global _redis_down_until
+    _redis_down_until = time.monotonic() + _COOLDOWN_SECONDS
+
+
+def get_redis_client(respect_cooldown: bool = True):
     global _redis_client
+    if respect_cooldown and _is_in_cooldown():
+        return None
     if _redis_client is None:
         try:
             import redis
             _redis_client = redis.Redis.from_url(
                 settings.REDIS_URL,
-                socket_timeout=1.5,
-                socket_connect_timeout=1.5,
+                socket_timeout=0.6,
+                socket_connect_timeout=0.6,
                 decode_responses=True
             )
         except Exception as e:
             logger.warning(f"Failed to initialize Redis client: {e}")
+            _mark_down()
             return None
     return _redis_client
+
 
 def set_cache(key: str, value: str, expire_seconds: int = 300) -> bool:
     """Stores key-value pair in Redis with TTL expiration."""
@@ -31,8 +48,10 @@ def set_cache(key: str, value: str, expire_seconds: int = 300) -> bool:
         if r:
             return bool(r.set(key, value, ex=expire_seconds))
     except Exception as e:
+        _mark_down()
         logger.debug(f"Redis set failed (cache miss fallback): {e}")
     return False
+
 
 def get_cache(key: str) -> Optional[str]:
     """Retrieves cached value from Redis."""
@@ -43,8 +62,10 @@ def get_cache(key: str) -> Optional[str]:
         if r:
             return r.get(key)
     except Exception as e:
+        _mark_down()
         logger.debug(f"Redis get failed: {e}")
     return None
+
 
 def delete_cache(key: str) -> bool:
     """Invalidates cached key."""
@@ -55,13 +76,20 @@ def delete_cache(key: str) -> bool:
         if r:
             return bool(r.delete(key))
     except Exception as e:
+        _mark_down()
         logger.debug(f"Redis delete failed: {e}")
     return False
+
+
+def mark_redis_unavailable() -> None:
+    _mark_down()
+
 
 def check_redis_connection() -> Dict[str, Any]:
     """
     Performs a live ping against Redis and returns connection health.
     """
+    global _redis_down_until
     if not settings.REDIS_ENABLED:
         return {
             "status": "disabled",
@@ -69,7 +97,7 @@ def check_redis_connection() -> Dict[str, Any]:
         }
 
     try:
-        r = get_redis_client()
+        r = get_redis_client(respect_cooldown=False)
         if r is None:
             return {
                 "status": "disconnected",
@@ -77,12 +105,14 @@ def check_redis_connection() -> Dict[str, Any]:
                 "url": settings.REDIS_URL
             }
         ping_result = r.ping()
+        _redis_down_until = 0.0
         return {
             "status": "connected" if ping_result else "unresponsive",
             "url": settings.REDIS_URL,
             "ping": ping_result
         }
     except Exception as e:
+        _mark_down()
         return {
             "status": "disconnected",
             "error": str(e),

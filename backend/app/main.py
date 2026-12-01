@@ -1,9 +1,10 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.core.database import engine, Base, SessionLocal
+from app.core.database import engine, Base, SessionLocal, ensure_milestone2_schema
 from app.core.security import get_password_hash
+from app.core.encryption import get_master_key
 from app.models import *  # Import all models to ensure schema registration
 from app.models.user import User
 from app.api.v1.router import api_router
@@ -45,8 +46,12 @@ def seed_demo_accounts():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Ensure all tables are created on startup
+    # Ensure all tables and Milestone 2 columns exist cleanly without data loss
     Base.metadata.create_all(bind=engine)
+    ensure_milestone2_schema(engine)
+    # Initialize AES-256 master key readiness when encryption is enabled
+    if settings.ENCRYPTION_ENABLED:
+        get_master_key()
     # Seed demonstration credentials
     seed_demo_accounts()
     yield
@@ -54,11 +59,21 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=f"{settings.PROJECT_NAME} – Secure File-Sharing API",
     version=settings.VERSION,
-    description="Enterprise-grade REST API backend for TrustShare file management, authentication, and access governance.",
+    description="Enterprise-grade REST API backend for TrustShare file management, AES-256-GCM encryption, authentication, and access governance.",
     lifespan=lifespan,
     docs_url="/docs",
     redoc_url="/redoc"
 )
+
+# HTTP Security Headers Middleware
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    return response
 
 # Enable CORS for frontend applications
 app.add_middleware(

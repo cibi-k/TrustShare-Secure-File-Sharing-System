@@ -1,11 +1,14 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
+from datetime import datetime, timezone
+from app.core.config import settings
 from app.core.database import get_db, check_relational_connection
 from app.core.mongodb import check_mongodb_connection
 from app.core.redis_client import check_redis_connection
 from app.models.file import File
 from app.models.folder import Folder
+from app.models.permission import FilePermission
 from app.models.user import User
 from app.models.audit import AuditLog
 from app.services.auth_service import get_current_user
@@ -29,6 +32,27 @@ def get_dashboard_stats(
     # Active files query
     active_files_q = db.query(File).filter(File.owner_id == current_user.id, File.is_trashed == False)
     total_files = active_files_q.count()
+    encrypted_files = active_files_q.filter(File.is_encrypted == True).count()
+
+    # Shared with me count (active & non-revoked)
+    now = datetime.now(timezone.utc)
+    shared_candidates = (
+        db.query(FilePermission)
+        .join(File, FilePermission.file_id == File.id)
+        .filter(
+            FilePermission.is_revoked == False,
+            File.is_trashed == False,
+            or_(
+                FilePermission.shared_with_user_id == current_user.id,
+                FilePermission.shared_with_email == current_user.email.lower(),
+            ),
+        )
+        .all()
+    )
+    shared_with_me_count = sum(
+        1 for p in shared_candidates
+        if not p.expires_at or (p.expires_at if p.expires_at.tzinfo else p.expires_at.replace(tzinfo=timezone.utc)) >= now
+    )
 
     # Category counts
     docs_count = active_files_q.filter(or_(
@@ -113,7 +137,10 @@ def get_dashboard_stats(
             "used_bytes": used,
             "quota_bytes": quota,
             "used_percentage": used_percentage,
-            "total_files": total_files
+            "total_files": total_files,
+            "encrypted_files": encrypted_files,
+            "shared_with_me_count": shared_with_me_count,
+            "encryption_enabled": settings.ENCRYPTION_ENABLED,
         },
         "categories": {
             "documents": docs_count,

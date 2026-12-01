@@ -3,7 +3,7 @@ import os
 import shutil
 from types import SimpleNamespace
 from starlette.requests import Request
-from app.core.database import SessionLocal, engine, Base, check_relational_connection
+from app.core.database import SessionLocal, engine, Base, check_relational_connection, ensure_milestone2_schema
 from app.core.security import get_password_hash, verify_password, create_access_token
 from app.core.config import settings
 from app.core.mongodb import check_mongodb_connection, log_mongo_event
@@ -26,6 +26,7 @@ def run_tests():
     print("==================================================================", flush=True)
 
     Base.metadata.create_all(bind=engine)
+    ensure_milestone2_schema(engine)
     db = SessionLocal()
 
     total_checks = 16
@@ -197,13 +198,17 @@ def run_tests():
         passed_checks += 1
         print(f"✔ [{passed_checks}/{total_checks}] File Upload & Streaming SHA-256 Digest Passed: {sha256[:16]}... ({size} bytes)", flush=True)
 
-        # 12. Physical Binary Retrieval & Exact Byte Match
+        # 12. Encrypted-at-Rest Verification & Plaintext Decryption Match
         retrieved_path = storage.get_file_path(db_file.filename)
         with open(retrieved_path, "rb") as f:
-            retrieved_bytes = f.read()
-        assert retrieved_bytes == sample_bytes
+            raw_disk_bytes = f.read()
+        if settings.ENCRYPTION_ENABLED:
+            assert raw_disk_bytes.startswith(b"TSENC1")
+            assert raw_disk_bytes != sample_bytes
+        decrypted_bytes = storage.read_file_bytes(db_file.filename, is_encrypted=settings.ENCRYPTION_ENABLED)
+        assert decrypted_bytes == sample_bytes
         passed_checks += 1
-        print(f"✔ [{passed_checks}/{total_checks}] Binary Disk Stream & Bit-by-Bit Exact Match Verified", flush=True)
+        print(f"✔ [{passed_checks}/{total_checks}] AES-256-GCM Encryption at Rest & Decryption Exact Match Verified", flush=True)
 
         # 13. File Extension Security Allowlist Validation
         assert ".pdf" in settings.ALLOWED_EXTENSIONS

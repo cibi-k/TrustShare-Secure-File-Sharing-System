@@ -52,6 +52,8 @@ erDiagram
         string(100) mime_type "MIME format classification"
         bigint file_size_bytes "Asset size in bytes"
         string(64) file_hash "SHA-256 64-char hexadecimal digest"
+        boolean is_encrypted "AES-256-GCM encryption flag"
+        string(32) encryption_algorithm "AES-256-GCM or NONE"
         boolean is_starred "Favorite flag"
         boolean is_trashed "Soft deletion flag"
         datetime created_at "Server timestamp"
@@ -62,10 +64,19 @@ erDiagram
         string(36) id PK "UUID"
         string(36) file_id FK "References files.id (CASCADE)"
         string(36) shared_with_user_id FK "References users.id (Nullable)"
+        string(255) shared_with_email "Indexed recipient email (Nullable)"
+        string(36) created_by_user_id FK "References users.id (SET NULL)"
         string(20) access_level "viewer | editor"
         string(64) share_token UK "Indexed 32-char hex token"
         datetime expires_at "Expiration timestamp (Nullable)"
+        boolean is_revoked "Owner revocation flag"
         datetime created_at "Server timestamp"
+    }
+
+    REVOKED_TOKENS {
+        string(64) jti PK "Revoked JWT unique ID"
+        string(36) user_id "Token subject UUID"
+        datetime revoked_at "Revocation timestamp"
     }
 
     AUDIT_LOGS {

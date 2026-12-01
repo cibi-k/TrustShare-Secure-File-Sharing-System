@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, text, inspect
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from typing import Generator, Dict, Any
 from app.core.config import settings
@@ -17,6 +17,39 @@ engine = create_engine(
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()
+
+
+def ensure_milestone2_schema(target_engine=engine) -> None:
+    """
+    Safely adds Milestone 2 columns to pre-existing tables without dropping data.
+    Existing Milestone 1 files stored prior to M2 are marked unencrypted (NONE).
+    """
+    inspector = inspect(target_engine)
+    existing_tables = set(inspector.get_table_names())
+
+    migrations = {
+        "files": [
+            ("is_encrypted", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("encryption_algorithm", "VARCHAR(32) NOT NULL DEFAULT 'NONE'"),
+        ],
+        "file_permissions": [
+            ("shared_with_email", "VARCHAR(255)"),
+            ("created_by_user_id", "VARCHAR(36)"),
+            ("is_revoked", "BOOLEAN NOT NULL DEFAULT 0"),
+        ],
+    }
+
+    with target_engine.begin() as conn:
+        for table_name, columns in migrations.items():
+            if table_name not in existing_tables:
+                continue
+            current_cols = {c["name"] for c in inspector.get_columns(table_name)}
+            for col_name, col_ddl in columns:
+                if col_name not in current_cols:
+                    conn.execute(
+                        text(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_ddl}")
+                    )
+
 
 def get_db() -> Generator[Session, None, None]:
     """

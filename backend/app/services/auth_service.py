@@ -1,13 +1,15 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import jwt, JWTError
+from jose import JWTError
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.security import verify_password, get_password_hash
+from app.core.security import verify_password, get_password_hash, decode_access_token
 from app.core.mongodb import log_mongo_event
+from app.core.redis_client import get_cache, set_cache
 from app.models.user import User
 from app.models.audit import AuditLog
+from app.models.revoked_token import RevokedToken
 from app.schemas.auth_schema import TokenPayload
 from app.schemas.user_schema import UserCreate
 
@@ -69,6 +71,30 @@ def authenticate_user(db: Session, email: str, password: str) -> User | None:
         return None
     return user
 
+
+def is_token_revoked(db: Session, jti: str | None) -> bool:
+    if not jti:
+        return False
+    if get_cache(f"revoked_token:{jti}"):
+        return True
+    return db.query(RevokedToken).filter(RevokedToken.jti == jti).first() is not None
+
+
+def revoke_token(db: Session, token: str, user_id: str) -> None:
+    try:
+        payload = decode_access_token(token)
+        jti = payload.get("jti")
+    except JWTError:
+        jti = None
+    if not jti:
+        return
+
+    set_cache(f"revoked_token:{jti}", "1", expire_seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+    if not db.query(RevokedToken).filter(RevokedToken.jti == jti).first():
+        db.add(RevokedToken(jti=jti, user_id=user_id))
+        db.commit()
+
+
 def get_current_user(
     db: Session = Depends(get_db),
     token: str = Depends(oauth2_scheme)
@@ -81,11 +107,12 @@ def get_current_user(
     if not token:
         raise credentials_exception
     try:
-        payload = jwt.decode(
-            token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
-        )
+        payload = decode_access_token(token)
         user_id: str = payload.get("sub")
+        jti: str | None = payload.get("jti")
         if user_id is None:
+            raise credentials_exception
+        if is_token_revoked(db, jti):
             raise credentials_exception
         token_data = TokenPayload(sub=user_id)
     except JWTError:
@@ -95,7 +122,7 @@ def get_current_user(
     if user is None:
         raise credentials_exception
     if not user.is_active:
-        raise HTTPException(status_code=400, detail="Inactive user account")
+        raise HTTPException(status_code=403, detail="Account is deactivated")
     return user
 
 def require_admin(current_user: User = Depends(get_current_user)) -> User:

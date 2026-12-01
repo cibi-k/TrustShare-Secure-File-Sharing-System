@@ -15,6 +15,9 @@ ENV/
 backend/.env
 frontend/.env
 *.env.local
+*.key
+backend/.trustshare_local.key
+.pytest_cache/
 
 # Database files
 *.db

@@ -1,27 +1,101 @@
 import os
+import hashlib
 import mimetypes
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File as FastAPIFile, Form, status, Query, Request
-from fastapi.responses import FileResponse as FastAPIFIleResponse
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.mongodb import log_mongo_event
-from app.core.redis_client import set_cache, get_cache
+from app.core.redis_client import get_redis_client
 from app.models.file import File
 from app.models.folder import Folder
 from app.models.user import User
 from app.models.permission import FilePermission
 from app.models.audit import AuditLog
-from app.schemas.file_schema import FileResponse, FileShareRequest, FileShareResponse, FileUpdate
+from app.schemas.file_schema import (
+    FileResponse,
+    FileShareRequest,
+    FileShareResponse,
+    FileUpdate,
+    FilePermissionSummary,
+    SharedWithMeItem,
+    FileIntegrityResponse,
+)
 from app.services.auth_service import get_current_user, require_not_guest
-from app.services.storage_service import get_storage_provider, StorageProvider
+from app.services.storage_service import (
+    get_storage_provider,
+    StorageProvider,
+    active_encryption_algorithm,
+)
 
 router = APIRouter()
+
+
+def _to_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _increment_download_counter(file_id: str) -> None:
+    try:
+        r = get_redis_client()
+        if r is not None:
+            r.incr(f"file_downloads:{file_id}")
+    except Exception:
+        pass
+
+
+def _get_authorized_file_or_404(
+    db: Session,
+    file_id: str,
+    current_user: User,
+    require_owner: bool = False,
+    require_editor: bool = False,
+) -> tuple[File, bool]:
+    """
+    Validate file access permissions cleanly:
+    - Owner always has access (is_owner=True).
+    - Recipients with active non-revoked, non-expired FilePermission have viewer or editor access.
+    """
+    file = db.query(File).filter(File.id == file_id).first()
+    if not file:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    if file.owner_id == current_user.id:
+        return file, True
+
+    if require_owner:
+        raise HTTPException(status_code=403, detail="Only the file owner can perform this action")
+
+    now = datetime.now(timezone.utc)
+    perms = (
+        db.query(FilePermission)
+        .filter(
+            FilePermission.file_id == file_id,
+            FilePermission.is_revoked == False,
+            or_(
+                FilePermission.shared_with_user_id == current_user.id,
+                FilePermission.shared_with_email == current_user.email.lower(),
+            ),
+        )
+        .all()
+    )
+    for perm in perms:
+        if perm.expires_at and now > _to_utc(perm.expires_at):
+            continue
+        if require_editor and perm.access_level != "editor":
+            continue
+        return file, False
+
+    raise HTTPException(status_code=404, detail="File not found")
+
 
 def get_unique_filename(db: Session, owner_id: str, folder_id: Optional[str], original_name: str) -> str:
     """
@@ -43,6 +117,7 @@ def get_unique_filename(db: Session, owner_id: str, folder_id: Optional[str], or
         candidate = f"{base} ({counter}){ext}"
         counter += 1
 
+
 @router.post("/upload", response_model=FileResponse, status_code=status.HTTP_201_CREATED)
 async def upload_file(
     file: UploadFile = FastAPIFile(...),
@@ -56,15 +131,14 @@ async def upload_file(
     1. Validates folder ownership if folder_id is supplied.
     2. Validates file extension against allowed formats list.
     3. Handles duplicate filenames in folder hierarchy.
-    4. Streams file to storage provider computing SHA-256 integrity hash.
+    4. Computes plaintext SHA-256 hash and encrypts with AES-256-GCM at rest.
     5. Checks user storage quota.
-    6. Records metadata in PostgreSQL and logs to MongoDB.
+    6. Records metadata in relational DB and logs to MongoDB.
     """
-    raw_filename = file.filename or "unnamed_file"
+    raw_filename = os.path.basename(file.filename or "unnamed_file") or "unnamed_file"
     _, ext = os.path.splitext(raw_filename)
     ext_lower = ext.lower()
 
-    # Security: File type validation
     if ext_lower not in settings.ALLOWED_EXTENSIONS:
         log_mongo_event("security_audit_events", {
             "action": "UPLOAD_BLOCKED_UNSUPPORTED_TYPE",
@@ -82,13 +156,9 @@ async def upload_file(
         if not folder:
             raise HTTPException(status_code=404, detail="Selected folder not found")
 
-    # Resolve duplicate filename
     clean_original_name = get_unique_filename(db, current_user.id, folder_id, raw_filename)
-
-    # Save to storage provider
     stored_filename, storage_path, file_size, file_hash = storage.save_file(file)
 
-    # Check quota
     if (current_user.storage_used_bytes + file_size) > current_user.storage_quota_bytes:
         storage.delete_file(stored_filename)
         log_mongo_event("security_audit_events", {
@@ -102,13 +172,12 @@ async def upload_file(
             detail=f"Storage quota exceeded. Available: {max(0, current_user.storage_quota_bytes - current_user.storage_used_bytes)} bytes."
         )
 
-    # Guess MIME type if unknown or generic
     mime_type = file.content_type
     if not mime_type or mime_type == "application/octet-stream":
         guessed_type, _ = mimetypes.guess_type(clean_original_name)
         mime_type = guessed_type or "application/octet-stream"
 
-    # Create file record
+    algo = active_encryption_algorithm()
     db_file = File(
         owner_id=current_user.id,
         folder_id=folder_id if folder_id else None,
@@ -118,27 +187,26 @@ async def upload_file(
         mime_type=mime_type,
         file_size_bytes=file_size,
         file_hash=file_hash,
+        is_encrypted=settings.ENCRYPTION_ENABLED,
+        encryption_algorithm=algo,
         is_starred=False,
         is_trashed=False
     )
     db.add(db_file)
 
-    # Update user storage used
     current_user.storage_used_bytes += file_size
     db.add(current_user)
 
-    # Log in PostgreSQL audit trail
     audit = AuditLog(
         user_id=current_user.id,
         file_id=db_file.id,
         action="UPLOAD",
-        details=f"Uploaded '{db_file.original_name}' ({file_size} B, SHA256: {file_hash[:12]}...)"
+        details=f"Uploaded '{db_file.original_name}' ({file_size} B, {algo}, SHA256: {file_hash[:12]}...)"
     )
     db.add(audit)
     db.commit()
     db.refresh(db_file)
 
-    # Log in MongoDB document store
     log_mongo_event("file_activity_logs", {
         "action": "UPLOAD",
         "file_id": db_file.id,
@@ -146,11 +214,13 @@ async def upload_file(
         "filename": db_file.original_name,
         "size_bytes": file_size,
         "file_hash_sha256": file_hash,
+        "encryption_algorithm": algo,
         "mime_type": mime_type,
         "folder_id": folder_id
     })
 
     return db_file
+
 
 @router.get("/", response_model=List[FileResponse])
 def list_files(
@@ -221,6 +291,144 @@ def list_files(
 
     return query.order_by(File.created_at.desc()).all()
 
+
+@router.get("/shared-with-me", response_model=List[SharedWithMeItem])
+def list_shared_with_me(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Retrieve active, non-expired, non-revoked files shared directly with this user."""
+    now = datetime.now(timezone.utc)
+    rows = (
+        db.query(FilePermission, File, User)
+        .join(File, FilePermission.file_id == File.id)
+        .join(User, File.owner_id == User.id)
+        .filter(
+            FilePermission.is_revoked == False,
+            File.is_trashed == False,
+            or_(
+                FilePermission.shared_with_user_id == current_user.id,
+                FilePermission.shared_with_email == current_user.email.lower(),
+            ),
+        )
+        .order_by(FilePermission.created_at.desc())
+        .all()
+    )
+
+    items = []
+    for perm, file_obj, owner in rows:
+        if perm.expires_at and now > _to_utc(perm.expires_at):
+            continue
+        items.append(
+            SharedWithMeItem(
+                permission_id=perm.id,
+                share_token=perm.share_token,
+                access_level=perm.access_level,
+                expires_at=perm.expires_at,
+                shared_by_name=owner.full_name,
+                shared_by_email=owner.email,
+                file=file_obj,
+            )
+        )
+    return items
+
+
+@router.get("/shared/{share_token}")
+def access_shared_file(
+    share_token: str,
+    download: bool = Query(False),
+    db: Session = Depends(get_db),
+    storage: StorageProvider = Depends(get_storage_provider)
+):
+    """Public access endpoint to inspect metadata or download a shared file (decrypts on the fly)."""
+    permission = db.query(FilePermission).filter(FilePermission.share_token == share_token).first()
+    if not permission:
+        raise HTTPException(status_code=404, detail="Shared link is invalid or expired")
+
+    if permission.is_revoked:
+        raise HTTPException(status_code=410, detail="This shared link has been revoked by the owner")
+
+    if permission.expires_at and datetime.now(timezone.utc) > _to_utc(permission.expires_at):
+        raise HTTPException(status_code=410, detail="This shared link has expired")
+
+    file = db.query(File).filter(File.id == permission.file_id).first()
+    if not file or file.is_trashed:
+        raise HTTPException(status_code=404, detail="The shared file no longer exists")
+
+    if download:
+        plaintext = storage.read_file_bytes(file.filename, is_encrypted=file.is_encrypted)
+        if file.file_hash:
+            computed = hashlib.sha256(plaintext).hexdigest()
+            if computed != file.file_hash:
+                raise HTTPException(status_code=500, detail="File integrity verification failed")
+
+        _increment_download_counter(file.id)
+        log_mongo_event("file_activity_logs", {
+            "action": "SHARED_DOWNLOAD",
+            "file_id": file.id,
+            "share_token": share_token
+        })
+        safe_name = os.path.basename(file.original_name).replace('"', "")
+        return Response(
+            content=plaintext,
+            media_type=file.mime_type,
+            headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
+        )
+
+    owner = db.query(User).filter(User.id == file.owner_id).first()
+    return {
+        "file_name": file.original_name,
+        "mime_type": file.mime_type,
+        "file_size_bytes": file.file_size_bytes,
+        "file_hash": file.file_hash,
+        "is_encrypted": file.is_encrypted,
+        "encryption_algorithm": file.encryption_algorithm,
+        "access_level": permission.access_level,
+        "expires_at": permission.expires_at.isoformat() if permission.expires_at else None,
+        "shared_by": owner.full_name if owner else "TrustShare User",
+        "download_url": f"/api/v1/files/shared/{share_token}?download=true"
+    }
+
+
+@router.delete("/shares/{permission_id}")
+def revoke_share_permission(
+    permission_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_not_guest),
+):
+    """Revoke an active share link so recipients can no longer access it."""
+    permission = db.query(FilePermission).filter(FilePermission.id == permission_id).first()
+    if not permission:
+        raise HTTPException(status_code=404, detail="Share permission not found")
+
+    file = db.query(File).filter(File.id == permission.file_id).first()
+    if not file or (file.owner_id != current_user.id and current_user.role.lower() != "admin"):
+        raise HTTPException(status_code=403, detail="Not authorized to revoke this share link")
+
+    permission.is_revoked = True
+    db.add(permission)
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            file_id=file.id,
+            action="SHARE_REVOKE",
+            details=f"Revoked share link for '{file.original_name}'",
+        )
+    )
+    db.commit()
+
+    log_mongo_event(
+        "security_audit_events",
+        {
+            "action": "SHARE_REVOKE",
+            "file_id": file.id,
+            "permission_id": permission.id,
+            "user_id": current_user.id,
+        },
+    )
+    return {"message": "Share link revoked successfully"}
+
+
 @router.get("/{file_id}", response_model=FileResponse)
 def get_file_details(
     file_id: str,
@@ -228,10 +436,9 @@ def get_file_details(
     current_user: User = Depends(get_current_user)
 ):
     """Retrieve detailed metadata for a specific file."""
-    file = db.query(File).filter(File.id == file_id, File.owner_id == current_user.id).first()
-    if not file:
-        raise HTTPException(status_code=404, detail="File not found")
+    file, _ = _get_authorized_file_or_404(db, file_id, current_user)
     return file
+
 
 @router.get("/{file_id}/download")
 def download_file(
@@ -240,14 +447,28 @@ def download_file(
     current_user: User = Depends(get_current_user),
     storage: StorageProvider = Depends(get_storage_provider)
 ):
-    """Download an authentic copy of the file with verification."""
-    file = db.query(File).filter(File.id == file_id, File.owner_id == current_user.id).first()
-    if not file:
-        raise HTTPException(status_code=404, detail="File not found")
+    """Decrypt (if AES-256 encrypted), verify SHA-256 integrity, and stream file download."""
+    file, _ = _get_authorized_file_or_404(db, file_id, current_user)
+    plaintext = storage.read_file_bytes(file.filename, is_encrypted=file.is_encrypted)
 
-    physical_path = storage.get_file_path(file.filename)
-    
-    # Audit trail (PostgreSQL)
+    if file.file_hash:
+        computed_hash = hashlib.sha256(plaintext).hexdigest()
+        if computed_hash != file.file_hash:
+            log_mongo_event(
+                "security_audit_events",
+                {
+                    "action": "INTEGRITY_MISMATCH_DOWNLOAD_BLOCKED",
+                    "file_id": file.id,
+                    "user_id": current_user.id,
+                },
+            )
+            raise HTTPException(
+                status_code=500,
+                detail="File integrity verification failed: checksum mismatch detected.",
+            )
+
+    _increment_download_counter(file.id)
+
     audit = AuditLog(
         user_id=current_user.id,
         file_id=file.id,
@@ -257,7 +478,6 @@ def download_file(
     db.add(audit)
     db.commit()
 
-    # Log in MongoDB
     log_mongo_event("file_activity_logs", {
         "action": "DOWNLOAD",
         "file_id": file.id,
@@ -266,11 +486,49 @@ def download_file(
         "size_bytes": file.file_size_bytes
     })
 
-    return FastAPIFIleResponse(
-        path=physical_path,
-        filename=file.original_name,
-        media_type=file.mime_type
+    safe_name = os.path.basename(file.original_name).replace('"', "")
+    return Response(
+        content=plaintext,
+        media_type=file.mime_type,
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
     )
+
+
+@router.post("/{file_id}/verify", response_model=FileIntegrityResponse)
+def verify_file_integrity(
+    file_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    storage: StorageProvider = Depends(get_storage_provider),
+):
+    """Verify stored AES-256-GCM authentication tag and SHA-256 digest without downloading."""
+    file, _ = _get_authorized_file_or_404(db, file_id, current_user)
+    plaintext = storage.read_file_bytes(file.filename, is_encrypted=file.is_encrypted)
+    computed_hash = hashlib.sha256(plaintext).hexdigest()
+    integrity_ok = (file.file_hash == computed_hash) if file.file_hash else True
+
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            file_id=file.id,
+            action="INTEGRITY_VERIFY",
+            details=f"Integrity check {'PASSED' if integrity_ok else 'FAILED'} for '{file.original_name}'",
+        )
+    )
+    db.commit()
+
+    return FileIntegrityResponse(
+        file_id=file.id,
+        original_name=file.original_name,
+        is_encrypted=file.is_encrypted,
+        encryption_algorithm=file.encryption_algorithm,
+        stored_hash=file.file_hash,
+        computed_hash=computed_hash,
+        integrity_verified=integrity_ok,
+        encryption_verified=True if file.is_encrypted else False,
+        verified_at=datetime.now(timezone.utc),
+    )
+
 
 @router.patch("/{file_id}", response_model=FileResponse)
 def update_file(
@@ -279,14 +537,22 @@ def update_file(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_not_guest)
 ):
-    """Update file attributes (rename, move folder, star, trash)."""
-    file = db.query(File).filter(File.id == file_id, File.owner_id == current_user.id).first()
-    if not file:
-        raise HTTPException(status_code=404, detail="File not found")
+    """Update file attributes (rename, move folder, star, trash/restore)."""
+    wants_folder_or_trash = (file_in.folder_id is not None) or (file_in.is_trashed is not None) or (file_in.is_starred is not None)
+    file, is_owner = _get_authorized_file_or_404(
+        db,
+        file_id,
+        current_user,
+        require_owner=wants_folder_or_trash,
+        require_editor=True,
+    )
 
     if file_in.original_name is not None:
-        file.original_name = file_in.original_name.strip()
-    if file_in.folder_id is not None:
+        cleaned_name = os.path.basename(file_in.original_name.strip())
+        if not cleaned_name:
+            raise HTTPException(status_code=400, detail="File name cannot be empty")
+        file.original_name = cleaned_name
+    if file_in.folder_id is not None and is_owner:
         if file_in.folder_id == "":
             file.folder_id = None
         else:
@@ -294,9 +560,9 @@ def update_file(
             if not folder:
                 raise HTTPException(status_code=404, detail="Destination folder not found")
             file.folder_id = folder.id
-    if file_in.is_starred is not None:
+    if file_in.is_starred is not None and is_owner:
         file.is_starred = file_in.is_starred
-    if file_in.is_trashed is not None:
+    if file_in.is_trashed is not None and is_owner:
         file.is_trashed = file_in.is_trashed
 
     db.add(file)
@@ -312,6 +578,7 @@ def update_file(
 
     return file
 
+
 @router.delete("/{file_id}")
 def delete_file(
     file_id: str,
@@ -321,9 +588,7 @@ def delete_file(
     storage: StorageProvider = Depends(get_storage_provider)
 ):
     """Move file to trash or permanently delete it."""
-    file = db.query(File).filter(File.id == file_id, File.owner_id == current_user.id).first()
-    if not file:
-        raise HTTPException(status_code=404, detail="File not found")
+    file, _ = _get_authorized_file_or_404(db, file_id, current_user, require_owner=True)
 
     if not permanent and not file.is_trashed:
         file.is_trashed = True
@@ -338,7 +603,6 @@ def delete_file(
         })
         return {"message": f"'{file.original_name}' moved to trash"}
 
-    # Permanent deletion
     storage.delete_file(file.filename)
     current_user.storage_used_bytes = max(0, current_user.storage_used_bytes - file.file_size_bytes)
     db.add(current_user)
@@ -362,6 +626,39 @@ def delete_file(
 
     return {"message": f"'{file.original_name}' permanently deleted and storage quota freed"}
 
+
+@router.get("/{file_id}/shares", response_model=List[FilePermissionSummary])
+def list_file_shares(
+    file_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """List all share links and user permissions generated for a file owned by current user."""
+    file, _ = _get_authorized_file_or_404(db, file_id, current_user, require_owner=True)
+    perms = (
+        db.query(FilePermission)
+        .filter(FilePermission.file_id == file.id)
+        .order_by(FilePermission.created_at.desc())
+        .all()
+    )
+    base_url = str(request.base_url).rstrip("/")
+    return [
+        FilePermissionSummary(
+            id=p.id,
+            file_id=p.file_id,
+            access_level=p.access_level,
+            share_token=p.share_token,
+            share_url=f"{base_url}/api/v1/files/shared/{p.share_token}",
+            shared_with_email=p.shared_with_email,
+            expires_at=p.expires_at,
+            is_revoked=p.is_revoked,
+            created_at=p.created_at,
+        )
+        for p in perms
+    ]
+
+
 @router.post("/{file_id}/share", response_model=FileShareResponse)
 def share_file(
     file_id: str,
@@ -370,10 +667,19 @@ def share_file(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_not_guest)
 ):
-    """Generate a secure, expiring share link token for a file."""
-    file = db.query(File).filter(File.id == file_id, File.owner_id == current_user.id).first()
-    if not file:
-        raise HTTPException(status_code=404, detail="File not found")
+    """Generate a secure, expiring share link token (optionally targeted to a user email)."""
+    file, _ = _get_authorized_file_or_404(db, file_id, current_user, require_owner=True)
+
+    normalized_access = (share_in.access_level or "viewer").lower().strip()
+    if normalized_access not in ("viewer", "editor"):
+        raise HTTPException(status_code=400, detail="access_level must be 'viewer' or 'editor'")
+
+    target_email = share_in.shared_with_email.lower().strip() if share_in.shared_with_email else None
+    target_user_id = None
+    if target_email:
+        target_user = db.query(User).filter(User.email == target_email).first()
+        if target_user:
+            target_user_id = target_user.id
 
     share_token = uuid.uuid4().hex
     expires_at = None
@@ -382,26 +688,33 @@ def share_file(
 
     permission = FilePermission(
         file_id=file.id,
-        access_level=share_in.access_level,
+        shared_with_user_id=target_user_id,
+        shared_with_email=target_email,
+        created_by_user_id=current_user.id,
+        access_level=normalized_access,
         share_token=share_token,
-        expires_at=expires_at
+        expires_at=expires_at,
+        is_revoked=False,
     )
     db.add(permission)
 
+    target_desc = f" -> {target_email}" if target_email else ""
     audit = AuditLog(
         user_id=current_user.id,
         file_id=file.id,
         action="SHARE",
-        details=f"Generated share link token: {share_token} (Access: {share_in.access_level})"
+        details=f"Shared '{file.original_name}' ({normalized_access}{target_desc})"
     )
     db.add(audit)
     db.commit()
+    db.refresh(permission)
 
     log_mongo_event("file_activity_logs", {
         "action": "SHARE",
         "file_id": file.id,
         "owner_id": current_user.id,
-        "access_level": share_in.access_level,
+        "shared_with_email": target_email,
+        "access_level": normalized_access,
         "share_token": share_token,
         "expires_at": expires_at.isoformat() if expires_at else None
     })
@@ -410,49 +723,12 @@ def share_file(
     share_url = f"{base_url}/api/v1/files/shared/{share_token}"
 
     return FileShareResponse(
+        permission_id=permission.id,
         share_token=share_token,
         share_url=share_url,
-        access_level=share_in.access_level,
+        access_level=normalized_access,
+        shared_with_email=target_email,
         expires_at=expires_at,
+        is_revoked=False,
         file=file
     )
-
-@router.get("/shared/{share_token}")
-def access_shared_file(
-    share_token: str,
-    download: bool = Query(False),
-    db: Session = Depends(get_db),
-    storage: StorageProvider = Depends(get_storage_provider)
-):
-    """Public access endpoint to view metadata or download a shared file."""
-    permission = db.query(FilePermission).filter(FilePermission.share_token == share_token).first()
-    if not permission:
-        raise HTTPException(status_code=404, detail="Shared link is invalid or expired")
-
-    if permission.expires_at and datetime.now(timezone.utc) > permission.expires_at.replace(tzinfo=timezone.utc):
-        raise HTTPException(status_code=410, detail="This shared link has expired")
-
-    file = db.query(File).filter(File.id == permission.file_id).first()
-    if not file or file.is_trashed:
-        raise HTTPException(status_code=404, detail="The shared file no longer exists")
-
-    if download:
-        physical_path = storage.get_file_path(file.filename)
-        log_mongo_event("file_activity_logs", {
-            "action": "SHARED_DOWNLOAD",
-            "file_id": file.id,
-            "share_token": share_token
-        })
-        return FastAPIFIleResponse(
-            path=physical_path,
-            filename=file.original_name,
-            media_type=file.mime_type
-        )
-
-    return {
-        "file_name": file.original_name,
-        "mime_type": file.mime_type,
-        "file_size_bytes": file.file_size_bytes,
-        "access_level": permission.access_level,
-        "download_url": f"/api/v1/files/shared/{share_token}?download=true"
-    }
