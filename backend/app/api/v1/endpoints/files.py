@@ -216,7 +216,15 @@ async def upload_file(
         details=f"Uploaded '{db_file.original_name}' ({file_size} B, {algo}, {provider_name}, SHA256: {file_hash[:12]}...)"
     )
     db.add(audit)
-    db.commit()
+    try:
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        storage.delete_file(stored_filename)
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to persist uploaded file metadata; storage object was cleaned up.",
+        ) from exc
     db.refresh(db_file)
     delete_cache(f"dashboard_stats:{current_user.id}")
 

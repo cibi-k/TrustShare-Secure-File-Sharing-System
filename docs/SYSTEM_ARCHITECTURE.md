@@ -33,7 +33,7 @@ flowchart TD
     subgraph ServiceLayer ["3. Business Logic & Modular Abstraction"]
         AuthSvc["Auth & Security Service (Bcrypt + JWT)"]
         FileSvc["File & Hierarchy Management Service"]
-        StorageEngine["Modular Storage Provider (Local Disk / S3 Ready)"]
+        StorageEngine["Modular Storage Provider (AWS S3 + Local Fallback)"]
         
         APIRouter --> AuthSvc
         APIRouter --> FileSvc
@@ -41,10 +41,10 @@ flowchart TD
     end
 
     subgraph PersistenceLayer ["4. Multi-Tier Persistence & Caching"]
-        PostgresDB[("PostgreSQL / Relational DB\n(Users, Folders, Files, Permissions)")]
-        MongoDB[("MongoDB Document Store\n(User/File Activity Logs & Security Audits)")]
-        RedisCache[("Redis In-Memory Cache\n(Sessions & Download Throttling)")]
-        DiskStorage[("Physical File Volume\n(UUID Encrypted Asset Directory)")]
+        PostgresDB[("PostgreSQL 17 Primary DB\n(Users, Folders, Files, Permissions)")]
+        MongoDB[("MongoDB Document Store\n(Audit & Activity Logs - Offline Fallback)")]
+        RedisCache[("Redis In-Memory Cache\n(Sessions & Analytics - Offline Fallback)")]
+        DiskStorage[("AWS S3 Private Bucket (ap-south-1)\n+ Local Encrypted Vault")]
         
         FileSvc -->|"SQLAlchemy ORM"| PostgresDB
         FileSvc -.->|"Async Document Log"| MongoDB
@@ -72,10 +72,10 @@ flowchart TD
 - **Role-Based Access Control (RBAC):** Route-level dependency guards (`get_current_user`, `require_admin`, `require_not_guest`) enforcing authorization before controller logic executes.
 
 ### 2.3 Modular Storage Provider Pattern
-TrustShare implements the **Strategy Pattern** for physical storage via an abstract base class (`StorageProvider`):
-- **`LocalStorageProvider`:** Implemented for Milestone 1 development and offline evaluations. Stores binary assets in a dedicated `storage_root/` folder mapped to unique UUID filenames to prevent path traversal and name collision attacks.
-- **Cloud Provider Extensibility:** In future milestones, an `S3StorageProvider` or `AzureBlobStorageProvider` can be plugged in by updating the environment configuration without altering controller or ORM code.
-- **Integrity Verification:** Every upload streams chunks directly through a `hashlib.sha256()` hasher to compute a 64-character hexadecimal digest recorded in the database.
+TrustShare implements the **Strategy Pattern** for physical storage via an abstract base class (`StorageProvider` in `backend/app/services/storage_service.py`):
+- **`S3StorageProvider` (`boto3`):** Active cloud storage provider targeting private bucket `trustshare-cibi-k-2026-files` (`ap-south-1` via `AWS_PROFILE=trustshare-dev` locally or env credentials in container deployments). Encrypts bytes with `AES-256-GCM` (`TSENC1`) prior to S3 `PutObject` with `ServerSideEncryption="AES256"`, regional `https://s3.<region>.amazonaws.com` SigV4 presigned URLs, and deletion cleanup.
+- **`LocalStorageProvider`:** Stores `TSENC1`-encrypted assets in `backend/storage_root/` with UUID filenames and path-traversal protection; per-file `files.storage_provider` routing preserves downloads for previously stored local files alongside S3 files.
+- **Integrity Verification:** Every upload streams chunks directly through a `hashlib.sha256()` hasher to compute a 64-character hexadecimal digest recorded in PostgreSQL.
 
 ---
 
