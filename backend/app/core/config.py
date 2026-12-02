@@ -36,12 +36,29 @@ class Settings(BaseSettings):
     REDIS_ENABLED: bool = True
     
     # Storage Engine Configuration
-    STORAGE_TYPE: str = "local"  # "local" | "s3" | "azure"
+    STORAGE_TYPE: str = "local"  # "local" | "s3"
     LOCAL_STORAGE_DIR: str = os.path.abspath(
         os.path.join(os.path.dirname(__file__), "..", "..", "storage_root")
     )
     MAX_FILE_SIZE_BYTES: int = 50 * 1024 * 1024  # 50 MB
     DEFAULT_STORAGE_QUOTA_BYTES: int = 1 * 1024 * 1024 * 1024  # 1 GB per user
+
+    # AWS S3 Cloud Storage Configuration (Phase 2)
+    AWS_ACCESS_KEY_ID: str = ""
+    AWS_SECRET_ACCESS_KEY: str = ""
+    AWS_REGION: str = "ap-south-1"
+    AWS_S3_BUCKET_NAME: str = ""
+    AWS_S3_PREFIX: str = "trustshare-vault"
+    AWS_S3_PRESIGNED_EXPIRY_SECONDS: int = 300
+    AWS_S3_ENDPOINT_URL: Optional[str] = None
+
+    @property
+    def is_s3_configured(self) -> bool:
+        return bool(
+            self.AWS_S3_BUCKET_NAME.strip()
+            and self.AWS_ACCESS_KEY_ID.strip()
+            and self.AWS_SECRET_ACCESS_KEY.strip()
+        )
     
     # Allowed File Extensions for Secure Uploads (Security Task 7)
     ALLOWED_EXTENSIONS: List[str] = [

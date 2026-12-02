@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from app.core.config import settings
 from app.core.database import get_db, check_relational_connection
 from app.core.mongodb import check_mongodb_connection
-from app.core.redis_client import check_redis_connection
+from app.core.redis_client import check_redis_connection, get_json_cache, set_json_cache
 from app.models.file import File
 from app.models.folder import Folder
 from app.models.permission import FilePermission
@@ -29,6 +29,22 @@ def get_dashboard_stats(
     - User audit trail / recent activity
     - Multi-database connectivity status
     """
+    # Database connectivity snapshot (always fresh)
+    database_status = {
+        "postgresql_relational": check_relational_connection().get("status"),
+        "mongodb_document": check_mongodb_connection().get("status"),
+        "redis_cache": check_redis_connection().get("status")
+    }
+
+    cache_key = f"dashboard_stats:{current_user.id}"
+    cached_analytics = get_json_cache(cache_key)
+    if cached_analytics is not None:
+        return {
+            **cached_analytics,
+            "database_status": database_status,
+            "cache_hit": True,
+        }
+
     # Active files query
     active_files_q = db.query(File).filter(File.owner_id == current_user.id, File.is_trashed == False)
     total_files = active_files_q.count()
@@ -120,14 +136,7 @@ def get_dashboard_stats(
         for log in recent_logs
     ]
 
-    # Database connectivity snapshot
-    database_status = {
-        "postgresql_relational": check_relational_connection().get("status"),
-        "mongodb_document": check_mongodb_connection().get("status"),
-        "redis_cache": check_redis_connection().get("status")
-    }
-
-    return {
+    analytics_payload = {
         "user": {
             "full_name": current_user.full_name,
             "email": current_user.email,
@@ -157,10 +166,17 @@ def get_dashboard_stats(
                 "size_bytes": f.file_size_bytes,
                 "mime_type": f.mime_type,
                 "is_starred": f.is_starred,
+                "storage_provider": getattr(f, "storage_provider", "local"),
                 "created_at": f.created_at.isoformat() if f.created_at else None
             }
             for f in recent_files
         ],
         "recent_activities": activities,
-        "database_status": database_status
+    }
+    set_json_cache(cache_key, analytics_payload, expire_seconds=60)
+
+    return {
+        **analytics_payload,
+        "database_status": database_status,
+        "cache_hit": False,
     }

@@ -109,8 +109,8 @@
 | **Frontend** | React `18.3.1`, Vite `5.4`, Tailwind CSS `3.4`, Axios `1.7.7`, Lucide Icons | — |
 | **Backend** | Python `3.12`, FastAPI `0.115.0`, Pydantic `2.9.2`, SQLAlchemy `2.0.35`, Uvicorn `0.30.6` | Production ASGI + HTTPS reverse proxy |
 | **Security & Crypto** | `cryptography 50.0.0` (`AES-256-GCM`, `HKDF-SHA256`), `passlib` + `bcrypt 4.0.1`, `python-jose` JWT (`jti` revocation) | KMS / Vault external key rotation |
-| **Database** | SQLite local relational persistence (`trustshare.db`) with `ensure_milestone2_schema` | PostgreSQL `16`, MongoDB `7.0`, and Redis `7` (`psycopg2`, `pymongo`, `redis` drivers + `docker-compose.yml` ready) |
-| **Storage** | Modular `LocalStorageProvider` (`TSENC1` encrypted envelopes) | AWS S3 / Azure Blob (`StorageProvider` subclasses planned in Milestone 3) |
+| **Database** | **PostgreSQL 17 (`trustshare_db`)** connected live on `127.0.0.1:5432` (with SQLite fallback + `migrate_sqlite_to_postgres.py`) | MongoDB `7.0` (`pymongo` CRUD/indexes) & Redis `7` (`redis` JSON cache/TTL/rate-limit) implemented; daemons await local install or WSL+Docker |
+| **Storage** | Modular `LocalStorageProvider` (`TSENC1` encrypted envelopes) + **`S3StorageProvider` (`boto3`)** with hybrid per-file routing & presigned URLs | Private AWS S3 bucket activation once IAM keys + `AWS_S3_BUCKET_NAME` are supplied in `backend/.env` |
 
 ---
 
@@ -123,11 +123,11 @@ flowchart LR
     FE["React 18 + Tailwind Frontend\n(Shared Landing, Dashboard, Files, Admin Panel)"] -->|"REST API + JWT Bearer"| SEC["FastAPI Gateway & Middleware\n(Security Headers, Rate Limit, RBAC, JTI Check)"]
 
     SEC --> CRYPTO["Crypto & Integrity Engine\n(AES-256-GCM + HKDF + SHA-256)"]
-    SEC --> ORM["SQLAlchemy ORM\n(Safe M2 Schema Migration)"]
-    SEC -.->|"30s Cooldown Fallback"| AUX["MongoDB & Redis Clients\n(Telemetry & Session Cache)"]
+    SEC --> ORM["SQLAlchemy ORM\n(PostgreSQL 17 Live / SQLite Fallback)"]
+    SEC -.->|"30s Cooldown Fallback"| AUX["MongoDB CRUD & Redis Cache Clients\n(Telemetry & Session/Analytics Cache)"]
 
-    CRYPTO --> DISK[("Encrypted Local Storage\n(TSENC1 Envelopes)")]
-    ORM --> DB[("SQLite (Local Active) /\nPostgreSQL 16 (Configured)")]
+    CRYPTO --> DISK[("Hybrid Storage Vault\n(Local TSENC1 + AWS S3 boto3)")]
+    ORM --> DB[("PostgreSQL 17 (Live Primary)\n+ SQLite Safe Fallback")]
 
     classDef primary fill:#15803D,stroke:#166534,color:#FFFFFF,stroke-width:1.5px;
     classDef soft fill:#DCFCE7,stroke:#15803D,color:#166534,stroke-width:1.5px;
@@ -248,14 +248,18 @@ Key variables:
 - `SECRET_KEY` — Strong random JWT signing secret
 - `FILE_ENCRYPTION_KEY` — 32-byte URL-safe base64 AES-256 key (auto-generated into gitignored `.trustshare_local.key` in local dev if omitted)
 - `ENCRYPTION_ENABLED=true`
-- `DATABASE_URL=sqlite:///./trustshare.db` *(or PostgreSQL connection URI)*
-- `MONGODB_URL` / `REDIS_URL` *(used automatically when services are running)*
+- `DATABASE_URL=postgresql+psycopg2://postgres@127.0.0.1:5432/trustshare_db` *(or `sqlite:///./trustshare.db` fallback)*
+- `STORAGE_TYPE=local` *(or `s3` with `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`)*
+- `MONGODB_URL` / `REDIS_URL` *(used automatically when local or containerized daemons are running)*
+
+> Full PostgreSQL migration, MongoDB/Redis Windows enablement, and AWS S3 IAM/bucket setup instructions are documented in [`docs/CLOUD_STORAGE_AND_DATABASE_GUIDE.md`](./docs/CLOUD_STORAGE_AND_DATABASE_GUIDE.md).
 
 ### 3. Database Setup
-- **Zero-Config Local Mode:** Start the FastAPI backend; SQLAlchemy creates tables, applies `ensure_milestone2_schema()`, and seeds quick-demo accounts (`User`, `Admin`, `Guest`) automatically.
-- **Optional External Multi-Container Stack:** Start PostgreSQL, MongoDB, and Redis with Docker Compose:
+- **PostgreSQL 17 Primary (`trustshare_db`) & Safe Migration:** Run `python backend/migrate_sqlite_to_postgres.py` to copy existing SQLite data idempotently into PostgreSQL without removing `backend/trustshare.db`.
+- **Zero-Config SQLite Fallback:** If `DATABASE_URL` points to SQLite, SQLAlchemy creates tables, applies `ensure_milestone2_schema()`, and seeds demo accounts automatically.
+- **MongoDB & Redis Containers (requires WSL2 + Docker Desktop running):**
   ```bash
-  docker-compose up -d postgres mongodb redis
+  docker compose up -d mongodb redis
   ```
 
 ### 4. Backend Setup & Startup
@@ -295,7 +299,11 @@ python -u test_milestone2.py
 cd backend
 python -u test_e2e.py
 
-# 3. Frontend Production Build Check
+# 3. Phase 1 (PostgreSQL/MongoDB/Redis) & Phase 2 (AWS S3 boto3 Stubber) Verification Suite
+cd backend
+python -u test_phase1_phase2.py
+
+# 4. Frontend Production Build Check
 cd frontend
 npm run build
 ```
@@ -304,10 +312,10 @@ npm run build
 
 ## 12. Known Limitations & Future Enhancements
 
-- **Known Environment Limitation:** In offline/local evaluation where Docker Desktop and local PostgreSQL (`5432`), MongoDB (`27017`), and Redis (`6379`) daemons are stopped, the application operates truthfully on SQLite + in-memory fallbacks, and `/api/v1/health/databases` / the Admin Panel accurately report MongoDB and Redis as `disconnected`.
-- **Future Enhancements (Milestone 3 & Final Milestone):**
-  - Full production container deployment connecting PostgreSQL, MongoDB, and Redis live.
-  - AWS S3 / Azure Blob `StorageProvider` implementations.
+- **Current Service Connectivity State:** **PostgreSQL 17** (`trustshare_db` on `127.0.0.1:5432`) is connected live and verified. **AWS S3 (`boto3`)** `S3StorageProvider` and presigned SigV4 URL endpoints are implemented and verified with `botocore.stub.Stubber`, ready for activation once real IAM keys and a private S3 bucket are configured in local `backend/.env`. **MongoDB (`27017`)** and **Redis (`6379`)** client operations are implemented cleanly, while local daemons are unavailable until enabled via WSL2 + Docker Desktop or native Windows installers; `/api/v1/health/databases` and the Admin Panel report their live state truthfully with SQL/memory fallback.
+- **Future Enhancements:**
+  - Live AWS S3 bucket smoke test with user-supplied private IAM credentials.
+  - Enabling local/containerized MongoDB & Redis daemons for telemetry streaming and live caching.
   - HTTPS/TLS reverse proxy configuration and final deployment hardening.
 
 ---

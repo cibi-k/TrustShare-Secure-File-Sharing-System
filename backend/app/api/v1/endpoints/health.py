@@ -4,20 +4,23 @@ from app.core.mongodb import check_mongodb_connection
 from app.core.redis_client import check_redis_connection
 from app.core.encryption import ENCRYPTION_ALGORITHM, get_master_key
 from app.core.config import settings
+from app.services.storage_service import check_storage_health
 
 router = APIRouter()
 
 @router.get("/databases")
 def get_database_health():
     """
-    Health check endpoint for all three required databases and encryption engine:
+    Health check endpoint for all three required databases, encryption engine, and storage tier:
     1. PostgreSQL / Relational (Users, Files, Metadata)
     2. MongoDB (Document - Activity Logs & Security Audits)
     3. Redis (Cache & Session Store)
+    4. Storage Engine (Local Disk / AWS S3)
     """
     relational = check_relational_connection()
     mongo = check_mongodb_connection()
     redis_health = check_redis_connection()
+    storage_health = check_storage_health()
 
     key_ready = False
     if settings.ENCRYPTION_ENABLED:
@@ -45,5 +48,6 @@ def get_database_health():
             "relational_postgresql": relational,
             "document_mongodb": mongo,
             "cache_redis": redis_health
-        }
+        },
+        "storage": storage_health,
     }

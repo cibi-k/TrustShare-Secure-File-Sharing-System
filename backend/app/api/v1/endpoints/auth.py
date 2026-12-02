@@ -9,7 +9,7 @@ from typing import List, Optional
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import create_access_token
-from app.core.mongodb import log_mongo_event
+from app.core.mongodb import log_mongo_event, get_mongo_audit_logs, check_mongodb_connection
 from app.core.redis_client import set_cache, delete_cache, get_redis_client, mark_redis_unavailable
 from app.schemas.auth_schema import LoginRequest, Token
 from app.schemas.user_schema import UserCreate, UserResponse
@@ -295,3 +295,34 @@ def get_system_audit_logs(
         }
         for log, usr in rows
     ]
+
+
+@router.get("/audit-logs/mongodb")
+def get_mongodb_audit_logs_endpoint(
+    collection: str = Query("security_audit_events"),
+    action: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    admin_user: User = Depends(require_admin),
+):
+    """Admin-only endpoint: Retrieve non-relational audit stream stored in MongoDB."""
+    allowed_collections = {"user_activity_logs", "file_activity_logs", "security_audit_events"}
+    if collection not in allowed_collections:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid collection. Allowed collections: {', '.join(sorted(allowed_collections))}",
+        )
+    health = check_mongodb_connection()
+    if health.get("status") != "connected":
+        return {
+            "status": health.get("status", "disconnected"),
+            "collection": collection,
+            "events": [],
+            "details": health,
+        }
+    events = get_mongo_audit_logs(collection_name=collection, limit=limit, action=action)
+    return {
+        "status": "connected",
+        "collection": collection,
+        "count": len(events),
+        "events": events,
+    }

@@ -7,7 +7,8 @@ import {
   Lock,
   RefreshCw,
   UserCheck,
-  UserX
+  UserX,
+  Cloud
 } from 'lucide-react';
 import api from '../../services/api';
 import { Badge } from '../ui/ProgressBar';
@@ -75,6 +76,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
   const dbMongo = health?.databases?.document_mongodb;
   const dbRedis = health?.databases?.cache_redis;
   const enc = health?.encryption;
+  const storageInfo = health?.storage;
 
   return (
     <div className="space-y-6">
@@ -101,7 +103,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
       </div>
 
       {/* Infrastructure & Encryption Status Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Encryption Engine</span>
@@ -155,6 +157,23 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
             {dbRedis?.status === 'connected'
               ? 'Live session & rate-limit cache'
               : 'Fallback to DB/memory store'}
+          </p>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-medium text-slate-500">Storage Engine</span>
+            <Cloud className="w-4 h-4 text-[#15803D]" />
+          </div>
+          <div className="text-sm font-semibold text-slate-900">
+            {storageInfo?.active_provider === 's3' ? 'AWS S3' : 'Local Vault'}
+          </div>
+          <p className="text-[11px] text-slate-400 mt-1 truncate">
+            {storageInfo?.aws_s3?.status === 'connected'
+              ? `S3 connected (${storageInfo.aws_s3.bucket})`
+              : storageInfo?.aws_s3?.configured
+                ? `S3 status: ${storageInfo.aws_s3.status}`
+                : 'Local disk (S3 ready for keys)'}
           </p>
         </div>
       </div>
@@ -252,6 +271,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
             <option value="SHARE">SHARE</option>
             <option value="SHARE_REVOKE">SHARE_REVOKE</option>
             <option value="INTEGRITY_VERIFY">INTEGRITY_VERIFY</option>
+            <option value="S3_PRESIGNED_URL">S3_PRESIGNED_URL</option>
             <option value="DELETE">DELETE</option>
           </select>
         </div>

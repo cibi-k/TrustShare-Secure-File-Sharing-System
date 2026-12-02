@@ -183,6 +183,11 @@
 * `GET /api/v1/files/{file_id}/shares` — Lists share permissions for an owned file.
 * `DELETE /api/v1/files/shares/{permission_id}` — Immediately revokes an active share link (`410 Gone` for subsequent recipients).
 
+### 2.10 Generate AWS S3 Presigned Download URL
+* **Method:** `GET /api/v1/files/{file_id}/presigned-url?expires_in_seconds=300`
+* **Access:** Authenticated Owner or Authorized Recipient
+* **Behavior:** Returns a short-lived SigV4 private AWS S3 download URL for objects stored with `storage_provider="s3"` (returns `400 Bad Request` for locally stored files, directing callers to `/download`).
+
 ---
 
 ## 3. Folder Management Endpoints (`/api/v1/folders`)
@@ -206,7 +211,12 @@
   - 8 most recent audit log entries
   - Database connectivity snapshot (PostgreSQL, MongoDB, Redis)
 
-### 4.2 Multi-Database System Health Check
+### 4.2 Multi-Database & Storage System Health Check
 * **Method:** `GET /api/v1/health/databases`
 * **Access:** Public
-* **Response (200 OK):** Live status of PostgreSQL, MongoDB, and Redis connections.
+* **Response (200 OK):** Live status of PostgreSQL, MongoDB, Redis connections, AES-256-GCM encryption readiness, and `storage` tier (`local` vault + AWS S3 `configured`/`status`).
+
+### 4.3 MongoDB Audit Stream (Admin Only)
+* **Method:** `GET /api/v1/auth/audit-logs/mongodb?collection=security_audit_events&limit=50`
+* **Access:** Authenticated `Admin`
+* **Response (200 OK):** Queries MongoDB collections (`security_audit_events`, `file_activity_logs`, `user_activity_logs`) when connected, or returns `status: "disconnected"` gracefully when local daemon is offline.

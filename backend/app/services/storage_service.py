@@ -1,8 +1,9 @@
 import os
 import hashlib
+import mimetypes
 import uuid
 from abc import ABC, abstractmethod
-from typing import Tuple, Any
+from typing import Tuple, Any, Optional, Dict
 from fastapi import HTTPException
 from app.core.config import settings
 from app.core.encryption import (
@@ -13,11 +14,69 @@ from app.core.encryption import (
 )
 
 
+def _extract_upload_payload(upload_file: Any) -> Tuple[str, str, bytes, int, str]:
+    """Reads an upload stream up to MAX_FILE_SIZE_BYTES, hashes plaintext SHA-256, and encrypts with AES-256-GCM."""
+    original_name = getattr(upload_file, "filename", "unnamed_file") or "unnamed_file"
+    file_ext = os.path.splitext(original_name)[1].lower()
+    unique_filename = f"{uuid.uuid4().hex}{file_ext}"
+
+    sha256_hasher = hashlib.sha256()
+    raw_chunks = []
+    total_size = 0
+    raw_stream = getattr(upload_file, "file", upload_file)
+
+    while True:
+        chunk = raw_stream.read(1024 * 64)
+        if not chunk:
+            break
+        total_size += len(chunk)
+        if total_size > settings.MAX_FILE_SIZE_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds maximum allowed size of {settings.MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB.",
+            )
+        sha256_hasher.update(chunk)
+        raw_chunks.append(chunk)
+
+    plaintext = b"".join(raw_chunks)
+    file_hash = sha256_hasher.hexdigest()
+    payload = (
+        encrypt_bytes(plaintext, associated_data=unique_filename.encode("utf-8"))
+        if settings.ENCRYPTION_ENABLED
+        else plaintext
+    )
+    return unique_filename, original_name, payload, total_size, file_hash
+
+
+def _decode_stored_payload(stored_bytes: bytes, stored_filename: str, is_encrypted: bool) -> bytes:
+    """Verifies TSENC1 envelope and decrypts stored bytes when encrypted."""
+    if is_encrypted_blob(stored_bytes):
+        try:
+            return decrypt_bytes(
+                stored_bytes, associated_data=stored_filename.encode("utf-8")
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=500,
+                detail="File decryption or integrity tag verification failed.",
+            ) from exc
+
+    if is_encrypted:
+        raise HTTPException(
+            status_code=500,
+            detail="Expected AES-256 encrypted payload, but stored envelope header is missing.",
+        )
+
+    return stored_bytes
+
+
 class StorageProvider(ABC):
     """
     Abstract Storage Interface allowing drop-in replacement
     between Local FileSystem, AWS S3, or Azure Blob Storage.
     """
+
+    provider_name: str = "local"
 
     @abstractmethod
     def save_file(self, upload_file: Any) -> Tuple[str, str, int, str]:
@@ -49,52 +108,20 @@ class LocalStorageProvider(StorageProvider):
     and streaming plaintext SHA-256 integrity hashing.
     """
 
+    provider_name: str = "local"
+
     def __init__(self, base_directory: str = settings.LOCAL_STORAGE_DIR):
         self.base_dir = os.path.abspath(base_directory)
         os.makedirs(self.base_dir, exist_ok=True)
 
     def save_file(self, upload_file: Any) -> Tuple[str, str, int, str]:
-        original_name = getattr(upload_file, "filename", "unnamed_file") or "unnamed_file"
-        file_ext = os.path.splitext(original_name)[1].lower()
-        unique_filename = f"{uuid.uuid4().hex}{file_ext}"
+        unique_filename, _, payload, total_size, file_hash = _extract_upload_payload(upload_file)
         destination_path = os.path.join(self.base_dir, unique_filename)
 
-        sha256_hasher = hashlib.sha256()
-        raw_chunks = []
-        total_size = 0
-
-        raw_stream = getattr(upload_file, "file", upload_file)
-
         try:
-            while True:
-                chunk = raw_stream.read(1024 * 64)
-                if not chunk:
-                    break
-                total_size += len(chunk)
-
-                if total_size > settings.MAX_FILE_SIZE_BYTES:
-                    raise HTTPException(
-                        status_code=413,
-                        detail=f"File exceeds maximum allowed size of {settings.MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB.",
-                    )
-
-                sha256_hasher.update(chunk)
-                raw_chunks.append(chunk)
-
-            plaintext = b"".join(raw_chunks)
-            file_hash = sha256_hasher.hexdigest()
-
-            payload = (
-                encrypt_bytes(plaintext, associated_data=unique_filename.encode("utf-8"))
-                if settings.ENCRYPTION_ENABLED
-                else plaintext
-            )
-
             with open(destination_path, "wb") as buffer:
                 buffer.write(payload)
-
             return unique_filename, destination_path, total_size, file_hash
-
         except HTTPException:
             raise
         except Exception as e:
@@ -115,25 +142,7 @@ class LocalStorageProvider(StorageProvider):
         file_path = self.get_file_path(stored_filename)
         with open(file_path, "rb") as f:
             stored_bytes = f.read()
-
-        if is_encrypted_blob(stored_bytes):
-            try:
-                return decrypt_bytes(
-                    stored_bytes, associated_data=stored_filename.encode("utf-8")
-                )
-            except ValueError as exc:
-                raise HTTPException(
-                    status_code=500,
-                    detail="File decryption or integrity tag verification failed.",
-                ) from exc
-
-        if is_encrypted:
-            raise HTTPException(
-                status_code=500,
-                detail="Expected AES-256 encrypted payload, but stored envelope header is missing.",
-            )
-
-        return stored_bytes
+        return _decode_stored_payload(stored_bytes, stored_filename, is_encrypted)
 
     def delete_file(self, stored_filename: str) -> bool:
         try:
@@ -148,12 +157,205 @@ class LocalStorageProvider(StorageProvider):
             return False
 
 
-_storage_instance: StorageProvider = LocalStorageProvider()
+class S3StorageProvider(StorageProvider):
+    """
+    AWS S3 private-bucket storage provider powered by boto3.
+    Preserves TrustShare client-of-bucket AES-256-GCM encryption + S3 SSE-AES256 defense in depth.
+    """
+
+    provider_name: str = "s3"
+
+    def __init__(
+        self,
+        bucket_name: Optional[str] = None,
+        region_name: Optional[str] = None,
+        prefix: Optional[str] = None,
+        aws_access_key_id: Optional[str] = None,
+        aws_secret_access_key: Optional[str] = None,
+        endpoint_url: Optional[str] = None,
+        s3_client: Any = None,
+    ):
+        self.bucket_name = (bucket_name if bucket_name is not None else settings.AWS_S3_BUCKET_NAME).strip()
+        self.region_name = (region_name if region_name is not None else settings.AWS_REGION).strip() or "ap-south-1"
+        self.prefix = (prefix if prefix is not None else settings.AWS_S3_PREFIX).strip().strip("/")
+        self.access_key = (aws_access_key_id if aws_access_key_id is not None else settings.AWS_ACCESS_KEY_ID).strip()
+        self.secret_key = (aws_secret_access_key if aws_secret_access_key is not None else settings.AWS_SECRET_ACCESS_KEY).strip()
+        self.endpoint_url = endpoint_url if endpoint_url is not None else settings.AWS_S3_ENDPOINT_URL
+        self._client = s3_client
+
+    def _get_client(self):
+        if self._client is not None:
+            return self._client
+        if not self.bucket_name or not self.access_key or not self.secret_key:
+            raise HTTPException(
+                status_code=503,
+                detail="AWS S3 storage is selected but AWS_S3_BUCKET_NAME / credentials are not configured.",
+            )
+        import boto3
+        from botocore.config import Config as BotoConfig
+
+        kwargs: Dict[str, Any] = {
+            "region_name": self.region_name,
+            "aws_access_key_id": self.access_key,
+            "aws_secret_access_key": self.secret_key,
+            "config": BotoConfig(signature_version="s3v4"),
+        }
+        if self.endpoint_url:
+            kwargs["endpoint_url"] = self.endpoint_url
+        self._client = boto3.client("s3", **kwargs)
+        return self._client
+
+    def _object_key(self, stored_filename: str) -> str:
+        clean_name = stored_filename.replace("\\", "/").lstrip("/")
+        if not clean_name or ".." in clean_name.split("/"):
+            raise HTTPException(status_code=400, detail="Invalid S3 object key")
+        return f"{self.prefix}/{clean_name}" if self.prefix else clean_name
+
+    def save_file(self, upload_file: Any) -> Tuple[str, str, int, str]:
+        unique_filename, original_name, payload, total_size, file_hash = _extract_upload_payload(upload_file)
+        object_key = self._object_key(unique_filename)
+        client = self._get_client()
+
+        content_type = getattr(upload_file, "content_type", None)
+        if not content_type or content_type == "application/octet-stream":
+            guessed, _ = mimetypes.guess_type(original_name)
+            content_type = guessed or "application/octet-stream"
+
+        try:
+            client.put_object(
+                Bucket=self.bucket_name,
+                Key=object_key,
+                Body=payload,
+                ContentType=content_type,
+                ServerSideEncryption="AES256",
+                Metadata={
+                    "sha256": file_hash,
+                    "tsenc-encrypted": str(settings.ENCRYPTION_ENABLED).lower(),
+                    "tsenc-algorithm": active_encryption_algorithm(),
+                },
+            )
+            return unique_filename, f"s3://{self.bucket_name}/{object_key}", total_size, file_hash
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f"Failed to upload file to AWS S3: {str(e)}")
+
+    def get_file_path(self, stored_filename: str) -> str:
+        object_key = self._object_key(stored_filename)
+        client = self._get_client()
+        try:
+            client.head_object(Bucket=self.bucket_name, Key=object_key)
+        except Exception as e:
+            raise HTTPException(status_code=404, detail=f"Object not found in AWS S3: {str(e)}")
+        return f"s3://{self.bucket_name}/{object_key}"
+
+    def read_file_bytes(self, stored_filename: str, is_encrypted: bool = True) -> bytes:
+        object_key = self._object_key(stored_filename)
+        client = self._get_client()
+        try:
+            response = client.get_object(Bucket=self.bucket_name, Key=object_key)
+            body = response["Body"].read()
+        except Exception as e:
+            err_msg = str(e)
+            if "NoSuchKey" in err_msg or "404" in err_msg:
+                raise HTTPException(status_code=404, detail="File object not found in AWS S3 bucket")
+            raise HTTPException(status_code=502, detail=f"Failed to read file from AWS S3: {err_msg}")
+        return _decode_stored_payload(body, stored_filename, is_encrypted)
+
+    def delete_file(self, stored_filename: str) -> bool:
+        try:
+            object_key = self._object_key(stored_filename)
+            client = self._get_client()
+            client.delete_object(Bucket=self.bucket_name, Key=object_key)
+            return True
+        except Exception:
+            return False
+
+    def generate_presigned_download_url(
+        self,
+        stored_filename: str,
+        expires_in_seconds: Optional[int] = None,
+        download_filename: Optional[str] = None,
+    ) -> str:
+        object_key = self._object_key(stored_filename)
+        client = self._get_client()
+        ttl = expires_in_seconds or settings.AWS_S3_PRESIGNED_EXPIRY_SECONDS
+        params: Dict[str, Any] = {
+            "Bucket": self.bucket_name,
+            "Key": object_key,
+        }
+        if download_filename:
+            safe_name = os.path.basename(download_filename).replace('"', "")
+            params["ResponseContentDisposition"] = f'attachment; filename="{safe_name}"'
+        try:
+            return client.generate_presigned_url(
+                ClientMethod="get_object",
+                Params=params,
+                ExpiresIn=ttl,
+            )
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f"Failed to generate AWS S3 presigned URL: {str(e)}")
+
+
+_local_storage_instance = LocalStorageProvider()
+_s3_storage_instance: Optional[S3StorageProvider] = None
+
+
+def get_s3_storage_provider() -> S3StorageProvider:
+    global _s3_storage_instance
+    if (
+        _s3_storage_instance is None
+        or _s3_storage_instance.bucket_name != settings.AWS_S3_BUCKET_NAME.strip()
+        or _s3_storage_instance.region_name != settings.AWS_REGION.strip()
+    ):
+        _s3_storage_instance = S3StorageProvider()
+    return _s3_storage_instance
+
+
+def resolve_storage_provider(provider_name: Optional[str] = None) -> StorageProvider:
+    target = (provider_name or settings.STORAGE_TYPE or "local").strip().lower()
+    if target == "s3":
+        return get_s3_storage_provider()
+    return _local_storage_instance
 
 
 def get_storage_provider() -> StorageProvider:
-    return _storage_instance
+    return resolve_storage_provider(settings.STORAGE_TYPE)
 
 
 def active_encryption_algorithm() -> str:
     return ENCRYPTION_ALGORITHM if settings.ENCRYPTION_ENABLED else "NONE"
+
+
+def check_storage_health() -> Dict[str, Any]:
+    """Reports active storage engine, local vault readiness, and AWS S3 configuration/connectivity."""
+    active_type = (settings.STORAGE_TYPE or "local").strip().lower()
+    s3_configured = settings.is_s3_configured
+    s3_status = "not_configured"
+    s3_error = None
+
+    if s3_configured:
+        try:
+            provider = get_s3_storage_provider()
+            provider._get_client().head_bucket(Bucket=provider.bucket_name)
+            s3_status = "connected"
+        except Exception as e:
+            s3_status = "error"
+            s3_error = str(e)
+
+    return {
+        "active_provider": active_type,
+        "local": {
+            "status": "ready",
+            "directory": _local_storage_instance.base_dir,
+        },
+        "aws_s3": {
+            "configured": s3_configured,
+            "status": s3_status,
+            "bucket": settings.AWS_S3_BUCKET_NAME or None,
+            "region": settings.AWS_REGION,
+            "prefix": settings.AWS_S3_PREFIX,
+            "presigned_expiry_seconds": settings.AWS_S3_PRESIGNED_EXPIRY_SECONDS,
+            "error": s3_error,
+        },
+    }
