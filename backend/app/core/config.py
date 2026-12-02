@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     DEFAULT_STORAGE_QUOTA_BYTES: int = 1 * 1024 * 1024 * 1024  # 1 GB per user
 
     # AWS S3 Cloud Storage Configuration (Phase 2)
+    AWS_PROFILE: str = ""  # Optional local AWS CLI named profile (e.g. trustshare-dev)
     AWS_ACCESS_KEY_ID: str = ""
     AWS_SECRET_ACCESS_KEY: str = ""
     AWS_REGION: str = "ap-south-1"
@@ -54,11 +55,9 @@ class Settings(BaseSettings):
 
     @property
     def is_s3_configured(self) -> bool:
-        return bool(
-            self.AWS_S3_BUCKET_NAME.strip()
-            and self.AWS_ACCESS_KEY_ID.strip()
-            and self.AWS_SECRET_ACCESS_KEY.strip()
-        )
+        has_profile = bool(self.AWS_PROFILE.strip())
+        has_keys = bool(self.AWS_ACCESS_KEY_ID.strip() and self.AWS_SECRET_ACCESS_KEY.strip())
+        return bool(self.AWS_S3_BUCKET_NAME.strip() and (has_profile or has_keys))
     
     # Allowed File Extensions for Secure Uploads (Security Task 7)
     ALLOWED_EXTENSIONS: List[str] = [

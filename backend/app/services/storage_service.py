@@ -170,6 +170,7 @@ class S3StorageProvider(StorageProvider):
         bucket_name: Optional[str] = None,
         region_name: Optional[str] = None,
         prefix: Optional[str] = None,
+        profile_name: Optional[str] = None,
         aws_access_key_id: Optional[str] = None,
         aws_secret_access_key: Optional[str] = None,
         endpoint_url: Optional[str] = None,
@@ -178,31 +179,51 @@ class S3StorageProvider(StorageProvider):
         self.bucket_name = (bucket_name if bucket_name is not None else settings.AWS_S3_BUCKET_NAME).strip()
         self.region_name = (region_name if region_name is not None else settings.AWS_REGION).strip() or "ap-south-1"
         self.prefix = (prefix if prefix is not None else settings.AWS_S3_PREFIX).strip().strip("/")
+        self.profile_name = (profile_name if profile_name is not None else settings.AWS_PROFILE).strip()
         self.access_key = (aws_access_key_id if aws_access_key_id is not None else settings.AWS_ACCESS_KEY_ID).strip()
         self.secret_key = (aws_secret_access_key if aws_secret_access_key is not None else settings.AWS_SECRET_ACCESS_KEY).strip()
         self.endpoint_url = endpoint_url if endpoint_url is not None else settings.AWS_S3_ENDPOINT_URL
         self._client = s3_client
 
+    def _get_session(self):
+        import boto3
+
+        if self.access_key and self.secret_key:
+            return boto3.Session(
+                aws_access_key_id=self.access_key,
+                aws_secret_access_key=self.secret_key,
+                region_name=self.region_name,
+            )
+        if self.profile_name:
+            return boto3.Session(
+                profile_name=self.profile_name,
+                region_name=self.region_name,
+            )
+        raise HTTPException(
+            status_code=503,
+            detail="AWS S3 storage is selected but neither AWS_PROFILE nor AWS credentials are configured.",
+        )
+
     def _get_client(self):
         if self._client is not None:
             return self._client
-        if not self.bucket_name or not self.access_key or not self.secret_key:
+        if not self.bucket_name:
             raise HTTPException(
                 status_code=503,
-                detail="AWS S3 storage is selected but AWS_S3_BUCKET_NAME / credentials are not configured.",
+                detail="AWS S3 storage is selected but AWS_S3_BUCKET_NAME is not configured.",
             )
-        import boto3
         from botocore.config import Config as BotoConfig
 
-        kwargs: Dict[str, Any] = {
-            "region_name": self.region_name,
-            "aws_access_key_id": self.access_key,
-            "aws_secret_access_key": self.secret_key,
-            "config": BotoConfig(signature_version="s3v4"),
-        }
-        if self.endpoint_url:
-            kwargs["endpoint_url"] = self.endpoint_url
-        self._client = boto3.client("s3", **kwargs)
+        session = self._get_session()
+        resolved_endpoint = self.endpoint_url or f"https://s3.{self.region_name}.amazonaws.com"
+        self._client = session.client(
+            "s3",
+            endpoint_url=resolved_endpoint,
+            config=BotoConfig(
+                signature_version="s3v4",
+                s3={"addressing_style": "virtual"},
+            ),
+        )
         return self._client
 
     def _object_key(self, stored_filename: str) -> str:
@@ -307,6 +328,8 @@ def get_s3_storage_provider() -> S3StorageProvider:
         _s3_storage_instance is None
         or _s3_storage_instance.bucket_name != settings.AWS_S3_BUCKET_NAME.strip()
         or _s3_storage_instance.region_name != settings.AWS_REGION.strip()
+        or _s3_storage_instance.profile_name != settings.AWS_PROFILE.strip()
+        or _s3_storage_instance.prefix != settings.AWS_S3_PREFIX.strip().strip("/")
     ):
         _s3_storage_instance = S3StorageProvider()
     return _s3_storage_instance
@@ -343,6 +366,12 @@ def check_storage_health() -> Dict[str, Any]:
             s3_status = "error"
             s3_error = str(e)
 
+    auth_mode = (
+        "env_credentials"
+        if (settings.AWS_ACCESS_KEY_ID.strip() and settings.AWS_SECRET_ACCESS_KEY.strip())
+        else ("aws_profile" if settings.AWS_PROFILE.strip() else "unconfigured")
+    )
+
     return {
         "active_provider": active_type,
         "local": {
@@ -352,6 +381,8 @@ def check_storage_health() -> Dict[str, Any]:
         "aws_s3": {
             "configured": s3_configured,
             "status": s3_status,
+            "auth_mode": auth_mode,
+            "profile": settings.AWS_PROFILE.strip() or None,
             "bucket": settings.AWS_S3_BUCKET_NAME or None,
             "region": settings.AWS_REGION,
             "prefix": settings.AWS_S3_PREFIX,

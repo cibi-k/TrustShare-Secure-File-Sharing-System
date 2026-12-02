@@ -73,11 +73,14 @@ export default function App() {
 
   // Fetch Dashboard Stats
   const fetchStats = async () => {
+    if (!localStorage.getItem('trustshare_token')) return;
     try {
       const res = await api.get('/dashboard/stats');
       setStats(res.data);
     } catch (err) {
-      console.error('Failed to load dashboard statistics:', err);
+      if (err.response?.status !== 401) {
+        console.error('Failed to load dashboard statistics:', err);
+      }
     }
   };
 
@@ -146,11 +149,20 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (user) {
-      fetchStats();
-      fetchFolders();
+    if (!user) {
+      setCurrentTab('dashboard');
+      setActiveFolderId(null);
+      setSelectedCategory(null);
+      setSearchQuery('');
+      setStats(null);
+      setFiles([]);
+      setSharedWithMe([]);
+      setFolders([]);
+      return;
     }
-  }, [user]);
+    fetchStats();
+    fetchFolders();
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user) return;
@@ -159,7 +171,7 @@ export default function App() {
     } else if (currentTab !== 'admin') {
       fetchFiles();
     }
-  }, [user, currentTab, activeFolderId, selectedCategory, searchQuery]);
+  }, [user?.id, currentTab, activeFolderId, selectedCategory, searchQuery]);
 
   // Handler: File Upload
   const handleUploadSuccess = async (formData, onProgress) => {

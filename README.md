@@ -57,12 +57,17 @@
 
 | Stage | Scope | Status | Reference |
 | :--- | :--- | :--- | :--- |
-| **Milestone 1** | Project Initialization, Design Process & Core Setup | **COMPLETED** | [`docs/MILESTONE1_STATUS.md`](./docs/MILESTONE1_STATUS.md) |
-| **Milestone 2** | AES-256-GCM Encryption, Security Hardening, Share Governance & Admin Panel | **COMPLETED** | [`docs/MILESTONE2_REPORT.md`](./docs/MILESTONE2_REPORT.md) |
-| **Milestone 3** | Cloud Storage Providers (AWS S3 / Azure Blob) & Extended Collaboration | **PLANNED** | — |
-| **Final Milestone** | Production HTTPS Hardening & Final Deployment | **PLANNED** | — |
+| **Milestone 1 – Project Foundation** | Project setup & requirements analysis, architecture & schema, UI wireframes, authentication & initial file management | **COMPLETED** | [`docs/MILESTONE1_STATUS.md`](./docs/MILESTONE1_STATUS.md) |
+| **Milestone 2 – Secure Storage and File Sharing** | PostgreSQL connectivity, AWS S3 cloud storage (`trustshare-cibi-k-2026-files`), AES-256-GCM encryption/decryption, upload/download, RBAC permissions, expiring & revocable share links | **COMPLETED** | [`docs/MILESTONE2_REPORT.md`](./docs/MILESTONE2_REPORT.md) |
+| **Milestone 3 – Monitoring and Analytics** | Audit logging & basic activity tracking implemented; automated notifications & suspicious activity analytics planned | **PLANNED** *(Audit & basic activity ready)* | [`docs/API_DOCUMENTATION.md`](./docs/API_DOCUMENTATION.md) |
+| **Milestone 4 – Testing and Deployment** | Security & performance testing, responsive UI polish, Docker & production cloud deployment, final presentation | **PLANNED** *(Unit, S3 & E2E suites verified locally)* | [`docs/TESTING_REPORT.md`](./docs/TESTING_REPORT.md) |
 
 </details>
+
+- **Milestone 1 – Project Foundation (Completed):** Project setup & requirements analysis, system architecture & schema design, UI wireframes & Vite/React/FastAPI scaffolding, authentication & initial file management.
+- **Milestone 2 – Secure Storage and File Sharing (Completed):** Live PostgreSQL 17 integration, AWS S3 private bucket cloud storage (`boto3` + `trustshare-dev`), `AES-256-GCM` encryption & decryption (`TSENC1`), secure upload/download, SHA-256 verification, role-based permissions, and expiring/revocable sharing links.
+- **Milestone 3 – Monitoring and Analytics (Planned — Audit Foundation Built):** SQL `AuditLog` + MongoDB collection helpers & download counter tracking are implemented; notifications and automated anomaly/suspicious-activity analytics remain planned.
+- **Milestone 4 – Testing and Deployment (Planned):** Core API/S3/UI verification is documented in [`docs/TESTING_REPORT.md`](./docs/TESTING_REPORT.md); Docker/cloud production deployment and performance load testing remain planned.
 
 ---
 
@@ -109,8 +114,8 @@
 | **Frontend** | React `18.3.1`, Vite `5.4`, Tailwind CSS `3.4`, Axios `1.7.7`, Lucide Icons | — |
 | **Backend** | Python `3.12`, FastAPI `0.115.0`, Pydantic `2.9.2`, SQLAlchemy `2.0.35`, Uvicorn `0.30.6` | Production ASGI + HTTPS reverse proxy |
 | **Security & Crypto** | `cryptography 50.0.0` (`AES-256-GCM`, `HKDF-SHA256`), `passlib` + `bcrypt 4.0.1`, `python-jose` JWT (`jti` revocation) | KMS / Vault external key rotation |
-| **Database** | **PostgreSQL 17 (`trustshare_db`)** connected live on `127.0.0.1:5432` (with SQLite fallback + `migrate_sqlite_to_postgres.py`) | MongoDB `7.0` (`pymongo` CRUD/indexes) & Redis `7` (`redis` JSON cache/TTL/rate-limit) implemented; daemons await local install or WSL+Docker |
-| **Storage** | Modular `LocalStorageProvider` (`TSENC1` encrypted envelopes) + **`S3StorageProvider` (`boto3`)** with hybrid per-file routing & presigned URLs | Private AWS S3 bucket activation once IAM keys + `AWS_S3_BUCKET_NAME` are supplied in `backend/.env` |
+| **Database** | **PostgreSQL 17 (`trustshare_db`)** connected live on `127.0.0.1:5432` (non-destructive migration from SQLite fallback via `migrate_sqlite_to_postgres.py`) | MongoDB (`pymongo` CRUD/indexes) & Redis (`redis` JSON cache/TTL/rate-limit) implemented; local daemons offline until started via Windows/Docker |
+| **Storage** | **`S3StorageProvider` (`boto3`)** connected live to private bucket `trustshare-cibi-k-2026-files` (`ap-south-1`, `AWS_PROFILE=trustshare-dev`) + **`LocalStorageProvider`** fallback | Hybrid per-file `storage_provider` routing preserves legacy local files alongside S3 objects |
 
 ---
 
@@ -145,13 +150,12 @@ flowchart LR
 ---
 
 <a id="security-implementation"></a>
-## 8. Security Implementation
+## 8. Security, Encryption & Sharing Workflows
 
-- **Authenticated Encryption at Rest:** Uploads compute plaintext `SHA-256` checksums, derive a fresh 256-bit key per file via `HKDF-SHA256` + 16-byte random salt, and encrypt payloads with `AES-256-GCM` (12-byte random nonce + file-name associated data).
-- **Tamper-Proof Downloads:** Both private downloads and public share downloads decrypt ciphertext in memory, validate the GCM tag, and verify decrypted bytes against `File.file_hash`.
-- **Safe Key Management:** Master key is loaded via `FILE_ENCRYPTION_KEY` environment variable (or generated once into gitignored `.trustshare_local.key` in local dev). No keys or passwords are committed to Git.
-- **Session & Brute-Force Protection:** Logout persists `jti` in `revoked_tokens` + Redis to block token reuse; repeated failed logins return `429 Too Many Requests`.
-- **Role Governance:** `Guest` accounts receive `403 Forbidden` on write endpoints; `Admin` governance routes require `require_admin`.
+- **AWS S3 Cloud Storage & Encryption Workflow:** Inbound files pass extension allowlist validation, stream through `SHA-256`, get encrypted in-app with per-file HKDF-`SHA256` keys + `AES-256-GCM` (`TSENC1` header + 16B salt + 12B nonce + tag), and upload to private S3 (`trustshare-cibi-k-2026-files/trustshare-vault/...`) with `ServerSideEncryption="AES256"` and zero public access. Downloads reverse the flow (`get_object` -> GCM tag auth -> SHA-256 verification -> plaintext stream), and regional SigV4 presigned URLs are generated on demand for S3-backed files.
+- **Authentication & Authorization:** `bcrypt` password hashes, `HS256` JWTs with `jti` revocation stored in `revoked_tokens` (and Redis), login brute-force `429` throttling, and route-level RBAC guards (`Admin`, `User`, read-only `Guest`).
+- **Secure Sharing Workflow:** Owners create expiring share links (`viewer` / `editor`) optionally scoped to `shared_with_email`. Public recipients inspect/decrypt via `/?share=<token>`, while expired or revoked links immediately return `410 Gone`.
+- **Safe Key Management:** Master key is loaded via `FILE_ENCRYPTION_KEY` (or generated once into gitignored `backend/.trustshare_local.key`), and AWS credentials load cleanly from local CLI profile `AWS_PROFILE=trustshare-dev` (or env vars in deployment). Zero credentials or keys exist in Git.
 
 ---
 
@@ -212,10 +216,12 @@ flowchart LR
 <details>
 <summary>Additional UI &amp; Word Deliverables (<code>docs/</code>)</summary>
 
-- [`docs/MILESTONE2_REPORT.md`](./docs/MILESTONE2_REPORT.md) — Milestone 2 implementation, security & test report
-- [`docs/SYSTEM_ARCHITECTURE.md`](./docs/SYSTEM_ARCHITECTURE.md) — Updated architecture blueprint
-- [`docs/DATABASE_SCHEMA.md`](./docs/DATABASE_SCHEMA.md) — Updated schema including `revoked_tokens` & M2 fields
-- [`docs/API_DOCUMENTATION.md`](./docs/API_DOCUMENTATION.md) — Complete REST endpoint reference
+- [`docs/MILESTONE2_REPORT.md`](./docs/MILESTONE2_REPORT.md) — Milestone 2 implementation, AWS S3 verification & security report
+- [`docs/CLOUD_STORAGE_AND_DATABASE_GUIDE.md`](./docs/CLOUD_STORAGE_AND_DATABASE_GUIDE.md) — AWS S3, IAM profile & multi-database setup guide
+- [`docs/TESTING_REPORT.md`](./docs/TESTING_REPORT.md) — Live PostgreSQL, AWS S3, browser UI & mock unit test results
+- [`docs/SYSTEM_ARCHITECTURE.md`](./docs/SYSTEM_ARCHITECTURE.md) — Updated 3-tier + AWS S3 architecture blueprint
+- [`docs/DATABASE_SCHEMA.md`](./docs/DATABASE_SCHEMA.md) — Updated schema including `files.storage_provider` & `revoked_tokens`
+- [`docs/API_DOCUMENTATION.md`](./docs/API_DOCUMENTATION.md) — Complete REST & Swagger endpoint reference (`/docs`)
 - [`docs/word_documents/TrustShare_Project_Objectives_and_Secure_Collaboration_Workflows.docx`](./docs/word_documents/TrustShare_Project_Objectives_and_Secure_Collaboration_Workflows.docx)
 - [`docs/word_documents/TrustShare_System_Architecture_and_Database_Schema.docx`](./docs/word_documents/TrustShare_System_Architecture_and_Database_Schema.docx)
 - [`docs/word_documents/TrustShare_UI_Wireframes_and_Workflow_Planning.docx`](./docs/word_documents/TrustShare_UI_Wireframes_and_Workflow_Planning.docx)
@@ -244,13 +250,23 @@ Copy [`backend/.env.example`](./backend/.env.example) to `backend/.env` and cust
 ```bash
 cp backend/.env.example backend/.env
 ```
-Key variables:
+Key variables (never commit real secrets to Git):
 - `SECRET_KEY` — Strong random JWT signing secret
 - `FILE_ENCRYPTION_KEY` — 32-byte URL-safe base64 AES-256 key (auto-generated into gitignored `.trustshare_local.key` in local dev if omitted)
 - `ENCRYPTION_ENABLED=true`
 - `DATABASE_URL=postgresql+psycopg2://postgres@127.0.0.1:5432/trustshare_db` *(or `sqlite:///./trustshare.db` fallback)*
-- `STORAGE_TYPE=local` *(or `s3` with `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`)*
+- `STORAGE_TYPE=s3` *(or `local` fallback)*
+- `AWS_PROFILE=trustshare-dev` *(local AWS CLI profile; or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` in container prod)*
+- `AWS_REGION=ap-south-1`
+- `AWS_S3_BUCKET_NAME=<your-private-bucket>`
+- `AWS_S3_PREFIX=trustshare-vault`
 - `MONGODB_URL` / `REDIS_URL` *(used automatically when local or containerized daemons are running)*
+
+#### AWS CLI Profile Setup (`trustshare-dev`)
+```bash
+aws configure --profile trustshare-dev
+# Enter IAM Access Key ID, Secret Access Key, default region: ap-south-1
+```
 
 > Full PostgreSQL migration, MongoDB/Redis Windows enablement, and AWS S3 IAM/bucket setup instructions are documented in [`docs/CLOUD_STORAGE_AND_DATABASE_GUIDE.md`](./docs/CLOUD_STORAGE_AND_DATABASE_GUIDE.md).
 
@@ -312,11 +328,11 @@ npm run build
 
 ## 12. Known Limitations & Future Enhancements
 
-- **Current Service Connectivity State:** **PostgreSQL 17** (`trustshare_db` on `127.0.0.1:5432`) is connected live and verified. **AWS S3 (`boto3`)** `S3StorageProvider` and presigned SigV4 URL endpoints are implemented and verified with `botocore.stub.Stubber`, ready for activation once real IAM keys and a private S3 bucket are configured in local `backend/.env`. **MongoDB (`27017`)** and **Redis (`6379`)** client operations are implemented cleanly, while local daemons are unavailable until enabled via WSL2 + Docker Desktop or native Windows installers; `/api/v1/health/databases` and the Admin Panel report their live state truthfully with SQL/memory fallback.
-- **Future Enhancements:**
-  - Live AWS S3 bucket smoke test with user-supplied private IAM credentials.
-  - Enabling local/containerized MongoDB & Redis daemons for telemetry streaming and live caching.
-  - HTTPS/TLS reverse proxy configuration and final deployment hardening.
+- **Current Service Connectivity State:** **PostgreSQL 17** (`trustshare_db` on `127.0.0.1:5432`) and **AWS S3 (`trustshare-cibi-k-2026-files`, `ap-south-1` via profile `trustshare-dev`)** are connected live and verified end-to-end. **MongoDB (`27017`)** and **Redis (`6379`)** client operations are implemented cleanly, while local daemons are offline locally until enabled via WSL2 + Docker Desktop or native Windows installers; `/api/v1/health/databases` and the Admin Panel report their live state truthfully with SQL/memory fallback.
+- **Future Enhancements (Milestones 3 & 4):**
+  - Enabling local/containerized MongoDB & Redis daemons for live telemetry streaming and analytics caching.
+  - Automated security notifications and suspicious-activity anomaly alerts.
+  - Performance benchmarking, Docker container deployment, and HTTPS/TLS reverse proxy hardening.
 
 ---
 

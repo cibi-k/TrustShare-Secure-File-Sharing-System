@@ -45,7 +45,7 @@
     <path d="M-7 0.5 L-2 5.5 L7 -5" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <text x="120" y="114" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Milestone 1</text>
-  <text x="120" y="134" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#475569">Project Init &amp; Core Setup</text>
+  <text x="120" y="134" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#475569">Project Foundation</text>
   <rect x="74" y="148" width="92" height="24" rx="12" fill="#DCFCE7" stroke="#BBF7D0" stroke-width="1"/>
   <text x="120" y="164" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#166534" letter-spacing="0.4">COMPLETED</text>
 
@@ -56,7 +56,7 @@
     <path d="M-7 0.5 L-2 5.5 L7 -5" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <text x="360" y="114" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Milestone 2</text>
-  <text x="360" y="134" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#475569">AES-256, Share &amp; Governance</text>
+  <text x="360" y="134" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#475569">Secure Storage &amp; Sharing</text>
   <rect x="314" y="148" width="92" height="24" rx="12" fill="#DCFCE7" stroke="#BBF7D0" stroke-width="1"/>
   <text x="360" y="164" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#166534" letter-spacing="0.4">COMPLETED</text>
 
@@ -66,17 +66,17 @@
     <circle cx="0" cy="0" r="5" fill="#94A3B8"/>
   </g>
   <text x="600" y="114" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#334155">Milestone 3</text>
-  <text x="600" y="134" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#64748B">Cloud Storage &amp; Collab</text>
+  <text x="600" y="134" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#64748B">Monitoring &amp; Analytics</text>
   <rect x="558" y="148" width="84" height="24" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
   <text x="600" y="164" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#64748B" letter-spacing="0.4">PLANNED</text>
 
-  <!-- ==================== FINAL MILESTONE: PLANNED ==================== -->
+  <!-- ==================== MILESTONE 4: PLANNED ==================== -->
   <g transform="translate(840, 68)">
     <circle cx="0" cy="0" r="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
     <circle cx="0" cy="0" r="5" fill="#94A3B8"/>
   </g>
-  <text x="840" y="114" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#334155">Final Milestone</text>
-  <text x="840" y="134" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#64748B">Hardening &amp; Deployment</text>
+  <text x="840" y="114" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#334155">Milestone 4</text>
+  <text x="840" y="134" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="500" fill="#64748B">Testing &amp; Deployment</text>
   <rect x="798" y="148" width="84" height="24" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
   <text x="840" y="164" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="600" fill="#64748B" letter-spacing="0.4">PLANNED</text>
 </svg>

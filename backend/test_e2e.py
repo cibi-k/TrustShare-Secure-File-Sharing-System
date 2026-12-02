@@ -174,7 +174,11 @@ def run_tests():
             file=io.BytesIO(sample_bytes)
         )
         stored_filename, path, size, sha256 = storage.save_file(mock_file)
-        assert os.path.exists(path)
+        provider_name = getattr(storage, "provider_name", "local")
+        if provider_name == "s3":
+            assert path.startswith(f"s3://{settings.AWS_S3_BUCKET_NAME}/")
+        else:
+            assert os.path.exists(path)
         assert size == len(sample_bytes)
         assert len(sha256) == 64
 
@@ -187,6 +191,9 @@ def run_tests():
             mime_type="text/plain",
             file_size_bytes=size,
             file_hash=sha256,
+            is_encrypted=settings.ENCRYPTION_ENABLED,
+            encryption_algorithm="AES-256-GCM" if settings.ENCRYPTION_ENABLED else "NONE",
+            storage_provider=provider_name,
             is_starred=True,
             is_trashed=False
         )
@@ -196,12 +203,20 @@ def run_tests():
         db.commit()
         db.refresh(db_file)
         passed_checks += 1
-        print(f"✔ [{passed_checks}/{total_checks}] File Upload & Streaming SHA-256 Digest Passed: {sha256[:16]}... ({size} bytes)", flush=True)
+        print(f"✔ [{passed_checks}/{total_checks}] File Upload ({provider_name.upper()}) & Streaming SHA-256 Digest Passed: {sha256[:16]}... ({size} bytes)", flush=True)
 
         # 12. Encrypted-at-Rest Verification & Plaintext Decryption Match
-        retrieved_path = storage.get_file_path(db_file.filename)
-        with open(retrieved_path, "rb") as f:
-            raw_disk_bytes = f.read()
+        if provider_name == "s3":
+            raw_obj = storage._get_client().get_object(
+                Bucket=storage.bucket_name,
+                Key=storage._object_key(db_file.filename),
+            )
+            raw_disk_bytes = raw_obj["Body"].read()
+            assert raw_obj.get("ServerSideEncryption") == "AES256"
+        else:
+            retrieved_path = storage.get_file_path(db_file.filename)
+            with open(retrieved_path, "rb") as f:
+                raw_disk_bytes = f.read()
         if settings.ENCRYPTION_ENABLED:
             assert raw_disk_bytes.startswith(b"TSENC1")
             assert raw_disk_bytes != sample_bytes
@@ -256,6 +271,14 @@ def run_tests():
         })
         passed_checks += 1
         print(f"✔ [{passed_checks}/{total_checks}] MongoDB Event Logging Dispatch Handler Verified (Safe fallback operational)", flush=True)
+
+        # Clean up temporary verification S3/disk object so test runs leave storage clean
+        if db_file and getattr(db_file, "storage_provider", "local") == "s3":
+            storage.delete_file(db_file.filename)
+            user.storage_used_bytes = max(0, user.storage_used_bytes - db_file.file_size_bytes)
+            db.delete(db_file)
+            db.add(user)
+            db.commit()
 
         print("\n==================================================================", flush=True)
         print(f"ALL {passed_checks}/{total_checks} COMPREHENSIVE VERIFICATION CHECKS PASSED!", flush=True)
