@@ -13,7 +13,9 @@ import {
   Pencil,
   RotateCcw,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  Cloud,
+  ExternalLink
 } from 'lucide-react';
 import api from '../../services/api';
 import { Button } from '../ui/Button';
@@ -39,6 +41,9 @@ export const FileDetailsDrawer = ({
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState(null);
   const [verifyError, setVerifyError] = useState('');
+  const [presigning, setPresigning] = useState(false);
+  const [presignedData, setPresignedData] = useState(null);
+  const [presignError, setPresignError] = useState('');
 
   useEffect(() => {
     if (file) {
@@ -46,8 +51,23 @@ export const FileDetailsDrawer = ({
       setIsRenaming(false);
       setVerifyResult(null);
       setVerifyError('');
+      setPresignedData(null);
+      setPresignError('');
     }
   }, [file]);
+
+  const handleGeneratePresignedUrl = async () => {
+    setPresigning(true);
+    setPresignError('');
+    try {
+      const res = await api.get(`/files/${file.id}/presigned-url`);
+      setPresignedData(res.data);
+    } catch (err) {
+      setPresignError(err.response?.data?.detail || 'Failed to generate presigned S3 URL.');
+    } finally {
+      setPresigning(false);
+    }
+  };
 
   if (!isOpen || !file) return null;
 
@@ -192,7 +212,53 @@ export const FileDetailsDrawer = ({
                   {file.is_encrypted ? (file.encryption_algorithm || 'AES-256-GCM') : 'Unencrypted'}
                 </span>
               </div>
+
+              <div className="col-span-2 p-3.5 bg-slate-50/80 rounded-xl border border-slate-100 flex items-center justify-between">
+                <div>
+                  <span className="text-slate-400 block text-[11px] font-medium">Storage Vault</span>
+                  <span className="font-semibold text-slate-800 mt-0.5 inline-flex items-center gap-1.5">
+                    <Cloud className="w-3.5 h-3.5 text-[#15803D]" />
+                    {file.storage_provider === 's3' ? 'AWS S3 Private Bucket' : 'Local Encrypted Vault'}
+                  </span>
+                </div>
+                {file.storage_provider === 's3' && (
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    onClick={handleGeneratePresignedUrl}
+                    isLoading={presigning}
+                  >
+                    Presigned URL
+                  </Button>
+                )}
+              </div>
             </div>
+
+            {presignedData && (
+              <div className="p-3.5 bg-[#F0FDF4] border border-[#BBF7D0] rounded-xl text-[11px] space-y-1.5 animate-fade-in">
+                <div className="flex items-center justify-between text-[#166534] font-semibold">
+                  <span>AWS S3 Presigned Link ({presignedData.expires_in_seconds}s TTL)</span>
+                  <a
+                    href={presignedData.presigned_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[#15803D] hover:underline"
+                  >
+                    Open <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+                <p className="font-mono text-[10px] text-slate-600 break-all bg-white p-2 rounded-lg border border-[#DCFCE7]">
+                  {presignedData.presigned_url}
+                </p>
+              </div>
+            )}
+
+            {presignError && (
+              <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-[11px] text-rose-700 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{presignError}</span>
+              </div>
+            )}
 
             {/* Folder Assignment */}
             {!isReadOnly && isOwner && !file.is_trashed && onMoveFolder && (

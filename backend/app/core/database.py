@@ -11,6 +11,7 @@ if settings.DATABASE_URL.startswith("sqlite"):
 engine = create_engine(
     settings.DATABASE_URL,
     connect_args=connect_args,
+    pool_pre_ping=not settings.DATABASE_URL.startswith("sqlite"),
     echo=False
 )
 
@@ -21,21 +22,23 @@ Base = declarative_base()
 
 def ensure_milestone2_schema(target_engine=engine) -> None:
     """
-    Safely adds Milestone 2 columns to pre-existing tables without dropping data.
-    Existing Milestone 1 files stored prior to M2 are marked unencrypted (NONE).
+    Safely adds Milestone 2 and storage provider columns to pre-existing tables without dropping data.
+    Existing Milestone 1 files stored prior to M2 are marked unencrypted (NONE) on local storage.
     """
     inspector = inspect(target_engine)
     existing_tables = set(inspector.get_table_names())
+    bool_false = "FALSE" if target_engine.dialect.name == "postgresql" else "0"
 
     migrations = {
         "files": [
-            ("is_encrypted", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("is_encrypted", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
             ("encryption_algorithm", "VARCHAR(32) NOT NULL DEFAULT 'NONE'"),
+            ("storage_provider", "VARCHAR(32) NOT NULL DEFAULT 'local'"),
         ],
         "file_permissions": [
             ("shared_with_email", "VARCHAR(255)"),
             ("created_by_user_id", "VARCHAR(36)"),
-            ("is_revoked", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("is_revoked", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
         ],
     }
 

@@ -153,3 +153,7 @@ Redis manages ephemeral tokens, active sessions, and analytical caching.
 | `user_session:{user_id}` | String (Email/JSON) | 86,400s (24h) | Fast session validity lookup and logout invalidation. |
 | `file_downloads:{file_id}` | Integer Counter | None / 30 Days | High-speed download hit counter without database query overhead. |
 | `quota_cache:{user_id}` | Hash (used, quota) | 300s (5m) | Micro-caching user storage usage to reduce SQL load during bursts. |
+| `dashboard_stats:{user_id}` | JSON String | 60s (1m) | Cached dashboard storage, category, and recent file analytics invalidated on upload/delete. |
+
+### Schema Addition (`files.storage_provider`)
+- `files.storage_provider VARCHAR(32) NOT NULL DEFAULT 'local'` tracks whether each object resides in `local` (`backend/storage_root/`) or `s3` (AWS S3 private bucket), ensuring hybrid per-file routing without breaking existing local files.

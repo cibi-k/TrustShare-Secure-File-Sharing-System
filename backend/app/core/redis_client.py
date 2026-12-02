@@ -81,6 +81,72 @@ def delete_cache(key: str) -> bool:
     return False
 
 
+def set_json_cache(key: str, payload: Any, expire_seconds: int = 300) -> bool:
+    """Serializes JSON payload into Redis with TTL."""
+    import json
+
+    return set_cache(key, json.dumps(payload), expire_seconds=expire_seconds)
+
+
+def get_json_cache(key: str) -> Optional[Any]:
+    """Deserializes JSON payload from Redis, returning None on miss or error."""
+    import json
+
+    raw = get_cache(key)
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except Exception:
+        return None
+
+
+def get_cache_ttl(key: str) -> Optional[int]:
+    """Returns remaining TTL in seconds for a Redis key, or None if unavailable."""
+    if not settings.REDIS_ENABLED:
+        return None
+    try:
+        r = get_redis_client()
+        if r:
+            return int(r.ttl(key))
+    except Exception as e:
+        _mark_down()
+        logger.debug(f"Redis TTL check failed: {e}")
+    return None
+
+
+def increment_counter(key: str, amount: int = 1, expire_seconds: Optional[int] = None) -> Optional[int]:
+    """Atomically increments a Redis integer counter with optional expiry."""
+    if not settings.REDIS_ENABLED:
+        return None
+    try:
+        r = get_redis_client()
+        if r:
+            val = int(r.incrby(key, amount))
+            if expire_seconds is not None and expire_seconds > 0:
+                r.expire(key, expire_seconds)
+            return val
+    except Exception as e:
+        _mark_down()
+        logger.debug(f"Redis incr failed: {e}")
+    return None
+
+
+def get_counter(key: str) -> Optional[int]:
+    """Reads an integer counter from Redis, returning 0 if unset or None if offline."""
+    if not settings.REDIS_ENABLED:
+        return None
+    try:
+        r = get_redis_client()
+        if r:
+            val = r.get(key)
+            return int(val) if val is not None else 0
+    except Exception as e:
+        _mark_down()
+        logger.debug(f"Redis counter read failed: {e}")
+    return None
+
+
 def mark_redis_unavailable() -> None:
     _mark_down()
 

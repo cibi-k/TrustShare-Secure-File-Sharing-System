@@ -12,7 +12,7 @@ from sqlalchemy import or_
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.mongodb import log_mongo_event
-from app.core.redis_client import get_redis_client
+from app.core.redis_client import get_redis_client, delete_cache
 from app.models.file import File
 from app.models.folder import Folder
 from app.models.user import User
@@ -26,10 +26,13 @@ from app.schemas.file_schema import (
     FilePermissionSummary,
     SharedWithMeItem,
     FileIntegrityResponse,
+    PresignedUrlResponse,
 )
 from app.services.auth_service import get_current_user, require_not_guest
 from app.services.storage_service import (
     get_storage_provider,
+    resolve_storage_provider,
+    S3StorageProvider,
     StorageProvider,
     active_encryption_algorithm,
 )
@@ -50,6 +53,13 @@ def _increment_download_counter(file_id: str) -> None:
             r.incr(f"file_downloads:{file_id}")
     except Exception:
         pass
+
+
+def _resolve_file_storage(file: File, default_storage: StorageProvider) -> StorageProvider:
+    file_provider = getattr(file, "storage_provider", "local") or "local"
+    if getattr(default_storage, "provider_name", "local") == file_provider:
+        return default_storage
+    return resolve_storage_provider(file_provider)
 
 
 def _get_authorized_file_or_404(
@@ -178,6 +188,7 @@ async def upload_file(
         mime_type = guessed_type or "application/octet-stream"
 
     algo = active_encryption_algorithm()
+    provider_name = getattr(storage, "provider_name", "local")
     db_file = File(
         owner_id=current_user.id,
         folder_id=folder_id if folder_id else None,
@@ -189,6 +200,7 @@ async def upload_file(
         file_hash=file_hash,
         is_encrypted=settings.ENCRYPTION_ENABLED,
         encryption_algorithm=algo,
+        storage_provider=provider_name,
         is_starred=False,
         is_trashed=False
     )
@@ -201,11 +213,12 @@ async def upload_file(
         user_id=current_user.id,
         file_id=db_file.id,
         action="UPLOAD",
-        details=f"Uploaded '{db_file.original_name}' ({file_size} B, {algo}, SHA256: {file_hash[:12]}...)"
+        details=f"Uploaded '{db_file.original_name}' ({file_size} B, {algo}, {provider_name}, SHA256: {file_hash[:12]}...)"
     )
     db.add(audit)
     db.commit()
     db.refresh(db_file)
+    delete_cache(f"dashboard_stats:{current_user.id}")
 
     log_mongo_event("file_activity_logs", {
         "action": "UPLOAD",
@@ -356,7 +369,8 @@ def access_shared_file(
         raise HTTPException(status_code=404, detail="The shared file no longer exists")
 
     if download:
-        plaintext = storage.read_file_bytes(file.filename, is_encrypted=file.is_encrypted)
+        active_storage = _resolve_file_storage(file, storage)
+        plaintext = active_storage.read_file_bytes(file.filename, is_encrypted=file.is_encrypted)
         if file.file_hash:
             computed = hashlib.sha256(plaintext).hexdigest()
             if computed != file.file_hash:
@@ -449,7 +463,8 @@ def download_file(
 ):
     """Decrypt (if AES-256 encrypted), verify SHA-256 integrity, and stream file download."""
     file, _ = _get_authorized_file_or_404(db, file_id, current_user)
-    plaintext = storage.read_file_bytes(file.filename, is_encrypted=file.is_encrypted)
+    active_storage = _resolve_file_storage(file, storage)
+    plaintext = active_storage.read_file_bytes(file.filename, is_encrypted=file.is_encrypted)
 
     if file.file_hash:
         computed_hash = hashlib.sha256(plaintext).hexdigest()
@@ -503,7 +518,9 @@ def verify_file_integrity(
 ):
     """Verify stored AES-256-GCM authentication tag and SHA-256 digest without downloading."""
     file, _ = _get_authorized_file_or_404(db, file_id, current_user)
-    plaintext = storage.read_file_bytes(file.filename, is_encrypted=file.is_encrypted)
+    file_provider = getattr(file, "storage_provider", "local") or "local"
+    active_storage = _resolve_file_storage(file, storage)
+    plaintext = active_storage.read_file_bytes(file.filename, is_encrypted=file.is_encrypted)
     computed_hash = hashlib.sha256(plaintext).hexdigest()
     integrity_ok = (file.file_hash == computed_hash) if file.file_hash else True
 
@@ -522,11 +539,71 @@ def verify_file_integrity(
         original_name=file.original_name,
         is_encrypted=file.is_encrypted,
         encryption_algorithm=file.encryption_algorithm,
+        storage_provider=file_provider,
         stored_hash=file.file_hash,
         computed_hash=computed_hash,
         integrity_verified=integrity_ok,
         encryption_verified=True if file.is_encrypted else False,
         verified_at=datetime.now(timezone.utc),
+    )
+
+
+@router.get("/{file_id}/presigned-url", response_model=PresignedUrlResponse)
+def get_file_presigned_download_url(
+    file_id: str,
+    expires_in_seconds: Optional[int] = Query(None, ge=30, le=3600),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    storage: StorageProvider = Depends(get_storage_provider),
+):
+    """Generate a time-limited private AWS S3 presigned URL for an S3-backed file."""
+    file, _ = _get_authorized_file_or_404(db, file_id, current_user)
+    file_provider = getattr(file, "storage_provider", "local") or "local"
+    if file_provider != "s3":
+        raise HTTPException(
+            status_code=400,
+            detail="Presigned S3 URLs are only available for files stored in AWS S3 ('s3'). Use /download for local files.",
+        )
+
+    target_storage = (
+        storage
+        if isinstance(storage, S3StorageProvider) or hasattr(storage, "generate_presigned_download_url")
+        else resolve_storage_provider("s3")
+    )
+    ttl = expires_in_seconds or settings.AWS_S3_PRESIGNED_EXPIRY_SECONDS
+    url = target_storage.generate_presigned_download_url(
+        file.filename,
+        expires_in_seconds=ttl,
+        download_filename=file.original_name,
+    )
+
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            file_id=file.id,
+            action="S3_PRESIGNED_URL",
+            details=f"Generated {ttl}s AWS S3 presigned URL for '{file.original_name}'",
+        )
+    )
+    db.commit()
+    log_mongo_event(
+        "file_activity_logs",
+        {
+            "action": "S3_PRESIGNED_URL",
+            "file_id": file.id,
+            "user_id": current_user.id,
+            "expires_in_seconds": ttl,
+        },
+    )
+
+    return PresignedUrlResponse(
+        file_id=file.id,
+        original_name=file.original_name,
+        storage_provider=file_provider,
+        presigned_url=url,
+        expires_in_seconds=ttl,
+        encrypted_object=bool(file.is_encrypted),
+        encryption_algorithm=file.encryption_algorithm,
     )
 
 
@@ -594,6 +671,7 @@ def delete_file(
         file.is_trashed = True
         db.add(file)
         db.commit()
+        delete_cache(f"dashboard_stats:{current_user.id}")
 
         log_mongo_event("file_activity_logs", {
             "action": "SOFT_DELETE",
@@ -603,7 +681,8 @@ def delete_file(
         })
         return {"message": f"'{file.original_name}' moved to trash"}
 
-    storage.delete_file(file.filename)
+    active_storage = _resolve_file_storage(file, storage)
+    active_storage.delete_file(file.filename)
     current_user.storage_used_bytes = max(0, current_user.storage_used_bytes - file.file_size_bytes)
     db.add(current_user)
     
@@ -615,6 +694,7 @@ def delete_file(
     db.add(audit)
     db.delete(file)
     db.commit()
+    delete_cache(f"dashboard_stats:{current_user.id}")
 
     log_mongo_event("file_activity_logs", {
         "action": "PERMANENT_DELETE",

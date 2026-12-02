@@ -14,6 +14,7 @@ class FileResponse(BaseModel):
     file_hash: Optional[str] = None
     is_encrypted: bool = True
     encryption_algorithm: str = "AES-256-GCM"
+    storage_provider: str = "local"
     is_starred: bool
     is_trashed: bool
     created_at: datetime
@@ -74,8 +75,19 @@ class FileIntegrityResponse(BaseModel):
     original_name: str
     is_encrypted: bool
     encryption_algorithm: str
+    storage_provider: str = "local"
     stored_hash: Optional[str] = None
     computed_hash: str
     integrity_verified: bool
     encryption_verified: bool
     verified_at: datetime
+
+
+class PresignedUrlResponse(BaseModel):
+    file_id: str
+    original_name: str
+    storage_provider: str
+    presigned_url: str
+    expires_in_seconds: int
+    encrypted_object: bool
+    encryption_algorithm: str
