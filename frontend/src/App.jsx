@@ -21,6 +21,12 @@ import { FileManagementView } from './components/files/FileManagementView';
 import { SharedWithMeView } from './components/files/SharedWithMeView';
 import { SharedLinkLanding } from './components/files/SharedLinkLanding';
 import { AdminGovernanceView } from './components/admin/AdminGovernanceView';
+import { ActivityMonitoringView } from './components/activity/ActivityMonitoringView';
+import { AuditLogsView } from './components/admin/AuditLogsView';
+import { NotificationsView } from './components/notifications/NotificationsView';
+import { ReportsView } from './components/reports/ReportsView';
+import { StorageAnalyticsView } from './components/analytics/StorageAnalyticsView';
+import { SecurityMonitoringView } from './components/security/SecurityMonitoringView';
 import { UploadModal } from './components/files/UploadModal';
 import { FolderManagerModal } from './components/files/FolderManagerModal';
 import { FileShareModal } from './components/files/FileShareModal';
@@ -49,6 +55,7 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [loadingData, setLoadingData] = useState(false);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
 
   // Modals & Drawer state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -82,6 +89,15 @@ export default function App() {
         console.error('Failed to load dashboard statistics:', err);
       }
     }
+  };
+
+  // Fetch Unread Notification Count
+  const fetchUnreadNotifCount = async () => {
+    if (!localStorage.getItem('trustshare_token')) return;
+    try {
+      const res = await api.get('/notifications/unread-count');
+      setUnreadNotifCount(res.data?.unread_count ?? 0);
+    } catch {}
   };
 
   // Fetch Folders
@@ -130,6 +146,7 @@ export default function App() {
     fetchStats();
     fetchFolders();
     fetchFiles();
+    fetchUnreadNotifCount();
     if (currentTab === 'shared-with-me') {
       fetchSharedWithMe();
     }
@@ -158,17 +175,31 @@ export default function App() {
       setFiles([]);
       setSharedWithMe([]);
       setFolders([]);
+      setUnreadNotifCount(0);
       return;
     }
     fetchStats();
     fetchFolders();
+    fetchUnreadNotifCount();
+    const timer = setInterval(fetchUnreadNotifCount, 30000);
+    return () => clearInterval(timer);
   }, [user?.id]);
 
   useEffect(() => {
     if (!user) return;
     if (currentTab === 'shared-with-me') {
       fetchSharedWithMe();
-    } else if (currentTab !== 'admin') {
+    } else if (
+      ![
+        'admin',
+        'activities',
+        'audit-logs',
+        'notifications',
+        'reports',
+        'storage-analytics',
+        'security-monitoring',
+      ].includes(currentTab)
+    ) {
       fetchFiles();
     }
   }, [user?.id, currentTab, activeFolderId, selectedCategory, searchQuery]);
@@ -369,6 +400,7 @@ export default function App() {
           setActiveFolderId(null);
         }}
         storageStats={stats?.storage}
+        unreadNotifications={unreadNotifCount}
         userRole={user.role}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -384,6 +416,9 @@ export default function App() {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          unreadNotifications={unreadNotifCount}
+          onUnreadCountChange={setUnreadNotifCount}
+          onOpenNotifications={() => setCurrentTab('notifications')}
         />
 
         <main
@@ -454,6 +489,22 @@ export default function App() {
               onDownload={handleDownload}
               onViewDetails={(f) => setDetailFileTarget(f)}
             />
+          ) : currentTab === 'activities' ? (
+            <ActivityMonitoringView currentUser={user} />
+          ) : currentTab === 'notifications' ? (
+            <NotificationsView
+              currentUser={user}
+              onUnreadCountChange={setUnreadNotifCount}
+              onToast={showToast}
+            />
+          ) : currentTab === 'audit-logs' && user.role === 'Admin' ? (
+            <AuditLogsView />
+          ) : currentTab === 'reports' && user.role === 'Admin' ? (
+            <ReportsView onToast={showToast} />
+          ) : currentTab === 'storage-analytics' && user.role === 'Admin' ? (
+            <StorageAnalyticsView />
+          ) : currentTab === 'security-monitoring' && user.role === 'Admin' ? (
+            <SecurityMonitoringView onToast={showToast} />
           ) : currentTab === 'admin' && user.role === 'Admin' ? (
             <AdminGovernanceView currentUser={user} onToast={showToast} />
           ) : (

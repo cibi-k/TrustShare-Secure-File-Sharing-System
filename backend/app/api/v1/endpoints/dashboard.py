@@ -130,6 +130,9 @@ def get_dashboard_stats(
         {
             "id": log.id,
             "action": log.action,
+            "event_type": log.action,
+            "status": getattr(log, "status", "SUCCESS"),
+            "resource": getattr(log, "resource", None),
             "details": log.details,
             "timestamp": log.created_at.isoformat() if log.created_at else None
         }

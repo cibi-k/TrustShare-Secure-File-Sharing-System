@@ -9,12 +9,13 @@ from typing import List, Optional
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import create_access_token
-from app.core.mongodb import log_mongo_event, get_mongo_audit_logs, check_mongodb_connection
+from app.core.mongodb import get_mongo_audit_logs, check_mongodb_connection
 from app.core.redis_client import set_cache, delete_cache, get_redis_client, mark_redis_unavailable
 from app.schemas.auth_schema import LoginRequest, Token
 from app.schemas.user_schema import UserCreate, UserResponse
 from app.models.audit import AuditLog
 from app.models.user import User
+from app.services.audit_service import expand_action_filter, record_event
 from app.services.auth_service import (
     authenticate_user,
     create_user,
@@ -88,7 +89,7 @@ def _clear_login_failures(client_key: str) -> None:
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-def register(user_in: UserCreate, db: Session = Depends(get_db)):
+def register(user_in: UserCreate, request: Request, db: Session = Depends(get_db)):
     """Register a new TrustShare user account (Admin, User, or Guest)."""
     existing_user = get_user_by_email(db, user_in.email)
     if existing_user:
@@ -96,7 +97,7 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="An account with this email address already exists."
         )
-    return create_user(db, user_in)
+    return create_user(db, user_in, request=request)
 
 
 @router.post("/login", response_model=Token)
@@ -107,22 +108,37 @@ def login(login_data: LoginRequest, request: Request, db: Session = Depends(get_
     _check_and_record_login_failure(client_key, increment=False)
 
     user = authenticate_user(db, login_data.email, login_data.password)
-    user_agent = request.headers.get("user-agent", "unknown")
 
     if not user:
         _check_and_record_login_failure(client_key, increment=True)
-        log_mongo_event("security_audit_events", {
-            "action": "LOGIN_FAILED",
-            "attempted_email": login_data.email,
-            "ip_address": ip,
-            "user_agent": user_agent[:200]
-        })
+        record_event(
+            db,
+            action="LOGIN_FAILED",
+            details=f"Failed login attempt for '{login_data.email.lower().strip()}'",
+            username=login_data.email.lower().strip(),
+            resource="/api/v1/auth/login",
+            status="FAILURE",
+            activity_category="AUTH",
+            request=request,
+            isolated=True,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     if not user.is_active:
+        record_event(
+            db,
+            action="LOGIN_FAILED",
+            details=f"Blocked login for deactivated account '{user.email}'",
+            user=user,
+            resource="/api/v1/auth/login",
+            status="FAILURE",
+            activity_category="AUTH",
+            request=request,
+            isolated=True,
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User account is deactivated. Contact an administrator."
@@ -130,28 +146,17 @@ def login(login_data: LoginRequest, request: Request, db: Session = Depends(get_
 
     _clear_login_failures(client_key)
 
-    # 1. Relational DB Audit Log
-    audit = AuditLog(
-        user_id=user.id,
-        action="LOGIN",
-        ip_address=ip,
-        user_agent=user_agent[:250],
-        details=f"User logged in ({user.role})"
+    record_event(
+        db,
+        action="LOGIN_SUCCESS",
+        details=f"Successful login as {user.role}",
+        user=user,
+        resource="/api/v1/auth/login",
+        status="SUCCESS",
+        activity_category="AUTH",
+        request=request,
     )
-    db.add(audit)
-    db.commit()
 
-    # 2. MongoDB Document Audit Event
-    log_mongo_event("user_activity_logs", {
-        "user_id": user.id,
-        "email": user.email,
-        "action": "LOGIN",
-        "ip_address": ip,
-        "user_agent": user_agent[:200],
-        "role": user.role
-    })
-
-    # 3. Redis Session Tracking
     access_token = create_access_token(subject=user.id)
     set_cache(f"user_session:{user.id}", user.email, expire_seconds=86400)
 
@@ -163,17 +168,50 @@ def login(login_data: LoginRequest, request: Request, db: Session = Depends(get_
 
 
 @router.post("/login-form", response_model=Token)
-def login_form(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def login_form(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     """OAuth2 password form endpoint to enable interactive Swagger UI authorization."""
     user = authenticate_user(db, form_data.username, form_data.password)
     if not user:
+        record_event(
+            db,
+            action="LOGIN_FAILED",
+            details=f"Failed OAuth2 form login for '{form_data.username}'",
+            username=form_data.username,
+            resource="/api/v1/auth/login-form",
+            status="FAILURE",
+            activity_category="AUTH",
+            request=request,
+            isolated=True,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
     if not user.is_active:
+        record_event(
+            db,
+            action="LOGIN_FAILED",
+            details=f"Blocked OAuth2 form login for deactivated account '{user.email}'",
+            user=user,
+            resource="/api/v1/auth/login-form",
+            status="FAILURE",
+            activity_category="AUTH",
+            request=request,
+            isolated=True,
+        )
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user account")
+
+    record_event(
+        db,
+        action="LOGIN_SUCCESS",
+        details=f"Successful OAuth2 login as {user.role}",
+        user=user,
+        resource="/api/v1/auth/login-form",
+        status="SUCCESS",
+        activity_category="AUTH",
+        request=request,
+    )
     access_token = create_access_token(subject=user.id)
     set_cache(f"user_session:{user.id}", user.email, expire_seconds=86400)
     return {
@@ -191,6 +229,7 @@ def read_current_user(current_user: User = Depends(get_current_user)):
 
 @router.post("/logout")
 def logout(
+    request: Request,
     current_user: User = Depends(get_current_user),
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
@@ -199,19 +238,16 @@ def logout(
     if token:
         revoke_token(db, token, current_user.id)
 
-    audit = AuditLog(
-        user_id=current_user.id,
+    record_event(
+        db,
         action="LOGOUT",
-        details="User logged out and JWT token revoked"
+        details="User logged out and JWT token revoked",
+        user=current_user,
+        resource="/api/v1/auth/logout",
+        status="SUCCESS",
+        activity_category="AUTH",
+        request=request,
     )
-    db.add(audit)
-    db.commit()
-
-    log_mongo_event("user_activity_logs", {
-        "user_id": current_user.id,
-        "email": current_user.email,
-        "action": "LOGOUT"
-    })
     delete_cache(f"user_session:{current_user.id}")
 
     return {"message": "Logged out successfully"}
@@ -230,6 +266,7 @@ def list_all_users_admin(
 def update_user_status_admin(
     user_id: str,
     status_in: UserStatusUpdate,
+    request: Request,
     db: Session = Depends(get_db),
     admin_user: User = Depends(require_admin),
 ):
@@ -246,24 +283,40 @@ def update_user_status_admin(
 
     target_user.is_active = status_in.is_active
     db.add(target_user)
-    db.add(
-        AuditLog(
-            user_id=admin_user.id,
-            action="USER_STATUS_CHANGE",
-            details=f"{'Activated' if status_in.is_active else 'Deactivated'} user '{target_user.email}'",
-        )
+    record_event(
+        db,
+        action="USER_STATUS_CHANGE",
+        details=f"Admin {'activated' if status_in.is_active else 'deactivated'} user '{target_user.email}'",
+        user=admin_user,
+        resource=target_user.email,
+        status="SUCCESS",
+        activity_category="ADMIN",
+        request=request,
+        commit=False,
     )
     db.commit()
     db.refresh(target_user)
 
-    log_mongo_event(
-        "security_audit_events",
-        {
-            "action": "USER_STATUS_CHANGE",
-            "admin_id": admin_user.id,
-            "target_user_id": target_user.id,
-            "is_active": status_in.is_active,
-        },
+    from app.services.notification_service import create_notification, notify_admins
+
+    state_word = "activated" if status_in.is_active else "deactivated"
+    create_notification(
+        db,
+        recipient_user_id=target_user.id,
+        notification_type="ACCOUNT_ACTIVITY",
+        severity="MEDIUM" if not status_in.is_active else "INFO",
+        title=f"Account {state_word.capitalize()}",
+        description=f"An administrator {state_word} your TrustShare account.",
+        resource=target_user.email,
+    )
+    notify_admins(
+        db,
+        notification_type="ADMIN_ALERT",
+        severity="INFO",
+        title=f"User Account {state_word.capitalize()}",
+        description=f"Admin '{admin_user.email}' {state_word} user '{target_user.email}'.",
+        resource=target_user.email,
+        isolated=True,
     )
     return target_user
 
@@ -277,18 +330,24 @@ def get_system_audit_logs(
 ):
     """Admin-only endpoint: Retrieve recent security and file activity audit logs."""
     query = db.query(AuditLog, User).outerjoin(User, AuditLog.user_id == User.id)
-    if action:
-        query = query.filter(AuditLog.action == action.upper().strip())
+    expanded = expand_action_filter(action)
+    if expanded:
+        query = query.filter(AuditLog.action.in_(expanded))
 
     rows = query.order_by(AuditLog.created_at.desc()).limit(limit).all()
     return [
         {
             "id": log.id,
             "user_id": log.user_id,
-            "user_email": usr.email if usr else "System",
-            "user_name": usr.full_name if usr else "System",
+            "username": log.username or (usr.email if usr else "System"),
+            "user_email": usr.email if usr else (log.username or "System"),
+            "user_name": usr.full_name if usr else (log.username or "System"),
             "file_id": log.file_id,
             "action": log.action,
+            "event_type": log.action,
+            "activity_category": getattr(log, "activity_category", "SYSTEM"),
+            "resource": getattr(log, "resource", None),
+            "status": getattr(log, "status", "SUCCESS"),
             "ip_address": log.ip_address,
             "details": log.details,
             "created_at": log.created_at.isoformat() if log.created_at else None,

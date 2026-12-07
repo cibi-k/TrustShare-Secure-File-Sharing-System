@@ -155,5 +155,8 @@ Redis manages ephemeral tokens, active sessions, and analytical caching.
 | `quota_cache:{user_id}` | Hash (used, quota) | 300s (5m) | Micro-caching user storage usage to reduce SQL load during bursts. |
 | `dashboard_stats:{user_id}` | JSON String | 60s (1m) | Cached dashboard storage, category, and recent file analytics invalidated on upload/delete. |
 
-### Schema Addition (`files.storage_provider`)
-- `files.storage_provider VARCHAR(32) NOT NULL DEFAULT 'local'` tracks whether each object resides in `local` (`backend/storage_root/`) or `s3` (AWS S3 private bucket), ensuring hybrid per-file routing without breaking existing local files.
+### Schema Additions (Milestone 2 & Milestone 3)
+- **`files.storage_provider VARCHAR(32) NOT NULL DEFAULT 'local'`:** Tracks whether each object resides in `local` (`backend/storage_root/`) or `s3` (AWS S3 private bucket), ensuring hybrid per-file routing without breaking existing local files.
+- **`audit_logs` M3 Extensions & Indexes:** Additive columns `username` (`VARCHAR(255)`), `activity_category` (`VARCHAR(32)`), `resource` (`VARCHAR(255)`), and `status` (`VARCHAR(20)`) with indexes on `created_at`, `user_id`, `action`, and `status`.
+- **`notifications` Table (Task III):** Stores recipient-scoped alerts (`id`, `recipient_user_id` FK -> `users.id`, `notification_type`, `severity`, `title`, `description`, `resource`, `is_read`, `read_at`, `is_admin_alert`, `created_at`).
+- **`security_events` Table (Task VI):** Stores deduplicated rolling-window suspicious activity alerts (`id`, `event_type`, `severity`, `user_id` FK -> `users.id`, `username`, `ip_address`, `resource`, `description`, `detection_reason`, `dedup_key`, `occurrence_count`, `status`, `notification_dispatched`, `detected_at`, `last_seen_at`).

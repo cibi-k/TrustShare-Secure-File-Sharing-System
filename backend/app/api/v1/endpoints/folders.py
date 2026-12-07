@@ -1,12 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from typing import List
 from app.core.database import get_db
-from app.core.mongodb import log_mongo_event
 from app.models.folder import Folder
 from app.models.file import File
 from app.models.user import User
 from app.schemas.folder_schema import FolderCreate, FolderResponse, FolderUpdate
+from app.services.audit_service import record_event
 from app.services.auth_service import get_current_user, require_not_guest
 
 router = APIRouter()
@@ -36,6 +36,7 @@ def get_user_folders(
 @router.post("/", response_model=FolderResponse, status_code=status.HTTP_201_CREATED)
 def create_folder(
     folder_in: FolderCreate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_not_guest)
 ):
@@ -61,12 +62,16 @@ def create_folder(
     db.commit()
     db.refresh(new_folder)
 
-    log_mongo_event("user_activity_logs", {
-        "action": "CREATE_FOLDER",
-        "folder_id": new_folder.id,
-        "folder_name": new_folder.name,
-        "user_id": current_user.id
-    })
+    record_event(
+        db,
+        action="FOLDER_CREATED",
+        details=f"Created folder '{new_folder.name}'",
+        user=current_user,
+        resource=new_folder.name,
+        status="SUCCESS",
+        activity_category="FILE",
+        request=request,
+    )
     
     return FolderResponse(
         id=new_folder.id,
@@ -82,6 +87,7 @@ def create_folder(
 @router.delete("/{folder_id}", status_code=status.HTTP_200_OK)
 def delete_folder(
     folder_id: str,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_not_guest)
 ):
@@ -96,11 +102,15 @@ def delete_folder(
     db.delete(folder)
     db.commit()
 
-    log_mongo_event("user_activity_logs", {
-        "action": "DELETE_FOLDER",
-        "folder_id": folder_id,
-        "folder_name": folder_name,
-        "user_id": current_user.id
-    })
+    record_event(
+        db,
+        action="FOLDER_DELETED",
+        details=f"Deleted folder '{folder_name}'",
+        user=current_user,
+        resource=folder_name,
+        status="SUCCESS",
+        activity_category="FILE",
+        request=request,
+    )
 
     return {"message": f"Folder '{folder_name}' deleted successfully"}

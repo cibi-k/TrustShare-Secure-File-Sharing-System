@@ -8,6 +8,12 @@ import {
   Star,
   HardDrive,
   ShieldCheck,
+  Activity,
+  ClipboardList,
+  Bell,
+  FileBarChart2,
+  PieChart,
+  ShieldAlert,
   X
 } from 'lucide-react';
 import { ProgressBar } from '../ui/ProgressBar';
@@ -16,6 +22,7 @@ export const Sidebar = ({
   currentTab,
   onSelectTab,
   storageStats,
+  unreadNotifications = 0,
   userRole = 'User',
   mobileOpen = false,
   onCloseMobile = () => {}
@@ -31,9 +38,20 @@ export const Sidebar = ({
     },
     { id: 'starred', label: 'Starred', icon: Star },
     { id: 'trash', label: 'Trash', icon: Trash2 },
+    { id: 'activities', label: 'Activity Monitor', icon: Activity },
+    {
+      id: 'notifications',
+      label: 'Notifications',
+      icon: Bell,
+      badge: unreadNotifications || 0,
+    },
   ];
 
   if (userRole === 'Admin') {
+    menuItems.push({ id: 'audit-logs', label: 'Audit Logs', icon: ClipboardList });
+    menuItems.push({ id: 'reports', label: 'Reports', icon: FileBarChart2 });
+    menuItems.push({ id: 'storage-analytics', label: 'Storage Analytics', icon: PieChart });
+    menuItems.push({ id: 'security-monitoring', label: 'Security Monitoring', icon: ShieldAlert });
     menuItems.push({ id: 'admin', label: 'Admin Panel', icon: ShieldCheck });
   }
 

@@ -11,6 +11,7 @@
 
 [![Milestone 1](https://img.shields.io/badge/Milestone_1-Completed-166534?style=flat-square)](./docs/MILESTONE1_STATUS.md)
 [![Milestone 2](https://img.shields.io/badge/Milestone_2-Completed-15803D?style=flat-square)](./docs/MILESTONE2_REPORT.md)
+[![Milestone 3](https://img.shields.io/badge/Milestone_3-Completed-15803D?style=flat-square)](./docs/MILESTONE3_REPORT.md)
 [![Branch](https://img.shields.io/badge/Branch-Cibi--K-166534?style=flat-square)](https://github.com/springboardmentor3010s/TrustShare-Secure-File-Sharing-System/tree/Cibi-K)
 [![React](https://img.shields.io/badge/React-18.3-15803D?style=flat-square&logo=react&logoColor=white)](https://react.dev)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-15803D?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
@@ -59,15 +60,21 @@
 | :--- | :--- | :--- | :--- |
 | **Milestone 1 – Project Foundation** | Project setup & requirements analysis, architecture & schema, UI wireframes, authentication & initial file management | **COMPLETED** | [`docs/MILESTONE1_STATUS.md`](./docs/MILESTONE1_STATUS.md) |
 | **Milestone 2 – Secure Storage and File Sharing** | PostgreSQL connectivity, AWS S3 cloud storage (`trustshare-cibi-k-2026-files`), AES-256-GCM encryption/decryption, upload/download, RBAC permissions, expiring & revocable share links | **COMPLETED** | [`docs/MILESTONE2_REPORT.md`](./docs/MILESTONE2_REPORT.md) |
-| **Milestone 3 – Monitoring and Analytics** | Audit logging & basic activity tracking implemented; automated notifications & suspicious activity analytics planned | **PLANNED** *(Audit & basic activity ready)* | [`docs/API_DOCUMENTATION.md`](./docs/API_DOCUMENTATION.md) |
-| **Milestone 4 – Testing and Deployment** | Security & performance testing, responsive UI polish, Docker & production cloud deployment, final presentation | **PLANNED** *(Unit, S3 & E2E suites verified locally)* | [`docs/TESTING_REPORT.md`](./docs/TESTING_REPORT.md) |
+| **Milestone 3 – Monitoring and Analytics** | All 6 tasks implemented & verified: (i) Activity Monitoring, (ii) Immutable Audit Logs, (iii) In-App Notifications & Security Alerts, (iv) File Activity & Security Reports + CSV Export, (v) Storage Analytics + Live AWS S3 Metrics, (vi) Suspicious Activity Detection | **COMPLETED** | [`docs/MILESTONE3_REPORT.md`](./docs/MILESTONE3_REPORT.md) |
+| **Milestone 4 – Testing and Deployment** | Performance testing, Docker containerization, HTTPS/TLS reverse proxy & production deployment | **PLANNED** | [`docs/PROJECT_TIMELINE.md`](./docs/PROJECT_TIMELINE.md) |
 
 </details>
 
 - **Milestone 1 – Project Foundation (Completed):** Project setup & requirements analysis, system architecture & schema design, UI wireframes & Vite/React/FastAPI scaffolding, authentication & initial file management.
 - **Milestone 2 – Secure Storage and File Sharing (Completed):** Live PostgreSQL 17 integration, AWS S3 private bucket cloud storage (`boto3` + `trustshare-dev`), `AES-256-GCM` encryption & decryption (`TSENC1`), secure upload/download, SHA-256 verification, role-based permissions, and expiring/revocable sharing links.
-- **Milestone 3 – Monitoring and Analytics (Planned — Audit Foundation Built):** SQL `AuditLog` + MongoDB collection helpers & download counter tracking are implemented; notifications and automated anomaly/suspicious-activity analytics remain planned.
-- **Milestone 4 – Testing and Deployment (Planned):** Core API/S3/UI verification is documented in [`docs/TESTING_REPORT.md`](./docs/TESTING_REPORT.md); Docker/cloud production deployment and performance load testing remain planned.
+- **Milestone 3 – Monitoring and Analytics (Completed — Tasks I–VI):**
+  - **(i) Activity Monitoring System:** Real-time PostgreSQL tracking, `Activity Monitor` UI, filters, pagination & IDOR protection.
+  - **(ii) Audit Logging Workflows:** Canonical immutable security events, sensitive data redaction & Admin-only `Audit Logs` UI.
+  - **(iii) Notification & Security Alert System:** Persistent PostgreSQL notifications, top Navbar Bell Dropdown & `Notifications` page with recipient isolation.
+  - **(iv) File Activity & Security Reports:** Admin `Reports` dashboard with summary metrics, date/user/event filters & CSV downloads.
+  - **(v) Storage Analytics & Usage Dashboard:** Quota, category, user & trend visualizations distinguishing PostgreSQL metadata from live AWS S3 bucket metrics.
+  - **(vi) Suspicious Activity Detection:** Configurable rolling-window anomaly detection (`LOW`/`MEDIUM`/`HIGH`/`CRITICAL`), deduplication & `Security Monitoring` admin console.
+- **Milestone 4 – Testing and Deployment (Planned):** Performance load testing, Docker production deployment, and final project presentation.
 
 ---
 
@@ -103,6 +110,9 @@
 | **Complete File Lifecycle** | Upload, decrypt & download, rename, move across folders, star, soft-delete, restore, and purge. |
 | **JWT Revocation & Rate Limiting** | Logout invalidates bearer tokens immediately via `jti`; login endpoint resists brute-force attacks. |
 | **Admin Governance Dashboard** | Monitor database/crypto health, toggle user status, and filter live security audit logs. |
+| **Activity Monitor & Audit Logs** | User activity history, system-wide admin visibility, immutable audit logs & CSV reporting. |
+| **Notifications & Anomaly Alerts** | Navbar Bell dropdown, recipient-isolated notifications & rolling-window suspicious activity detection. |
+| **Storage Analytics Dashboard** | Capacity/quota charts, largest files, trends & live AWS S3 bucket object inspection. |
 | **Responsive Green & White UI** | Built for desktop, tablet, and mobile (`390×844` drawer navigation). |
 
 ---
@@ -217,10 +227,12 @@ flowchart LR
 <summary>Additional UI &amp; Word Deliverables (<code>docs/</code>)</summary>
 
 - [`docs/MILESTONE2_REPORT.md`](./docs/MILESTONE2_REPORT.md) — Milestone 2 implementation, AWS S3 verification & security report
+- [`docs/MILESTONE3_REPORT.md`](./docs/MILESTONE3_REPORT.md) — Complete Milestone 3 report covering all six tasks (Tasks I–VI)
+- [`docs/PROJECT_TIMELINE.md`](./docs/PROJECT_TIMELINE.md) — Complete 4-milestone internship timeline & status tracker
 - [`docs/CLOUD_STORAGE_AND_DATABASE_GUIDE.md`](./docs/CLOUD_STORAGE_AND_DATABASE_GUIDE.md) — AWS S3, IAM profile & multi-database setup guide
-- [`docs/TESTING_REPORT.md`](./docs/TESTING_REPORT.md) — Live PostgreSQL, AWS S3, browser UI & mock unit test results
-- [`docs/SYSTEM_ARCHITECTURE.md`](./docs/SYSTEM_ARCHITECTURE.md) — Updated 3-tier + AWS S3 architecture blueprint
-- [`docs/DATABASE_SCHEMA.md`](./docs/DATABASE_SCHEMA.md) — Updated schema including `files.storage_provider` & `revoked_tokens`
+- [`docs/TESTING_REPORT.md`](./docs/TESTING_REPORT.md) — Live PostgreSQL, AWS S3, Milestone 3 & mock unit test results
+- [`docs/SYSTEM_ARCHITECTURE.md`](./docs/SYSTEM_ARCHITECTURE.md) — Updated 3-tier + AWS S3 & Milestone 3 architecture blueprint
+- [`docs/DATABASE_SCHEMA.md`](./docs/DATABASE_SCHEMA.md) — Updated schema including `audit_logs`, `notifications` & `security_events`
 - [`docs/API_DOCUMENTATION.md`](./docs/API_DOCUMENTATION.md) — Complete REST & Swagger endpoint reference (`/docs`)
 - [`docs/word_documents/TrustShare_Project_Objectives_and_Secure_Collaboration_Workflows.docx`](./docs/word_documents/TrustShare_Project_Objectives_and_Secure_Collaboration_Workflows.docx)
 - [`docs/word_documents/TrustShare_System_Architecture_and_Database_Schema.docx`](./docs/word_documents/TrustShare_System_Architecture_and_Database_Schema.docx)
@@ -315,11 +327,19 @@ python -u test_milestone2.py
 cd backend
 python -u test_e2e.py
 
-# 3. Phase 1 (PostgreSQL/MongoDB/Redis) & Phase 2 (AWS S3 boto3 Stubber) Verification Suite
+# 3. Phase 1 (PostgreSQL/MongoDB/Redis) & Phase 2 (AWS S3) Verification Suite
 cd backend
 python -u test_phase1_phase2.py
 
-# 4. Frontend Production Build Check
+# 4. Milestone 3 Task 1 & Task 2 Live PostgreSQL & S3 Verification Suite
+cd backend
+python -u test_milestone3_task1_task2.py
+
+# 5. Milestone 3 Tasks III–VI (Notifications, Reports, Analytics, Detection) Live Suite
+cd backend
+python -u test_milestone3_tasks3_to_6.py
+
+# 6. Frontend Production Build Check
 cd frontend
 npm run build
 ```
@@ -329,10 +349,10 @@ npm run build
 ## 12. Known Limitations & Future Enhancements
 
 - **Current Service Connectivity State:** **PostgreSQL 17** (`trustshare_db` on `127.0.0.1:5432`) and **AWS S3 (`trustshare-cibi-k-2026-files`, `ap-south-1` via profile `trustshare-dev`)** are connected live and verified end-to-end. **MongoDB (`27017`)** and **Redis (`6379`)** client operations are implemented cleanly, while local daemons are offline locally until enabled via WSL2 + Docker Desktop or native Windows installers; `/api/v1/health/databases` and the Admin Panel report their live state truthfully with SQL/memory fallback.
-- **Future Enhancements (Milestones 3 & 4):**
+- **Notification Channels:** In-app persistent notifications are fully functional via PostgreSQL; external Email/SMS notification delivery is intentionally left unconfigured until production SMTP/SNS integration in Milestone 4.
+- **Future Enhancements (Milestone 4):**
   - Enabling local/containerized MongoDB & Redis daemons for live telemetry streaming and analytics caching.
-  - Automated security notifications and suspicious-activity anomaly alerts.
-  - Performance benchmarking, Docker container deployment, and HTTPS/TLS reverse proxy hardening.
+  - Performance/load benchmarking, Docker production deployment, and HTTPS/TLS reverse proxy hardening.
 
 ---
 

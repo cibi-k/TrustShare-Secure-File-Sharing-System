@@ -181,7 +181,7 @@ def run_real_integration_tests():
         with SessionLocal() as db:
             owner_row = db.query(User).filter(User.email == owner_email).first()
             actions = {a.action for a in db.query(AuditLog).filter(AuditLog.user_id == owner_row.id).all()}
-            for required_action in ("UPLOAD", "DOWNLOAD", "INTEGRITY_VERIFY", "S3_PRESIGNED_URL", "SHARE", "SHARE_REVOKE"):
+            for required_action in ("FILE_UPLOADED", "FILE_DOWNLOADED", "INTEGRITY_VERIFY", "S3_PRESIGNED_URL", "FILE_SHARED", "SHARE_REVOKED"):
                 assert_true(required_action in actions, f"Missing AuditLog action {required_action}")
 
         # Permanent delete cleans S3 object & PostgreSQL record

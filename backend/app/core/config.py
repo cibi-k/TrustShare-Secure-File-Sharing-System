@@ -14,6 +14,15 @@ class Settings(BaseSettings):
     LOGIN_RATE_LIMIT_MAX_ATTEMPTS: int = 15
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
 
+    # Suspicious Activity Detection Thresholds (Milestone 3 - Task VI)
+    SUSPICIOUS_WINDOW_SECONDS: int = 300  # 5-minute detection & alert dedup window
+    SUSPICIOUS_FAILED_LOGIN_THRESHOLD: int = 5
+    SUSPICIOUS_UNAUTHORIZED_THRESHOLD: int = 3
+    SUSPICIOUS_INVALID_SHARE_THRESHOLD: int = 4
+    SUSPICIOUS_DOWNLOAD_BURST_THRESHOLD: int = 20
+    SUSPICIOUS_PERMISSION_CHANGE_THRESHOLD: int = 6
+    SUSPICIOUS_ACCOUNT_IP_THRESHOLD: int = 3
+
     # Server-Side AES-256-GCM Encryption
     ENCRYPTION_ENABLED: bool = True
     FILE_ENCRYPTION_KEY: Optional[str] = None

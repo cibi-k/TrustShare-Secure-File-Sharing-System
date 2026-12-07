@@ -98,3 +98,12 @@ TrustShare implements the **Strategy Pattern** for physical storage via an abstr
 5. **Defense Against Traversal Attacks:** Physical filenames are generated as UUID hex strings (`uuid4().hex + ext`) verified with `os.path.commonpath`.
 6. **File Type Allowlist & Storage Quota Enforcement:** Inbound uploads validate 30+ safe extensions (blocking executables), enforce `50 MB` max upload size, and check cumulative user storage quotas (`1 GB` default).
 7. **Share Access Governance:** File shares support target user email (`Shared with Me`), link expiration (`24h`–`30d`), permission levels (`viewer` / `editor`), public web preview (`/?share=<token>`), and immediate owner revocation (`DELETE /files/shares/{permission_id}`).
+
+---
+
+## 5. Milestone 3 Monitoring, Reporting, Analytics & Detection Architecture
+
+- **Unified Activity & Audit Pipeline (`audit_service.py`):** Auth, RBAC, folder, and file routes emit sanitized events once per HTTP request (`request.state` deduplication) into PostgreSQL `audit_logs`, using isolated transactions when security denials abort the request (`401`/`403`/`404`).
+- **Suspicious Activity Detection Engine (`detection_service.py`):** Evaluates 7 rolling-window anomaly patterns (`MULTIPLE_FAILED_LOGINS`, `IP_AUTH_BRUTE_FORCE`, `REPEATED_UNAUTHORIZED_ACCESS`, `INVALID_SHARE_TOKEN_PROBING`, `UNUSUAL_DOWNLOAD_FREQUENCY`, `REPEATED_PERMISSION_CHANGES`, `SUSPICIOUS_ACCOUNT_ACCESS`), deduplicating within `SUSPICIOUS_WINDOW_SECONDS` (`300s`) and classifying severities (`LOW` / `MEDIUM` / `HIGH` / `CRITICAL`) in `security_events`.
+- **In-App Notification Center (`notification_service.py`):** Delivers recipient-isolated notifications on share invites, permission updates, revocations, upload completions, account status changes, and admin security alerts, surfaced via the top Navbar Bell Dropdown and dedicated `Notifications` view.
+- **Reports & Storage Analytics (`report_service.py`, `analytics_service.py`):** Provides admin-only file/security reports with CSV exports and storage dashboards combining PostgreSQL quota/category/trend analytics with live `boto3` `list_objects_v2` AWS S3 bucket measurements.
