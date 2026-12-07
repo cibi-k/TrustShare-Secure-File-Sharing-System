@@ -40,6 +40,12 @@ def ensure_milestone2_schema(target_engine=engine) -> None:
             ("created_by_user_id", "VARCHAR(36)"),
             ("is_revoked", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
         ],
+        "audit_logs": [
+            ("username", "VARCHAR(255)"),
+            ("activity_category", "VARCHAR(32) NOT NULL DEFAULT 'SYSTEM'"),
+            ("resource", "VARCHAR(255)"),
+            ("status", "VARCHAR(20) NOT NULL DEFAULT 'SUCCESS'"),
+        ],
     }
 
     with target_engine.begin() as conn:
@@ -52,6 +58,16 @@ def ensure_milestone2_schema(target_engine=engine) -> None:
                     conn.execute(
                         text(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_ddl}")
                     )
+        if "audit_logs" in existing_tables:
+            for idx_name, idx_col in (
+                ("idx_audit_logs_created_at", "created_at"),
+                ("idx_audit_logs_user_id", "user_id"),
+                ("idx_audit_logs_action", "action"),
+                ("idx_audit_logs_status", "status"),
+            ):
+                conn.execute(
+                    text(f"CREATE INDEX IF NOT EXISTS {idx_name} ON audit_logs ({idx_col})")
+                )
 
 
 def get_db() -> Generator[Session, None, None]:

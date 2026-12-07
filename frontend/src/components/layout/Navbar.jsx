@@ -6,8 +6,12 @@ import {
   LogOut,
   ChevronDown,
   Menu,
-  X
+  X,
+  Bell,
+  Check,
+  CheckCheck
 } from 'lucide-react';
+import api from '../../services/api';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/ProgressBar';
 
@@ -18,20 +22,69 @@ export const Navbar = ({
   onOpenNewFolder,
   searchQuery,
   onSearchChange,
-  onOpenMobileMenu
+  onOpenMobileMenu,
+  unreadNotifications = 0,
+  onUnreadCountChange,
+  onOpenNotifications
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [recentNotifs, setRecentNotifs] = useState([]);
+  const [loadingBell, setLoadingBell] = useState(false);
   const menuRef = useRef(null);
+  const bellRef = useRef(null);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setMenuOpen(false);
       }
+      if (bellRef.current && !bellRef.current.contains(e.target)) {
+        setBellOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const loadBellDropdown = async () => {
+    setLoadingBell(true);
+    try {
+      const res = await api.get('/notifications', { params: { page: 1, page_size: 6 } });
+      setRecentNotifs(res.data?.items || []);
+      if (onUnreadCountChange) {
+        onUnreadCountChange(res.data?.unread_count ?? 0);
+      }
+    } catch {
+      // Ignore transient errors
+    } finally {
+      setLoadingBell(false);
+    }
+  };
+
+  const handleToggleBell = () => {
+    const next = !bellOpen;
+    setBellOpen(next);
+    if (next) {
+      setMenuOpen(false);
+      loadBellDropdown();
+    }
+  };
+
+  const handleMarkItemRead = async (notif) => {
+    if (notif.is_read) return;
+    try {
+      await api.patch(`/notifications/${notif.id}/read`);
+      loadBellDropdown();
+    } catch {}
+  };
+
+  const handleMarkAllBellRead = async () => {
+    try {
+      await api.patch('/notifications/read-all');
+      loadBellDropdown();
+    } catch {}
+  };
 
   const isGuest = user?.role === 'Guest';
 
@@ -103,6 +156,83 @@ export const Navbar = ({
         )}
 
         <div className="h-5 w-px bg-slate-200 mx-0.5 hidden sm:block" />
+
+        {/* Notification Bell Dropdown */}
+        <div className="relative" ref={bellRef}>
+          <button
+            type="button"
+            onClick={handleToggleBell}
+            aria-label="Open notifications"
+            aria-expanded={bellOpen}
+            className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+          >
+            <Bell className="w-4 h-4" />
+            {unreadNotifications > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#15803D] text-white text-[10px] font-semibold flex items-center justify-center">
+                {unreadNotifications > 99 ? '99+' : unreadNotifications}
+              </span>
+            )}
+          </button>
+
+          {bellOpen && (
+            <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-white rounded-2xl shadow-xl border border-slate-200/80 z-50 animate-dropdown-in overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-900">
+                  Notifications ({unreadNotifications} unread)
+                </span>
+                {unreadNotifications > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAllBellRead}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#15803D] hover:text-[#166534]"
+                  >
+                    <CheckCheck className="w-3.5 h-3.5" /> Mark all read
+                  </button>
+                )}
+              </div>
+
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                {loadingBell ? (
+                  <div className="p-6 text-center text-xs text-slate-400">Loading...</div>
+                ) : recentNotifs.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-400">No notifications yet.</div>
+                ) : (
+                  recentNotifs.map((n) => (
+                    <div
+                      key={n.id}
+                      onClick={() => handleMarkItemRead(n)}
+                      className={`px-4 py-3 cursor-pointer transition-colors ${
+                        !n.is_read ? 'bg-[#F0FDF4]/70 hover:bg-[#DCFCE7]/50' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs font-semibold text-slate-800 leading-snug">{n.title}</p>
+                        {!n.is_read && <Check className="w-3.5 h-3.5 text-[#15803D] shrink-0 mt-0.5" />}
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{n.description}</p>
+                      <span className="text-[10px] text-slate-400 mt-1 block">
+                        {n.created_at ? new Date(n.created_at).toLocaleString() : 'Recent'}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="p-2 border-t border-slate-100 bg-slate-50/50">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBellOpen(false);
+                    if (onOpenNotifications) onOpenNotifications();
+                  }}
+                  className="w-full py-1.5 text-center text-xs font-medium text-[#15803D] hover:bg-[#DCFCE7]/50 rounded-xl transition-colors"
+                >
+                  View notification history
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Profile Dropdown */}
         <div className="relative" ref={menuRef}>

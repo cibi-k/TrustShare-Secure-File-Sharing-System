@@ -264,15 +264,19 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
             className="text-xs border border-slate-200 rounded-xl px-3 py-1.5 bg-white text-slate-700 focus:outline-none focus:border-[#15803D]"
           >
             <option value="">All Actions</option>
-            <option value="LOGIN">LOGIN</option>
+            <option value="LOGIN_SUCCESS">LOGIN_SUCCESS</option>
+            <option value="LOGIN_FAILED">LOGIN_FAILED</option>
+            <option value="LOGOUT">LOGOUT</option>
             <option value="REGISTER">REGISTER</option>
-            <option value="UPLOAD">UPLOAD</option>
-            <option value="DOWNLOAD">DOWNLOAD</option>
-            <option value="SHARE">SHARE</option>
-            <option value="SHARE_REVOKE">SHARE_REVOKE</option>
+            <option value="FILE_UPLOADED">FILE_UPLOADED</option>
+            <option value="FILE_DOWNLOADED">FILE_DOWNLOADED</option>
+            <option value="FILE_SHARED">FILE_SHARED</option>
+            <option value="PERMISSION_UPDATED">PERMISSION_UPDATED</option>
+            <option value="SHARE_REVOKED">SHARE_REVOKED</option>
             <option value="INTEGRITY_VERIFY">INTEGRITY_VERIFY</option>
             <option value="S3_PRESIGNED_URL">S3_PRESIGNED_URL</option>
-            <option value="DELETE">DELETE</option>
+            <option value="FILE_DELETED">FILE_DELETED</option>
+            <option value="UNAUTHORIZED_ACCESS">UNAUTHORIZED_ACCESS</option>
           </select>
         </div>
 

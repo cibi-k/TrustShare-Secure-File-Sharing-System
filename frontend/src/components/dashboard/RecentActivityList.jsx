@@ -14,14 +14,23 @@ export const RecentActivityList = ({ activities }) => {
   const getActionConfig = (action = '') => {
     switch (action.toUpperCase()) {
       case 'UPLOAD':
+      case 'FILE_UPLOADED':
         return { icon: UploadCloud, color: 'text-[#15803D] bg-[#DCFCE7]/70' };
       case 'DOWNLOAD':
+      case 'FILE_DOWNLOADED':
         return { icon: Download, color: 'text-[#166534] bg-[#DCFCE7]/70' };
       case 'SHARE':
+      case 'FILE_SHARED':
+      case 'PERMISSION_UPDATED':
         return { icon: Share2, color: 'text-[#15803D] bg-[#DCFCE7]/70' };
       case 'DELETE':
+      case 'FILE_DELETED':
+      case 'LOGIN_FAILED':
+      case 'UNAUTHORIZED_ACCESS':
+      case 'SHARE_REVOKED':
         return { icon: Trash2, color: 'text-rose-600 bg-rose-50' };
       case 'LOGIN':
+      case 'LOGIN_SUCCESS':
         return { icon: LogIn, color: 'text-[#166534] bg-[#F0FDF4]' };
       case 'REGISTER':
         return { icon: UserPlus, color: 'text-[#15803D] bg-[#DCFCE7]/70' };
