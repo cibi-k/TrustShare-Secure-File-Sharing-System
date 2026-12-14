@@ -33,7 +33,7 @@ flowchart TD
     subgraph ServiceLayer ["3. Business Logic & Modular Abstraction"]
         AuthSvc["Auth & Security Service (Bcrypt + JWT)"]
         FileSvc["File & Hierarchy Management Service"]
-        StorageEngine["Modular Storage Provider (Local Disk / S3 Ready)"]
+        StorageEngine["Modular Storage Provider (AWS S3 + Local Fallback)"]
         
         APIRouter --> AuthSvc
         APIRouter --> FileSvc
@@ -41,10 +41,10 @@ flowchart TD
     end
 
     subgraph PersistenceLayer ["4. Multi-Tier Persistence & Caching"]
-        PostgresDB[("PostgreSQL / Relational DB\n(Users, Folders, Files, Permissions)")]
-        MongoDB[("MongoDB Document Store\n(User/File Activity Logs & Security Audits)")]
-        RedisCache[("Redis In-Memory Cache\n(Sessions & Download Throttling)")]
-        DiskStorage[("Physical File Volume\n(UUID Encrypted Asset Directory)")]
+        PostgresDB[("PostgreSQL 17 Primary DB\n(Users, Folders, Files, Permissions)")]
+        MongoDB[("MongoDB Document Store\n(Audit & Activity Logs - Offline Fallback)")]
+        RedisCache[("Redis In-Memory Cache\n(Sessions & Analytics - Offline Fallback)")]
+        DiskStorage[("AWS S3 Private Bucket (ap-south-1)\n+ Local Encrypted Vault")]
         
         FileSvc -->|"SQLAlchemy ORM"| PostgresDB
         FileSvc -.->|"Async Document Log"| MongoDB
@@ -58,13 +58,10 @@ flowchart TD
 ## 2. Layer-by-Layer Architectural Decomposition
 
 ### 2.1 Presentation Tier (Frontend)
-- **Framework:** React 18 Single Page Application (SPA) bundled with Vite for ultra-fast Hot Module Replacement (HMR) and optimized static production builds.
-- **Design System:** Tailwind CSS customized with the TrustShare official palette:
-  - **Dark Green (`#166534`):** High-emphasis headers, active brand indicators, sidebar.
-  - **Primary Green (`#15803D`):** Primary action buttons, progress indicators, active controls.
-  - **Light Green (`#DCFCE7`):** Accent badges, subtle card highlights, status pills.
-  - **Clean White (`#FFFFFF`):** High-contrast, clean SaaS background.
-- **Client State & Security:** JWT tokens are maintained in client local storage with automatic Axios interceptors injecting `Authorization: Bearer <token>` into outbound requests. Automatic 401 interception flushes invalid sessions.
+- **Framework:** React 18 Single Page Application (SPA) bundled with Vite (`frontend/vercel.json` configured for Vercel SPA routing & security headers) with lazy-loaded route chunks for monitoring, governance, settings, and file preview modals.
+- **Design System (`UI_DESIGN_SYSTEM.md`):** Classic Editorial × Green Liquid Glass Morphism pairing `Newsreader` serif headings, `Plus Jakarta Sans`/`Inter` body typography, and `JetBrains Mono` metadata over a light `#F7F8FA` editorial canvas with `#0B2418` smoked glass and frosted `#DCFCE7`/`#166534` panels.
+- **Interaction & Navigation Architecture:** Shared-element liquid pill indicator (`Sidebar.jsx`), View Transitions (`document.startViewTransition` with `prefers-reduced-motion`), native top-layer `<dialog>` modals, non-blocking `SplitConfirmButton` destructive controls, and private-route `<meta name="robots" content="noindex, nofollow">` governance.
+- **Client State & Security:** JWT tokens are maintained in client local storage with automatic Axios interceptors injecting `Authorization: Bearer <token>` into outbound requests (`VITE_API_URL` configured for production deployment). Automatic 401 interception flushes invalid sessions.
 
 ### 2.2 Application Tier (FastAPI Backend)
 - **Framework:** Python 3.12 with FastAPI for native asynchronous request handling, OpenAPI auto-documentation (`/docs`), and dependency injection.
@@ -72,10 +69,10 @@ flowchart TD
 - **Role-Based Access Control (RBAC):** Route-level dependency guards (`get_current_user`, `require_admin`, `require_not_guest`) enforcing authorization before controller logic executes.
 
 ### 2.3 Modular Storage Provider Pattern
-TrustShare implements the **Strategy Pattern** for physical storage via an abstract base class (`StorageProvider`):
-- **`LocalStorageProvider`:** Implemented for Milestone 1 development and offline evaluations. Stores binary assets in a dedicated `storage_root/` folder mapped to unique UUID filenames to prevent path traversal and name collision attacks.
-- **Cloud Provider Extensibility:** In future milestones, an `S3StorageProvider` or `AzureBlobStorageProvider` can be plugged in by updating the environment configuration without altering controller or ORM code.
-- **Integrity Verification:** Every upload streams chunks directly through a `hashlib.sha256()` hasher to compute a 64-character hexadecimal digest recorded in the database.
+TrustShare implements the **Strategy Pattern** for physical storage via an abstract base class (`StorageProvider` in `backend/app/services/storage_service.py`):
+- **`S3StorageProvider` (`boto3`):** Active cloud storage provider targeting private bucket `trustshare-cibi-k-2026-files` (`ap-south-1` via `AWS_PROFILE=trustshare-dev` locally or env credentials in container deployments). Encrypts bytes with `AES-256-GCM` (`TSENC1`) prior to S3 `PutObject` with `ServerSideEncryption="AES256"`, regional `https://s3.<region>.amazonaws.com` SigV4 presigned URLs, and deletion cleanup.
+- **`LocalStorageProvider`:** Stores `TSENC1`-encrypted assets in `backend/storage_root/` with UUID filenames and path-traversal protection; per-file `files.storage_provider` routing preserves downloads for previously stored local files alongside S3 files.
+- **Integrity Verification:** Every upload streams chunks directly through a `hashlib.sha256()` hasher to compute a 64-character hexadecimal digest recorded in PostgreSQL.
 
 ---
 
@@ -98,3 +95,12 @@ TrustShare implements the **Strategy Pattern** for physical storage via an abstr
 5. **Defense Against Traversal Attacks:** Physical filenames are generated as UUID hex strings (`uuid4().hex + ext`) verified with `os.path.commonpath`.
 6. **File Type Allowlist & Storage Quota Enforcement:** Inbound uploads validate 30+ safe extensions (blocking executables), enforce `50 MB` max upload size, and check cumulative user storage quotas (`1 GB` default).
 7. **Share Access Governance:** File shares support target user email (`Shared with Me`), link expiration (`24h`–`30d`), permission levels (`viewer` / `editor`), public web preview (`/?share=<token>`), and immediate owner revocation (`DELETE /files/shares/{permission_id}`).
+
+---
+
+## 5. Milestone 3 Monitoring, Reporting, Analytics & Detection Architecture
+
+- **Unified Activity & Audit Pipeline (`audit_service.py`):** Auth, RBAC, folder, and file routes emit sanitized events once per HTTP request (`request.state` deduplication) into PostgreSQL `audit_logs`, using isolated transactions when security denials abort the request (`401`/`403`/`404`).
+- **Suspicious Activity Detection Engine (`detection_service.py`):** Evaluates 7 rolling-window anomaly patterns (`MULTIPLE_FAILED_LOGINS`, `IP_AUTH_BRUTE_FORCE`, `REPEATED_UNAUTHORIZED_ACCESS`, `INVALID_SHARE_TOKEN_PROBING`, `UNUSUAL_DOWNLOAD_FREQUENCY`, `REPEATED_PERMISSION_CHANGES`, `SUSPICIOUS_ACCOUNT_ACCESS`), deduplicating within `SUSPICIOUS_WINDOW_SECONDS` (`300s`) and classifying severities (`LOW` / `MEDIUM` / `HIGH` / `CRITICAL`) in `security_events`.
+- **In-App Notification Center (`notification_service.py`):** Delivers recipient-isolated notifications on share invites, permission updates, revocations, upload completions, account status changes, and admin security alerts, surfaced via the top Navbar Bell Dropdown and dedicated `Notifications` view.
+- **Reports & Storage Analytics (`report_service.py`, `analytics_service.py`):** Provides admin-only file/security reports with CSV exports and storage dashboards combining PostgreSQL quota/category/trend analytics with live `boto3` `list_objects_v2` AWS S3 bucket measurements.

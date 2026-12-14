@@ -3,7 +3,7 @@
 **Program:** Infosys Springboard Internship Program  
 **Branch:** `Cibi-K`  
 **Repository:** `https://github.com/springboardmentor3010s/TrustShare-Secure-File-Sharing-System`  
-**Status:** Verified Implementation (Local SQLite Active; External DB Daemons Staged for Container/Daemon Execution)
+**Status:** Verified Live Implementation (PostgreSQL 17 Connected + Private AWS S3 Bucket `trustshare-cibi-k-2026-files` Verified via `trustshare-dev`; MongoDB & Redis Daemons Offline Locally)
 
 ---
 
@@ -32,11 +32,11 @@ Because no separate official Milestone 2 PDF existed in the repository, the foll
 
 ---
 
-## 3. Database Integration & Environment Honesty
+## 3. Database & AWS S3 Cloud Storage Integration
 
-- **Relational Persistence (Active & Verified):** SQLAlchemy ORM runs with safe schema auto-migration (`ensure_milestone2_schema` in `backend/app/core/database.py`), preserving existing Milestone 1 rows while adding Milestone 2 columns (`files.is_encrypted`, `files.encryption_algorithm`, `file_permissions.shared_with_email`, `file_permissions.created_by_user_id`, `file_permissions.is_revoked`, and `revoked_tokens`). Configured cleanly for PostgreSQL via `DATABASE_URL` or local SQLite fallback (`sqlite:///./trustshare.db`).
-- **MongoDB & Redis Integration:** Drivers (`pymongo 4.20.2`, `redis 8.2.0`) and `docker-compose.yml` are configured. Both clients use a 30-second cooldown circuit-breaker when external services are offline so application operations stay fast and fall back to SQLite `AuditLog` / `RevokedToken` tables and thread-safe in-memory rate-limit queues.
-- **Environment Limitation Observed Locally:** Docker Desktop engine and local PostgreSQL (`5432`), MongoDB (`27017`), and Redis (`6379`) services were not running on the local machine during evaluation. `/api/v1/health/databases` truthfully reports `connected` for SQLite and `disconnected` for MongoDB and Redis until started via `docker-compose up -d`.
+- **PostgreSQL 17 (`trustshare_db` on `127.0.0.1:5432` — Connected & Active):** SQLAlchemy runs directly against local PostgreSQL 17 with dialect-safe schema auto-migration (`ensure_milestone2_schema`) and non-destructive SQLite data migration (`backend/migrate_sqlite_to_postgres.py`), preserving `backend/trustshare.db` untouched.
+- **AWS S3 Private Bucket (`trustshare-cibi-k-2026-files`, `ap-south-1` — Connected & Verified):** Uses `boto3.Session(profile_name="trustshare-dev", region_name="ap-south-1")` locally (while retaining env-var credential support for deployment) and regional endpoint `https://s3.ap-south-1.amazonaws.com` with `s3v4` virtual-hosted addressing so both uploads and presigned URLs work seamlessly. Every S3 object contains an application-layer `TSENC1` `AES-256-GCM` ciphertext envelope plus `ServerSideEncryption="AES256"` and rejects anonymous HTTP requests (`403 Forbidden`).
+- **MongoDB & Redis Integration:** Real PyMongo CRUD/index helpers (`insert_mongo_event`, `get_mongo_audit_logs`, `update_mongo_audit_event`, `delete_mongo_audit_events`) and Redis helpers (`set_json_cache`, `get_json_cache`, `get_cache_ttl`, `increment_counter`) are implemented with 30-second cooldown fallback to SQL `AuditLog` / `RevokedToken` and in-memory queues when local daemons (`27017` / `6379`) are stopped. `/api/v1/health/databases` truthfully reports `connected` for PostgreSQL & AWS S3 and `disconnected` for offline MongoDB and Redis.
 
 ---
 

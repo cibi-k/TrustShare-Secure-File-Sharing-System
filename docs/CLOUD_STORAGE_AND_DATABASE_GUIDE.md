@@ -11,7 +11,7 @@ This guide explains how **PostgreSQL 17**, **MongoDB**, **Redis**, and **AWS S3 
 | **PostgreSQL 17 (`127.0.0.1:5432`)** | **Connected & Primary (`trustshare_db`)** | `SQLite` fallback (`backend/trustshare.db`) remains intact and non-deleted |
 | **MongoDB (`27017`)** | **Implemented (PyMongo CRUD + Indexes); Local Daemon Offline** | Safe 30s cooldown fallback; primary relational `audit_logs` remains active |
 | **Redis (`6379`)** | **Implemented (JSON Cache, TTL, Counters, Session Revocation); Local Daemon Offline** | In-memory rate limiting + PostgreSQL `revoked_tokens` fallback |
-| **AWS S3 (`boto3` `S3StorageProvider`)** | **Implemented & Verified via `botocore.stub.Stubber`; Awaiting Bucket/IAM Keys** | Falls back cleanly to `LocalStorageProvider` (`backend/storage_root/`) while routing per-file `storage_provider` (`local` vs `s3`) |
+| **AWS S3 (`boto3` `S3StorageProvider`)** | **Connected & Verified (`trustshare-cibi-k-2026-files`, `ap-south-1`, `AWS_PROFILE=trustshare-dev`)** | Falls back cleanly to `LocalStorageProvider` (`backend/storage_root/`) while routing per-file `storage_provider` (`local` vs `s3`) |
 
 ---
 
@@ -111,19 +111,19 @@ Docker Desktop requires WSL 2 (or Hyper-V) on Windows:
 3. Create an IAM user (e.g. `trustshare-s3-uploader`), attach only this policy, open **Security credentials -> Create access key** (Application running outside AWS), and copy `Access key ID` and `Secret access key`.
 
 ### Step 3: Enable S3 in Local `backend/.env` (Never Commit Secrets!)
-Add these values **only** to your local gitignored `backend/.env`:
+For local development using an AWS CLI profile (`aws configure --profile trustshare-dev`, **zero plaintext keys in `.env`**):
 ```env
 STORAGE_TYPE=s3
-AWS_ACCESS_KEY_ID=YOUR_IAM_ACCESS_KEY_ID
-AWS_SECRET_ACCESS_KEY=YOUR_IAM_SECRET_ACCESS_KEY
+AWS_PROFILE=trustshare-dev
 AWS_REGION=ap-south-1
-AWS_S3_BUCKET_NAME=<YOUR-BUCKET-NAME>
+AWS_S3_BUCKET_NAME=trustshare-cibi-k-2026-files
 AWS_S3_PREFIX=trustshare-vault
 AWS_S3_PRESIGNED_EXPIRY_SECONDS=300
 ```
+For production/container deployments without a local AWS CLI profile, keep `AWS_PROFILE=` empty and inject `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` cleanly at runtime via environment variables.
 
 ### How Hybrid Local + S3 Encryption Works
 - **Upload (`STORAGE_TYPE=s3`):** Files are hashed with plaintext `SHA-256`, encrypted at application layer via `AES-256-GCM` (`TSENC1` + HKDF per-file key), and uploaded to S3 with `ServerSideEncryption="AES256"`. The database records `storage_provider="s3"`.
 - **Previously Uploaded Local Files:** Records with `storage_provider="local"` automatically route back to `LocalStorageProvider` during download, integrity verification, and deletion so existing files never break when switching `STORAGE_TYPE`.
 - **Authenticated Download (`/api/v1/files/{id}/download`):** Transparently fetches the encrypted object from S3, verifies `AES-256-GCM` tag & `SHA-256`, and streams decrypted plaintext.
-- **Presigned S3 URL (`/api/v1/files/{id}/presigned-url`):** Generates a short-lived SigV4 private `get_object` URL for direct S3 object retrieval (note: direct presigned S3 objects retain their `TSENC1` envelope when `ENCRYPTION_ENABLED=true`).
+- **Presigned S3 URL (`/api/v1/files/{id}/presigned-url`):** Uses regional endpoint `https://s3.<region>.amazonaws.com` + SigV4 virtual-hosted addressing to generate a short-lived private `get_object` URL for direct S3 object retrieval (direct presigned S3 objects retain their `TSENC1` envelope when `ENCRYPTION_ENABLED=true`).

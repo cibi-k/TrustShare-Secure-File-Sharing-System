@@ -181,12 +181,22 @@
 ### 2.9 Shared with Me / Manage & Revoke Shares
 * `GET /api/v1/files/shared-with-me` — Lists active, non-revoked, non-expired files shared with current user's account.
 * `GET /api/v1/files/{file_id}/shares` — Lists share permissions for an owned file.
+* `PATCH /api/v1/files/{file_id}/shares/{permission_id}` — Updates share permission level (`viewer` | `editor`) or expiry and records `PERMISSION_UPDATED` + recipient notification.
 * `DELETE /api/v1/files/shares/{permission_id}` — Immediately revokes an active share link (`410 Gone` for subsequent recipients).
 
 ### 2.10 Generate AWS S3 Presigned Download URL
 * **Method:** `GET /api/v1/files/{file_id}/presigned-url?expires_in_seconds=300`
 * **Access:** Authenticated Owner or Authorized Recipient
 * **Behavior:** Returns a short-lived SigV4 private AWS S3 download URL for objects stored with `storage_provider="s3"` (returns `400 Bad Request` for locally stored files, directing callers to `/download`).
+
+### 2.11 Inline Safe File Preview
+* **Method:** `GET /api/v1/files/{file_id}/preview`
+* **Access:** Authenticated Owner or Authorized Recipient
+* **Behavior:** Decrypts payload cleanly, verifies SHA-256 checksum, logs `FILE_ACCESSED`, and streams inline (`X-Content-Type-Options: nosniff`). SVG/HTML/JS types are normalized to `text/plain; charset=utf-8` to neutralize active browser scripts.
+
+### 2.12 Profile & Credential Rotation (`/api/v1/auth`)
+* `PATCH /api/v1/auth/me` — Updates display name (`User` / `Admin`) and logs `ACCOUNT_ACTIVITY`.
+* `POST /api/v1/auth/change-password` — Validates current password hash, rotates bcrypt hash without logging secrets, logs `ACCOUNT_ACTIVITY`, and dispatches user notification.
 
 ---
 
@@ -220,3 +230,44 @@
 * **Method:** `GET /api/v1/auth/audit-logs/mongodb?collection=security_audit_events&limit=50`
 * **Access:** Authenticated `Admin`
 * **Response (200 OK):** Queries MongoDB collections (`security_audit_events`, `file_activity_logs`, `user_activity_logs`) when connected, or returns `status: "disconnected"` gracefully when local daemon is offline.
+
+---
+
+## 5. Activity Monitoring & Immutable Audit Logs (`/api/v1/activities`, `/api/v1/audit-logs`)
+
+* `GET /api/v1/activities/` — Returns paginated user activity (`scope=mine` default) or Admin-only system-wide view (`scope=all`), with `search`, `activity_type`, `category`, `status`, `date_from`, `date_to`, and summary metrics. Enforces strict IDOR guards (`403 Forbidden`).
+* `GET /api/v1/audit-logs/` — **Admin-only** paginated audit log endpoint filtering by `event_type`, `status`, `user_id`, `search`, `date_from`, `date_to`.
+* `DELETE` / `PATCH` / `PUT /api/v1/audit-logs/{id}` & `/api/v1/activities/{id}` — Blocked (`403 Forbidden`) with `UNAUTHORIZED_ACCESS` audit logging.
+
+---
+
+## 6. Notifications & Security Alerts (`/api/v1/notifications`)
+
+* `GET /api/v1/notifications/` — Lists recipient-scoped paginated notifications (`unread_only`, `notification_type`, `severity`, `search`).
+* `GET /api/v1/notifications/unread-count` — Lightweight unread count badge endpoint.
+* `PATCH /api/v1/notifications/{notification_id}/read` — Marks notification read (recipient isolation enforced; cross-user returns `403`).
+* `PATCH /api/v1/notifications/read-all` — Marks all unread notifications read for current user.
+* `GET /api/v1/notifications/admin/security` — **Admin-only** system security alerts & critical notification stream.
+* `GET /api/v1/notifications/delivery-status` — Reports real runtime channel configuration (`in_app`: `ACTIVE`, `email`: `NOT_CONFIGURED`).
+
+---
+
+## 7. File Activity & Security Reports (`/api/v1/reports`) — Admin Only
+
+* `GET /api/v1/reports/file-activity` & `GET /api/v1/reports/file-activity/export` — File operation totals, date series, user breakdown, top users, paginated operations (`search`, `page`, `page_size`), and genuine `text/csv` download (`date_from`, `date_to`, `user_id`, `event_type`).
+* `GET /api/v1/reports/security` & `GET /api/v1/reports/security/export` — Login successes/failures, unauthorized attempts, permission changes, revocations, suspicious event severities, timeline series, paginated detections (`search`, `page`, `page_size`), and genuine `text/csv` download.
+
+---
+
+## 8. Storage Analytics (`/api/v1/analytics`) — Admin Only
+
+* `GET /api/v1/analytics/storage` — Returns PostgreSQL metadata quota/category/user/largest-file/trend analytics (`database_estimated_summary`) distinctly separated from live AWS S3 bucket object/byte measurements (`aws_s3_info`).
+
+---
+
+## 9. Suspicious Activity Detection (`/api/v1/security`) — Admin Only
+
+* `GET /api/v1/security/events` — Lists detected suspicious activity records (`severity`, `event_type`, `status`, `search`, paginated + severity counts).
+* `GET /api/v1/security/thresholds` — Displays active configurable rolling-window thresholds.
+* `POST /api/v1/security/evaluate` — Runs an on-demand rolling-window scan across `audit_logs`.
+* `PATCH /api/v1/security/events/{event_id}/status` — Updates event status (`OPEN` | `ACKNOWLEDGED` | `RESOLVED`).

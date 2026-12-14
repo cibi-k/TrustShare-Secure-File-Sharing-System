@@ -1,17 +1,16 @@
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import verify_password, get_password_hash, decode_access_token
-from app.core.mongodb import log_mongo_event
 from app.core.redis_client import get_cache, set_cache
 from app.models.user import User
-from app.models.audit import AuditLog
 from app.models.revoked_token import RevokedToken
 from app.schemas.auth_schema import TokenPayload
 from app.schemas.user_schema import UserCreate
+from app.services.audit_service import record_event
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl=f"{settings.API_V1_STR}/auth/login-form",
@@ -24,7 +23,7 @@ def get_user_by_email(db: Session, email: str) -> User | None:
 def get_user_by_id(db: Session, user_id: str) -> User | None:
     return db.query(User).filter(User.id == user_id).first()
 
-def create_user(db: Session, user_in: UserCreate) -> User:
+def create_user(db: Session, user_in: UserCreate, request: Request | None = None) -> User:
     # Role normalization (Admin | User | Guest)
     role_normalized = (user_in.role or "User").capitalize()
     if role_normalized not in ["Admin", "User", "Guest"]:
@@ -42,24 +41,29 @@ def create_user(db: Session, user_in: UserCreate) -> User:
     db.add(user)
     db.commit()
     db.refresh(user)
-    
-    # Record in relational database audit table
-    log = AuditLog(
-        user_id=user.id,
+
+    record_event(
+        db,
         action="REGISTER",
-        details=f"User registered with email: {user.email} (Role: {user.role})"
+        details=f"Registered account '{user.email}' (Role: {user.role})",
+        user=user,
+        resource=user.email,
+        status="SUCCESS",
+        activity_category="AUTH",
+        request=request,
     )
-    db.add(log)
-    db.commit()
-    
-    # Record in MongoDB document store
-    log_mongo_event("user_activity_logs", {
-        "user_id": user.id,
-        "email": user.email,
-        "action": "REGISTER",
-        "role": user.role,
-        "full_name": user.full_name
-    })
+
+    from app.services.notification_service import create_notification
+
+    create_notification(
+        db,
+        recipient_user_id=user.id,
+        notification_type="ACCOUNT_ACTIVITY",
+        severity="INFO",
+        title="Welcome to TrustShare",
+        description=f"Your {user.role} account '{user.email}' was created and secured cleanly.",
+        resource=user.email,
+    )
 
     return user
 
@@ -96,6 +100,7 @@ def revoke_token(db: Session, token: str, user_id: str) -> None:
 
 
 def get_current_user(
+    request: Request,
     db: Session = Depends(get_db),
     token: str = Depends(oauth2_scheme)
 ) -> User:
@@ -111,32 +116,104 @@ def get_current_user(
         user_id: str = payload.get("sub")
         jti: str | None = payload.get("jti")
         if user_id is None:
+            record_event(
+                db,
+                action="UNAUTHORIZED_ACCESS",
+                details="Rejected authentication token missing subject claim",
+                resource=request.url.path if request else "/auth",
+                status="DENIED",
+                activity_category="SECURITY",
+                request=request,
+                isolated=True,
+            )
             raise credentials_exception
         if is_token_revoked(db, jti):
+            record_event(
+                db,
+                action="UNAUTHORIZED_ACCESS",
+                details="Blocked access with revoked session token",
+                user_id=user_id,
+                resource=request.url.path if request else "/auth",
+                status="DENIED",
+                activity_category="SECURITY",
+                request=request,
+                isolated=True,
+            )
             raise credentials_exception
         token_data = TokenPayload(sub=user_id)
     except JWTError:
+        record_event(
+            db,
+            action="UNAUTHORIZED_ACCESS",
+            details="Rejected invalid or expired JWT bearer token",
+            resource=request.url.path if request else "/auth",
+            status="DENIED",
+            activity_category="SECURITY",
+            request=request,
+            isolated=True,
+        )
         raise credentials_exception
-        
+
     user = get_user_by_id(db, token_data.sub)
     if user is None:
         raise credentials_exception
     if not user.is_active:
+        record_event(
+            db,
+            action="UNAUTHORIZED_ACCESS",
+            details="Deactivated account attempted authenticated API request",
+            user=user,
+            resource=request.url.path if request else "/auth",
+            status="DENIED",
+            activity_category="SECURITY",
+            request=request,
+            isolated=True,
+        )
         raise HTTPException(status_code=403, detail="Account is deactivated")
     return user
 
-def require_admin(current_user: User = Depends(get_current_user)) -> User:
+def require_admin(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
     """RBAC Guard: Restricts endpoint to Admin accounts only."""
     if current_user.role.lower() != "admin":
+        record_event(
+            db,
+            action="UNAUTHORIZED_ACCESS",
+            details=f"Non-admin user ({current_user.role}) denied access to admin resource",
+            user=current_user,
+            resource=request.url.path if request else "/admin",
+            status="DENIED",
+            activity_category="SECURITY",
+            request=request,
+            isolated=True,
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Administrative privileges required"
         )
     return current_user
 
-def require_not_guest(current_user: User = Depends(get_current_user)) -> User:
+def require_not_guest(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
     """RBAC Guard: Prevents read-only Guest accounts from writing or deleting assets."""
     if current_user.role.lower() == "guest":
+        record_event(
+            db,
+            action="UNAUTHORIZED_ACCESS",
+            details="Read-only Guest account attempted protected write/delete operation",
+            user=current_user,
+            resource=request.url.path if request else "/files",
+            status="DENIED",
+            activity_category="SECURITY",
+            request=request,
+            isolated=True,
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Guest accounts have read-only access. Upload and modification privileges are restricted."

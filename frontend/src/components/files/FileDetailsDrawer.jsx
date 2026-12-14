@@ -15,10 +15,12 @@ import {
   CheckCircle2,
   AlertTriangle,
   Cloud,
-  ExternalLink
+  ExternalLink,
+  Eye
 } from 'lucide-react';
 import api from '../../services/api';
 import { Button } from '../ui/Button';
+import { SplitConfirmButton } from '../ui/SplitConfirmButton';
 
 export const FileDetailsDrawer = ({
   isOpen,
@@ -27,6 +29,7 @@ export const FileDetailsDrawer = ({
   folders = [],
   currentUserId,
   onDownload,
+  onPreview,
   onShare,
   onDelete,
   onRestore,
@@ -363,7 +366,21 @@ export const FileDetailsDrawer = ({
                 Restore from Trash
               </Button>
             ) : (
-              <div className={`grid ${isReadOnly || !isOwner ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
+              <div className={`grid ${isReadOnly || !isOwner ? 'grid-cols-2' : 'grid-cols-3'} gap-2`}>
+                {onPreview && (
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => {
+                      onClose();
+                      onPreview(file);
+                    }}
+                    icon={Eye}
+                    className="w-full"
+                  >
+                    Preview
+                  </Button>
+                )}
                 <Button
                   variant="primary"
                   size="md"
@@ -388,15 +405,16 @@ export const FileDetailsDrawer = ({
             )}
 
             {!isReadOnly && isOwner && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onDelete(file)}
-                icon={Trash2}
-                className="w-full text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-              >
-                {file.is_trashed ? 'Delete Permanently' : 'Move to Trash'}
-              </Button>
+              <div className="pt-1 flex justify-center">
+                <SplitConfirmButton
+                  onConfirm={() => onDelete(file)}
+                  icon={Trash2}
+                  label={file.is_trashed ? 'Delete Permanently' : 'Move to Trash'}
+                  confirmLabel={file.is_trashed ? 'Confirm Delete' : 'Confirm Trash'}
+                  cancelLabel="Cancel"
+                  className="w-full justify-center py-2"
+                />
+              </div>
             )}
           </div>
         </div>

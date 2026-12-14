@@ -6,6 +6,11 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "TrustShare"
     VERSION: str = "2.0.0"
     API_V1_STR: str = "/api/v1"
+    ENVIRONMENT: str = "development"  # "development" | "production"
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() in ("production", "prod")
     
     # Security & JWT
     SECRET_KEY: str = "trustshare_development_super_secret_jwt_key_2026_change_in_production"
@@ -13,6 +18,15 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 Hours
     LOGIN_RATE_LIMIT_MAX_ATTEMPTS: int = 15
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
+
+    # Suspicious Activity Detection Thresholds (Milestone 3 - Task VI)
+    SUSPICIOUS_WINDOW_SECONDS: int = 300  # 5-minute detection & alert dedup window
+    SUSPICIOUS_FAILED_LOGIN_THRESHOLD: int = 5
+    SUSPICIOUS_UNAUTHORIZED_THRESHOLD: int = 3
+    SUSPICIOUS_INVALID_SHARE_THRESHOLD: int = 4
+    SUSPICIOUS_DOWNLOAD_BURST_THRESHOLD: int = 20
+    SUSPICIOUS_PERMISSION_CHANGE_THRESHOLD: int = 6
+    SUSPICIOUS_ACCOUNT_IP_THRESHOLD: int = 3
 
     # Server-Side AES-256-GCM Encryption
     ENCRYPTION_ENABLED: bool = True
@@ -44,6 +58,7 @@ class Settings(BaseSettings):
     DEFAULT_STORAGE_QUOTA_BYTES: int = 1 * 1024 * 1024 * 1024  # 1 GB per user
 
     # AWS S3 Cloud Storage Configuration (Phase 2)
+    AWS_PROFILE: str = ""  # Optional local AWS CLI named profile (e.g. trustshare-dev)
     AWS_ACCESS_KEY_ID: str = ""
     AWS_SECRET_ACCESS_KEY: str = ""
     AWS_REGION: str = "ap-south-1"
@@ -54,11 +69,9 @@ class Settings(BaseSettings):
 
     @property
     def is_s3_configured(self) -> bool:
-        return bool(
-            self.AWS_S3_BUCKET_NAME.strip()
-            and self.AWS_ACCESS_KEY_ID.strip()
-            and self.AWS_SECRET_ACCESS_KEY.strip()
-        )
+        has_profile = bool(self.AWS_PROFILE.strip())
+        has_keys = bool(self.AWS_ACCESS_KEY_ID.strip() and self.AWS_SECRET_ACCESS_KEY.strip())
+        return bool(self.AWS_S3_BUCKET_NAME.strip() and (has_profile or has_keys))
     
     # Allowed File Extensions for Secure Uploads (Security Task 7)
     ALLOWED_EXTENSIONS: List[str] = [
@@ -70,6 +83,8 @@ class Settings(BaseSettings):
     ]
 
     # CORS Origins for Frontend Integration
+    FRONTEND_URL: str = ""
+    CORS_ORIGIN_REGEX: Optional[str] = None
     CORS_ORIGINS: List[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",

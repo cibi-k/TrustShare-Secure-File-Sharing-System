@@ -3,14 +3,19 @@ import React from 'react';
 export const ProgressBar = ({ progress = 0, className = '', showLabel = false, animated = false }) => {
   const clamped = Math.min(100, Math.max(0, progress));
 
-  // Color calculation based on usage
-  let color = 'bg-[#15803D]';
-  if (clamped > 90) color = 'bg-rose-500';
+  let color = 'bg-gradient-to-r from-[#166534] to-[#15803D]';
+  if (clamped > 90) color = 'bg-rose-600';
   else if (clamped > 75) color = 'bg-amber-500';
 
   return (
     <div className={`w-full ${className}`}>
-      <div className="w-full bg-[#DCFCE7]/60 rounded-full h-2 overflow-hidden">
+      <div
+        role="progressbar"
+        aria-valuenow={Math.round(clamped)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className="w-full bg-[#DCFCE7]/80 border border-[#15803D]/15 rounded-full h-2 overflow-hidden"
+      >
         <div
           className={`relative h-full rounded-full transition-all duration-300 ease-out overflow-hidden ${color}`}
           style={{ width: `${clamped}%` }}
@@ -21,7 +26,7 @@ export const ProgressBar = ({ progress = 0, className = '', showLabel = false, a
         </div>
       </div>
       {showLabel && (
-        <div className="flex justify-between items-center text-xs text-slate-500 mt-1.5 font-medium">
+        <div className="flex justify-between items-center text-xs text-[#344256] mt-1.5 font-medium">
           <span>{clamped.toFixed(1)}% used</span>
           <span>100%</span>
         </div>
@@ -32,15 +37,18 @@ export const ProgressBar = ({ progress = 0, className = '', showLabel = false, a
 
 export const Badge = ({ children, variant = 'green', className = '' }) => {
   const variantStyles = {
-    green: 'bg-[#DCFCE7] text-[#166534] border border-[#15803D]/20',
-    blue: 'bg-sky-50 text-sky-700 border border-sky-200/80',
-    amber: 'bg-amber-50 text-amber-700 border border-amber-200/80',
-    gray: 'bg-slate-100 text-slate-700 border border-slate-200/80',
+    green: 'bg-[#DCFCE7] text-[#166534] border border-[#15803D]/25',
+    deep: 'bg-[#0B2418] text-[#DCFCE7] border border-[#DCFCE7]/20',
+    blue: 'bg-sky-50 text-sky-800 border border-sky-200/80',
+    amber: 'bg-amber-50 text-amber-800 border border-amber-200/80',
+    gray: 'bg-[#F7F8FA] text-[#344256] border border-[#E5E7EB]',
     rose: 'bg-rose-50 text-rose-700 border border-rose-200/80',
   };
 
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${variantStyles[variant]} ${className}`}>
+    <span
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${variantStyles[variant] || variantStyles.green} ${className}`}
+    >
       {children}
     </span>
   );

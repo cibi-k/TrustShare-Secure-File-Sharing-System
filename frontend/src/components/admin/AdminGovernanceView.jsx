@@ -81,12 +81,15 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#166534]/12">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Admin Governance &amp; Security
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+            Account &amp; RBAC Administration
+          </p>
+          <h1 id="workspace-view-heading" tabIndex={-1} className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#101722] mt-0.5 focus:outline-none">
+            User Governance &amp; System Posture
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-[#344256] mt-1">
             Manage registered accounts, monitor database health, and inspect audit logs
           </p>
         </div>
@@ -264,15 +267,19 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
             className="text-xs border border-slate-200 rounded-xl px-3 py-1.5 bg-white text-slate-700 focus:outline-none focus:border-[#15803D]"
           >
             <option value="">All Actions</option>
-            <option value="LOGIN">LOGIN</option>
+            <option value="LOGIN_SUCCESS">LOGIN_SUCCESS</option>
+            <option value="LOGIN_FAILED">LOGIN_FAILED</option>
+            <option value="LOGOUT">LOGOUT</option>
             <option value="REGISTER">REGISTER</option>
-            <option value="UPLOAD">UPLOAD</option>
-            <option value="DOWNLOAD">DOWNLOAD</option>
-            <option value="SHARE">SHARE</option>
-            <option value="SHARE_REVOKE">SHARE_REVOKE</option>
+            <option value="FILE_UPLOADED">FILE_UPLOADED</option>
+            <option value="FILE_DOWNLOADED">FILE_DOWNLOADED</option>
+            <option value="FILE_SHARED">FILE_SHARED</option>
+            <option value="PERMISSION_UPDATED">PERMISSION_UPDATED</option>
+            <option value="SHARE_REVOKED">SHARE_REVOKED</option>
             <option value="INTEGRITY_VERIFY">INTEGRITY_VERIFY</option>
             <option value="S3_PRESIGNED_URL">S3_PRESIGNED_URL</option>
-            <option value="DELETE">DELETE</option>
+            <option value="FILE_DELETED">FILE_DELETED</option>
+            <option value="UNAUTHORIZED_ACCESS">UNAUTHORIZED_ACCESS</option>
           </select>
         </div>
 

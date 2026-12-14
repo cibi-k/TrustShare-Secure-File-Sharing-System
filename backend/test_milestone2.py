@@ -124,13 +124,24 @@ def run_suite():
         assert_eq(f_meta["encryption_algorithm"], "AES-256-GCM", "Encryption algorithm metadata")
         assert_eq(f_meta["file_hash"], expected_sha, "Plaintext SHA-256 digest stored")
 
-        disk_path = os.path.join(STORAGE_DIR, f_meta["filename"])
-        assert os.path.exists(disk_path), "Encrypted blob exists on disk"
-        with open(disk_path, "rb") as df:
-            raw_disk = df.read()
-        assert raw_disk.startswith(b"TSENC1"), "Envelope magic header TSENC1 present on disk"
-        assert plaintext not in raw_disk, "Plaintext must NOT appear unencrypted on disk"
-        print("✔ [6/12] File Extension Filter & AES-256-GCM Disk Encryption Verified", flush=True)
+        if f_meta.get("storage_provider") == "s3":
+            from app.services.storage_service import get_s3_storage_provider
+
+            s3p = get_s3_storage_provider()
+            raw_obj = s3p._get_client().get_object(
+                Bucket=s3p.bucket_name,
+                Key=s3p._object_key(f_meta["filename"]),
+            )
+            raw_disk = raw_obj["Body"].read()
+            assert_eq(raw_obj.get("ServerSideEncryption"), "AES256", "S3 SSE-AES256 header")
+        else:
+            disk_path = os.path.join(STORAGE_DIR, f_meta["filename"])
+            assert os.path.exists(disk_path), "Encrypted blob exists on disk"
+            with open(disk_path, "rb") as df:
+                raw_disk = df.read()
+        assert raw_disk.startswith(b"TSENC1"), "Envelope magic header TSENC1 present in stored payload"
+        assert plaintext not in raw_disk, "Plaintext must NOT appear unencrypted in storage"
+        print(f"✔ [6/12] File Extension Filter & AES-256-GCM At-Rest Encryption ({f_meta.get('storage_provider', 'local').upper()}) Verified", flush=True)
 
         # 7. Download Decryption, Integrity Endpoint & Tamper Detection
         dl = client.get(f"/files/{file_id}/download", headers=owner_headers)

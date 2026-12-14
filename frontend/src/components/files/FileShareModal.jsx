@@ -256,11 +256,11 @@ export const FileShareModal = ({ isOpen, onClose, file }) => {
                   key={s.id}
                   className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 text-xs"
                 >
-                  <div className="min-w-0">
-                    <span className="font-medium text-slate-700 capitalize">
+                  <div className="min-w-0 flex-1 flex items-center gap-1.5 overflow-hidden">
+                    <span className="font-medium text-slate-700 capitalize shrink-0">
                       {s.access_level}
                     </span>
-                    <span className="text-slate-400 mx-1.5">·</span>
+                    <span className="text-slate-400 shrink-0">·</span>
                     <span className="text-slate-500 truncate">
                       {s.shared_with_email || `Token ${s.share_token.slice(0, 8)}...`}
                     </span>

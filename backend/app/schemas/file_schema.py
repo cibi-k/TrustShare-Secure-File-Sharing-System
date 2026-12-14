@@ -37,6 +37,11 @@ class FileShareRequest(BaseModel):
     shared_with_email: Optional[EmailStr] = None
 
 
+class FilePermissionUpdate(BaseModel):
+    access_level: Optional[str] = None
+    expires_in_hours: Optional[int] = Field(default=None, ge=1, le=8760)
+
+
 class FileShareResponse(BaseModel):
     permission_id: Optional[str] = None
     share_token: str
