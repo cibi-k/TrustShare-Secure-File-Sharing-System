@@ -15,9 +15,10 @@ Vercel is configured for the **React SPA (`frontend/`)**. The FastAPI backend (`
 1. Provision a managed **PostgreSQL** database (e.g., Render PostgreSQL, Supabase, Neon, or AWS RDS) and obtain its `DATABASE_URL` (`postgresql+psycopg2://...`).
 2. Deploy the FastAPI service from branch `Cibi-K` using [`render.yaml`](../render.yaml) or [`backend/Dockerfile`](../backend/Dockerfile).
 3. Configure these **Backend Environment Variables** safely in the hosting dashboard (never commit secrets):
+   - `ENVIRONMENT=production` *(enforces strict fail-safe startup requiring `FILE_ENCRYPTION_KEY` without local keyfile fallback)*
    - `STORAGE_TYPE=s3`
    - `ENCRYPTION_ENABLED=true`
-   - `FILE_ENCRYPTION_KEY=<64-hex-or-base64-secret>`
+   - `FILE_ENCRYPTION_KEY=<64-hex-or-base64-secret>` *(preserve existing key value across redeploys to maintain access to existing S3 encrypted files)*
    - `SECRET_KEY=<random-64-char-jwt-signing-secret>`
    - `DATABASE_URL=<production-postgres-url>`
    - `AWS_ACCESS_KEY_ID=<scoped-iam-access-key>`

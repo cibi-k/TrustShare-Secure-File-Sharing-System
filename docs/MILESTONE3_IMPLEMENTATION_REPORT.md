@@ -26,13 +26,22 @@
 - **Safe Decrypted File Preview:** Added `GET /api/v1/files/{file_id}/preview` ([files.py](../backend/app/api/v1/endpoints/files.py)) and [FilePreviewModal.jsx](../frontend/src/components/files/FilePreviewModal.jsx) supporting encrypted image, PDF, and plaintext/code previews while neutralizing SVG/HTML active content (`text/plain; charset=utf-8` + `X-Content-Type-Options: nosniff`).
 - **Account Profile & Password Rotation Settings:** Added `PATCH /api/v1/auth/me` and `POST /api/v1/auth/change-password` ([auth.py](../backend/app/api/v1/endpoints/auth.py)) connected to [SettingsView.jsx](../frontend/src/components/settings/SettingsView.jsx) with live `/health/databases` and `/notifications/delivery-status` posture inspection.
 - **Dashboard Real Active Share Count:** Added `active_share_links_count` to `GET /api/v1/dashboard/stats` ([dashboard.py](../backend/app/api/v1/endpoints/dashboard.py)) displayed in [StorageStatsWidget.jsx](../frontend/src/components/dashboard/StorageStatsWidget.jsx).
+- **Production Encryption Configuration Alignment & Fail-Safe:** Aligned [`render.yaml`](../render.yaml) to `FILE_ENCRYPTION_KEY` + `ENVIRONMENT=production`, updated [`config.py`](../backend/app/core/config.py) & [`encryption.py`](../backend/app/core/encryption.py) so production refuses ephemeral local keyfile generation if `FILE_ENCRYPTION_KEY` is missing while preserving full `TSENC1` compatibility with existing keys/files, and documented both in [`backend/.env.example`](../backend/.env.example) & [`DEPLOYMENT_GUIDE.md`](./DEPLOYMENT_GUIDE.md).
+- **URL History Synchronization & Public Share Preservation:** Added path helpers (`TAB_TO_PATH`, `AUTH_TO_PATH`, `parseUrlPath`) in [`seo.js`](../frontend/src/utils/seo.js) and `pushState` / `popstate` handling in [`App.jsx`](../frontend/src/App.jsx) for clean URLs (`/`, `/login`, `/register`, `/files`, `/settings`, `/audit-logs`, etc.) while keeping `/?share=<token>` public share links intact and preserving Admin RBAC guards on reload.
 - **Classic Editorial × Green Liquid Glass Website Transformation:**
   - Public editorial landing page ([LandingPage.jsx](../frontend/src/components/landing/LandingPage.jsx)) with hero (`TRUSTSHARE` / `"Your files. Your control."`), security architecture cards, SVG pipeline illustration, and footer.
   - Shared-element **Liquid Pill Navigation** ([Sidebar.jsx](../frontend/src/components/layout/Sidebar.jsx)), native top-layer `<dialog>` ([Modal.jsx](../frontend/src/components/ui/Modal.jsx)), inline non-blocking **Split-Confirm** destructive controls ([SplitConfirmButton.jsx](../frontend/src/components/ui/SplitConfirmButton.jsx)), desktop magnetic primary CTAs ([Button.jsx](../frontend/src/components/ui/Button.jsx)), skeleton shimmer loaders ([SkeletonCard.jsx](../frontend/src/components/ui/SkeletonCard.jsx)), View Transitions + focus routing, and SEO/`noindex` governance ([seo.js](../frontend/src/utils/seo.js)).
 
 ---
 
-## 3. Feature Status Honesty Summary
+## 3. Feature Status & Verified Test Evidence
 
-- **Implemented and Tested:** All 6 Milestone 3 tasks, file preview, profile/password rotation, expiring-share reminders, report pagination/search/CSV, live PostgreSQL 17 persistence, live AWS S3 encrypted object vault, production Vite bundle (`npm run build`), and interactive desktop/mobile browser UI verification (`0` console errors, `0` failed requests).
-- **Blocked (External Account/Service Action Required):** Live `vercel deploy` execution is blocked in CLI until authentication (`vercel login`) and external backend hosting (`Render` / Docker + cloud PostgreSQL) are authorized. MongoDB (`27017`) and Redis (`6379`) remain offline locally (gracefully degraded fallback verified).
+- **Implemented and Tested:**
+  - `backend/test_e2e.py`: **16 / 16 PASS** (`exit=0`) — Live PostgreSQL 17 + AWS S3
+  - `backend/test_milestone2.py`: **12 / 12 PASS** (`exit=0`) — Live Uvicorn (`127.0.0.1:8000`) + `/api/v1/health/databases` (`200`) + PG 17 + AWS S3
+  - `backend/test_milestone3_task1_task2.py`: **PASS** (`exit=0`, 2 group suites) — Live PG 17 + AWS S3
+  - `backend/test_milestone3_tasks3_to_6.py`: **PASS** (`exit=0`, 5 group suites) — Live PG 17 + AWS S3
+  - `backend/test_phase1_phase2.py`: **PASS** (`exit=0`, 5 live AWS STS/S3/PG checks + 4 mock unit tests including production `FILE_ENCRYPTION_KEY` fail-safe enforcement)
+  - `frontend` (`npm run build`): **PASS** (`1665` modules transformed in `10.56s`, `0` errors)
+  - Live Browser UI & URL Sync Check (`http://127.0.0.1:3000/`): **PASS** (`/?share=` preservation, `/login` -> `/` auth, `/files` <-> `/settings` `history.back()`, direct reload on `/files`, `50/50` HTTP checks OK, `0` console errors)
+- **Stopped Before External Deployment:** Live `vercel deploy` (`vercel login` required) and Render provisioning are left for manual execution per [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md). MongoDB (`27017`) and Redis (`6379`) remain offline locally (gracefully degraded fallback verified).

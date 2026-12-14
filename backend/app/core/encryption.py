@@ -55,17 +55,23 @@ def _decode_key_material(raw_value: str) -> bytes:
 
 def get_master_key() -> bytes:
     """
-    Resolve the 256-bit master encryption key cleanly from environment or local dev keyfile.
-    Never uses a hardcoded master key in source code.
+    Resolve the 256-bit master encryption key cleanly from FILE_ENCRYPTION_KEY (required in production)
+    or local dev keyfile in development. Never silently generates a new key in production.
     """
     global _cached_master_key
     with _key_lock:
         if _cached_master_key is not None:
             return _cached_master_key
 
-        if settings.FILE_ENCRYPTION_KEY:
+        if settings.FILE_ENCRYPTION_KEY and settings.FILE_ENCRYPTION_KEY.strip():
             _cached_master_key = _decode_key_material(settings.FILE_ENCRYPTION_KEY)
             return _cached_master_key
+
+        if settings.is_production:
+            raise RuntimeError(
+                "Missing required FILE_ENCRYPTION_KEY in production mode (ENVIRONMENT=production). "
+                "Refusing to fall back to ephemeral key generation to protect encrypted file custody."
+            )
 
         key_path = settings.LOCAL_KEY_FILE
         if os.path.exists(key_path):
@@ -74,7 +80,7 @@ def get_master_key() -> bytes:
             _cached_master_key = _decode_key_material(stored)
             return _cached_master_key
 
-        # Local zero-config development: generate a fresh CSPRNG 256-bit key outside git
+        # Local zero-config development only: generate a fresh CSPRNG 256-bit key outside git
         os.makedirs(os.path.dirname(key_path), exist_ok=True)
         new_key = secrets.token_bytes(32)
         encoded = base64.urlsafe_b64encode(new_key).decode("ascii")

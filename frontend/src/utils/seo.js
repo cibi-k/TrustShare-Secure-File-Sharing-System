@@ -1,3 +1,47 @@
+export const TAB_TO_PATH = {
+  dashboard: '/',
+  files: '/files',
+  'shared-with-me': '/shared',
+  starred: '/starred',
+  trash: '/trash',
+  activities: '/activity',
+  notifications: '/notifications',
+  settings: '/settings',
+  'audit-logs': '/audit-logs',
+  reports: '/reports',
+  'storage-analytics': '/analytics',
+  'security-monitoring': '/security',
+  admin: '/admin',
+};
+
+export const AUTH_TO_PATH = {
+  landing: '/',
+  login: '/login',
+  register: '/register',
+};
+
+export const ADMIN_ONLY_TABS = new Set([
+  'audit-logs',
+  'reports',
+  'storage-analytics',
+  'security-monitoring',
+  'admin',
+]);
+
+export function parseUrlPath(pathname = '/') {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/login') return { authView: 'login', tab: 'dashboard' };
+  if (clean === '/register') return { authView: 'register', tab: 'dashboard' };
+  if (clean === '/overview' || clean === '/') return { authView: 'landing', tab: 'dashboard' };
+
+  for (const [tabId, path] of Object.entries(TAB_TO_PATH)) {
+    if (path === clean) {
+      return { authView: 'landing', tab: tabId };
+    }
+  }
+  return { authView: 'landing', tab: 'dashboard' };
+}
+
 /**
  * Updates document title, meta description, and crawler indexing policy per view.
  * Private workspace views and share token links set noindex, nofollow automatically.
@@ -26,9 +70,12 @@ export function applyRouteMetadata({
   }
   robotsEl.setAttribute('content', isPrivate ? 'noindex, nofollow' : 'index, follow');
 
-  let canonicalEl = document.querySelector('link[rel="canonical"]');
+  const canonicalEl = document.querySelector('link[rel="canonical"]');
   if (canonicalEl && typeof window !== 'undefined') {
-    canonicalEl.setAttribute('href', isPrivate ? window.location.origin + '/' : window.location.origin + '/');
+    canonicalEl.setAttribute(
+      'href',
+      isPrivate ? `${window.location.origin}/` : `${window.location.origin}${window.location.pathname}`
+    );
   }
 }
 
