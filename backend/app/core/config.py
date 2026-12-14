@@ -6,6 +6,11 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "TrustShare"
     VERSION: str = "2.0.0"
     API_V1_STR: str = "/api/v1"
+    ENVIRONMENT: str = "development"  # "development" | "production"
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() in ("production", "prod")
     
     # Security & JWT
     SECRET_KEY: str = "trustshare_development_super_secret_jwt_key_2026_change_in_production"

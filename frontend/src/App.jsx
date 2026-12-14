@@ -2,7 +2,14 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle, AlertCircle, X } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import api from './services/api';
-import { applyRouteMetadata, TAB_METADATA } from './utils/seo';
+import {
+  ADMIN_ONLY_TABS,
+  AUTH_TO_PATH,
+  TAB_METADATA,
+  TAB_TO_PATH,
+  applyRouteMetadata,
+  parseUrlPath,
+} from './utils/seo';
 
 // Layout & Public Entry
 import { Sidebar } from './components/layout/Sidebar';
@@ -57,14 +64,14 @@ const SettingsView = lazy(() =>
 export default function App() {
   const { user, loading: authLoading, login, register, logout, refreshUser } = useAuth();
 
-  // Public auth flow state ('landing' | 'login' | 'register')
-  const [authView, setAuthView] = useState('landing');
+  // Public auth flow state ('landing' | 'login' | 'register') initialized from URL path
+  const [authView, setAuthView] = useState(() => parseUrlPath(window.location.pathname).authView);
 
   // Navigation & filters
   const [sharedTokenParam, setSharedTokenParam] = useState(() =>
     new URLSearchParams(window.location.search).get('share')
   );
-  const [currentTab, setCurrentTab] = useState('dashboard');
+  const [currentTab, setCurrentTab] = useState(() => parseUrlPath(window.location.pathname).tab);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [stats, setStats] = useState(null);
   const [files, setFiles] = useState([]);
@@ -110,11 +117,51 @@ export default function App() {
     applyRouteMetadata(TAB_METADATA[currentTab] || TAB_METADATA.dashboard);
   }, [user, authView, currentTab, sharedTokenParam]);
 
+  const syncBrowserUrl = (targetPath, replace = false) => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('share')) return;
+    if (window.location.pathname === targetPath) return;
+    const method = replace ? 'replaceState' : 'pushState';
+    window.history[method]({}, '', targetPath);
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const nextShare = new URLSearchParams(window.location.search).get('share');
+      setSharedTokenParam(nextShare);
+      if (nextShare) return;
+      const parsed = parseUrlPath(window.location.pathname);
+      setAuthView(parsed.authView);
+      const safeTab =
+        user && ADMIN_ONLY_TABS.has(parsed.tab) && user.role !== 'Admin'
+          ? 'dashboard'
+          : parsed.tab;
+      setCurrentTab(safeTab);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [user?.role]);
+
+  const navigateAuth = (nextAuth) => {
+    setAuthView(nextAuth);
+    syncBrowserUrl(AUTH_TO_PATH[nextAuth] || '/', false);
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    setAuthView('landing');
+    setCurrentTab('dashboard');
+    syncBrowserUrl('/', false);
+  };
+
   const navigateWithTransition = (nextTab) => {
+    if (ADMIN_ONLY_TABS.has(nextTab) && user?.role !== 'Admin') return;
+
     const update = () => {
       setCurrentTab(nextTab);
       setSelectedCategory(null);
       setActiveFolderId(null);
+      syncBrowserUrl(TAB_TO_PATH[nextTab] || '/', false);
     };
 
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -220,8 +267,8 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (authLoading) return;
     if (!user) {
-      setCurrentTab('dashboard');
       setActiveFolderId(null);
       setSelectedCategory(null);
       setSearchQuery('');
@@ -233,12 +280,20 @@ export default function App() {
       setRecentNotifs([]);
       return;
     }
+
+    if (ADMIN_ONLY_TABS.has(currentTab) && user.role !== 'Admin') {
+      setCurrentTab('dashboard');
+      syncBrowserUrl('/', true);
+    } else if (window.location.pathname === '/login' || window.location.pathname === '/register') {
+      syncBrowserUrl(TAB_TO_PATH[currentTab] || '/', true);
+    }
+
     fetchStats();
     fetchFolders();
     fetchNotificationsSummary();
     const timer = setInterval(fetchNotificationsSummary, 30000);
     return () => clearInterval(timer);
-  }, [user?.id]);
+  }, [user?.id, authLoading]);
 
   useEffect(() => {
     if (!user) return;
@@ -391,7 +446,7 @@ export default function App() {
       <SharedLinkLanding
         shareToken={sharedTokenParam}
         onBackToApp={() => {
-          window.history.replaceState({}, '', window.location.pathname);
+          window.history.replaceState({}, '', '/login');
           setSharedTokenParam(null);
           setAuthView('login');
         }}
@@ -416,8 +471,8 @@ export default function App() {
     if (authView === 'landing') {
       return (
         <LandingPage
-          onGoLogin={() => setAuthView('login')}
-          onGoRegister={() => setAuthView('register')}
+          onGoLogin={() => navigateAuth('login')}
+          onGoRegister={() => navigateAuth('register')}
         />
       );
     }
@@ -428,14 +483,14 @@ export default function App() {
           {authView === 'login' ? (
             <LoginForm
               onLogin={login}
-              onSwitchToRegister={() => setAuthView('register')}
-              onBackToLanding={() => setAuthView('landing')}
+              onSwitchToRegister={() => navigateAuth('register')}
+              onBackToLanding={() => navigateAuth('landing')}
             />
           ) : (
             <RegisterForm
               onRegister={register}
-              onSwitchToLogin={() => setAuthView('login')}
-              onBackToLanding={() => setAuthView('landing')}
+              onSwitchToLogin={() => navigateAuth('login')}
+              onBackToLanding={() => navigateAuth('landing')}
             />
           )}
         </main>
@@ -463,7 +518,7 @@ export default function App() {
       <div className="flex-1 flex flex-col min-w-0">
         <Navbar
           user={user}
-          onLogout={logout}
+          onLogout={handleLogout}
           onOpenUpload={() => setIsUploadOpen(true)}
           onOpenNewFolder={() => setIsNewFolderOpen(true)}
           searchQuery={searchQuery}

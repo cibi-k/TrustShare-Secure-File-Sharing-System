@@ -376,6 +376,27 @@ def run_mock_unit_tests():
     assert_true(isinstance(LocalStorageProvider(), LocalStorageProvider), "Local fallback provider check")
     print("[MOCK UNIT TEST] Deterministic boto3 Stubber S3 unit check PASSED", flush=True)
 
+    # 3. [MOCK UNIT TEST] Verify production fail-safe refuses ephemeral key fallback without FILE_ENCRYPTION_KEY
+    import app.core.encryption as enc_mod
+    orig_env = settings.ENVIRONMENT
+    orig_key = settings.FILE_ENCRYPTION_KEY
+    orig_cache = enc_mod._cached_master_key
+    try:
+        settings.ENVIRONMENT = "production"
+        settings.FILE_ENCRYPTION_KEY = None
+        enc_mod._cached_master_key = None
+        raised = False
+        try:
+            enc_mod.get_master_key()
+        except RuntimeError as exc:
+            raised = "FILE_ENCRYPTION_KEY" in str(exc)
+        assert_true(raised, "Expected RuntimeError when ENVIRONMENT=production and FILE_ENCRYPTION_KEY is missing")
+        print("[MOCK UNIT TEST] Production fail-safe encryption check PASSED", flush=True)
+    finally:
+        settings.ENVIRONMENT = orig_env
+        settings.FILE_ENCRYPTION_KEY = orig_key
+        enc_mod._cached_master_key = orig_cache
+
 
 def main():
     run_real_integration_tests()
