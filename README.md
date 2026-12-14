@@ -7,11 +7,23 @@
 
 # TrustShare – Secure File-Sharing System
 
-**A minimal, role-governed file-sharing platform featuring AES-256-GCM encryption at rest, SHA-256 integrity verification, JWT revocation, expiring share links, and Admin governance.**
+### PROJECT STATUS: MILESTONES 1–3 COMPLETED
 
-[![Milestone 1](https://img.shields.io/badge/Milestone_1-Completed-166534?style=flat-square)](./docs/MILESTONE1_STATUS.md)
-[![Milestone 2](https://img.shields.io/badge/Milestone_2-Completed-15803D?style=flat-square)](./docs/MILESTONE2_REPORT.md)
-[![Milestone 3](https://img.shields.io/badge/Milestone_3-Completed-15803D?style=flat-square)](./docs/MILESTONE3_REPORT.md)
+![Project Status: Milestones 1–3 Completed](https://img.shields.io/badge/PROJECT_STATUS-MILESTONES_1%E2%80%933_COMPLETED-166534?style=for-the-badge)
+
+</div>
+
+- **Milestone 1 – Completed** — Project foundation, authentication, RBAC, and core file/folder vault.
+- **Milestone 2 – Completed** — AES-256-GCM encryption, SHA-256 verification, PostgreSQL 17, AWS S3 cloud storage, and revocable sharing.
+- **Milestone 3 – Completed** — Activity monitoring, immutable audit logs, in-app notifications, CSV reports, storage analytics, and suspicious activity detection *(locally verified; Milestone 4 deployment remains Planned, and MongoDB, Redis, and external email delivery are currently offline/unconfigured locally)*.
+
+<div align="center">
+
+**A locally verified secure file-sharing platform featuring AES-256-GCM encryption, SHA-256 integrity verification, JWT authentication and role-based access, secure AWS S3 storage, activity monitoring and audit logging, and in-app notifications with suspicious activity security monitoring.**
+
+[![Milestone 1: Completed](https://img.shields.io/badge/Milestone_1-Completed-166534?style=flat-square)](./docs/MILESTONE1_STATUS.md)
+[![Milestone 2: Completed](https://img.shields.io/badge/Milestone_2-Completed-15803D?style=flat-square)](./docs/MILESTONE2_REPORT.md)
+[![Milestone 3: Completed](https://img.shields.io/badge/Milestone_3-Completed-15803D?style=flat-square)](./docs/MILESTONE3_REPORT.md)
 [![Branch](https://img.shields.io/badge/Branch-Cibi--K-166534?style=flat-square)](https://github.com/springboardmentor3010s/TrustShare-Secure-File-Sharing-System/tree/Cibi-K)
 [![React](https://img.shields.io/badge/React-18.3-15803D?style=flat-square&logo=react&logoColor=white)](https://react.dev)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-15803D?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
@@ -227,6 +239,7 @@ flowchart LR
 <details>
 <summary>Additional UI &amp; Word Deliverables (<code>docs/</code>)</summary>
 
+- [`LOCAL_MILESTONE3_DEMO_GUIDE.md`](./LOCAL_MILESTONE3_DEMO_GUIDE.md) — Localhost Milestone 3 mentor demonstration walkthrough, verification results & cleanup guide
 - [`docs/MILESTONE3_INITIAL_AUDIT.md`](./docs/MILESTONE3_INITIAL_AUDIT.md) — Phase 1 baseline audit, security gaps & deployment blockers
 - [`docs/MILESTONE3_IMPLEMENTATION_REPORT.md`](./docs/MILESTONE3_IMPLEMENTATION_REPORT.md) — Milestone 3 implementation details across all 6 tasks + UI transformation
 - [`docs/MILESTONE3_TEST_REPORT.md`](./docs/MILESTONE3_TEST_REPORT.md) — Verified automated backend test counts, Vite production build & live browser UI QA
