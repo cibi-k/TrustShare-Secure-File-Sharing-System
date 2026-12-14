@@ -58,13 +58,10 @@ flowchart TD
 ## 2. Layer-by-Layer Architectural Decomposition
 
 ### 2.1 Presentation Tier (Frontend)
-- **Framework:** React 18 Single Page Application (SPA) bundled with Vite for ultra-fast Hot Module Replacement (HMR) and optimized static production builds.
-- **Design System:** Tailwind CSS customized with the TrustShare official palette:
-  - **Dark Green (`#166534`):** High-emphasis headers, active brand indicators, sidebar.
-  - **Primary Green (`#15803D`):** Primary action buttons, progress indicators, active controls.
-  - **Light Green (`#DCFCE7`):** Accent badges, subtle card highlights, status pills.
-  - **Clean White (`#FFFFFF`):** High-contrast, clean SaaS background.
-- **Client State & Security:** JWT tokens are maintained in client local storage with automatic Axios interceptors injecting `Authorization: Bearer <token>` into outbound requests. Automatic 401 interception flushes invalid sessions.
+- **Framework:** React 18 Single Page Application (SPA) bundled with Vite (`frontend/vercel.json` configured for Vercel SPA routing & security headers) with lazy-loaded route chunks for monitoring, governance, settings, and file preview modals.
+- **Design System (`UI_DESIGN_SYSTEM.md`):** Classic Editorial × Green Liquid Glass Morphism pairing `Newsreader` serif headings, `Plus Jakarta Sans`/`Inter` body typography, and `JetBrains Mono` metadata over a light `#F7F8FA` editorial canvas with `#0B2418` smoked glass and frosted `#DCFCE7`/`#166534` panels.
+- **Interaction & Navigation Architecture:** Shared-element liquid pill indicator (`Sidebar.jsx`), View Transitions (`document.startViewTransition` with `prefers-reduced-motion`), native top-layer `<dialog>` modals, non-blocking `SplitConfirmButton` destructive controls, and private-route `<meta name="robots" content="noindex, nofollow">` governance.
+- **Client State & Security:** JWT tokens are maintained in client local storage with automatic Axios interceptors injecting `Authorization: Bearer <token>` into outbound requests (`VITE_API_URL` configured for production deployment). Automatic 401 interception flushes invalid sessions.
 
 ### 2.2 Application Tier (FastAPI Backend)
 - **Framework:** Python 3.12 with FastAPI for native asynchronous request handling, OpenAPI auto-documentation (`/docs`), and dependency injection.

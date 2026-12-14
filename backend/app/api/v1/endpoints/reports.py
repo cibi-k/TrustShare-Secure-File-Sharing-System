@@ -22,6 +22,9 @@ def get_file_activity_report(
     date_to: Optional[str] = Query(None, max_length=40),
     user_id: Optional[str] = Query(None, max_length=64),
     event_type: Optional[str] = Query(None, max_length=50),
+    search: Optional[str] = Query(None, max_length=120),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=200),
     db: Session = Depends(get_db),
     admin_user: User = Depends(require_admin),
 ):
@@ -32,6 +35,9 @@ def get_file_activity_report(
         date_to=date_to,
         user_id=user_id,
         event_type=event_type,
+        search=search,
+        page=page,
+        page_size=page_size,
     )
 
 
@@ -67,6 +73,9 @@ def get_security_report(
     user_id: Optional[str] = Query(None, max_length=64),
     event_type: Optional[str] = Query(None, max_length=50),
     severity: Optional[str] = Query(None, max_length=20),
+    search: Optional[str] = Query(None, max_length=120),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=200),
     db: Session = Depends(get_db),
     admin_user: User = Depends(require_admin),
 ):
@@ -78,6 +87,9 @@ def get_security_report(
         user_id=user_id,
         event_type=event_type,
         severity=severity,
+        search=search,
+        page=page,
+        page_size=page_size,
     )
 
 

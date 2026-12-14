@@ -78,6 +78,8 @@ class Settings(BaseSettings):
     ]
 
     # CORS Origins for Frontend Integration
+    FRONTEND_URL: str = ""
+    CORS_ORIGIN_REGEX: Optional[str] = None
     CORS_ORIGINS: List[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",

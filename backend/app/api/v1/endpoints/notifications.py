@@ -11,6 +11,7 @@ from app.schemas.notification_schema import (
 )
 from app.services.auth_service import get_current_user, require_admin
 from app.services.notification_service import (
+    get_notification_delivery_status,
     get_unread_count,
     list_admin_security_notifications,
     list_user_notifications,
@@ -19,6 +20,14 @@ from app.services.notification_service import (
 )
 
 router = APIRouter()
+
+
+@router.get("/delivery-status")
+def read_notification_delivery_status(
+    current_user: User = Depends(get_current_user),
+):
+    """Report actual delivery channel status (in-app active vs unconfigured email)."""
+    return get_notification_delivery_status()
 
 
 @router.get("/", response_model=PaginatedNotificationResponse)

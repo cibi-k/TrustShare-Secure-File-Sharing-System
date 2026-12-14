@@ -46,6 +46,10 @@ def ensure_milestone2_schema(target_engine=engine) -> None:
             ("resource", "VARCHAR(255)"),
             ("status", "VARCHAR(20) NOT NULL DEFAULT 'SUCCESS'"),
         ],
+        "notifications": [
+            ("delivery_channel", "VARCHAR(32) NOT NULL DEFAULT 'in_app'"),
+            ("delivery_status", "VARCHAR(32) NOT NULL DEFAULT 'DELIVERED'"),
+        ],
     }
 
     with target_engine.begin() as conn:

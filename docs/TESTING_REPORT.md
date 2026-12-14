@@ -24,14 +24,11 @@ This report records the verified test execution results across **PostgreSQL 17 (
 | `backend/test_phase1_phase2.py` (Real) | **Live AWS STS/S3 + PostgreSQL 17** ciphertext, presigned HTTPS (`200`), anonymous block (`403`), expiry/revocation (`410`) & S3 cleanup | **5** | **0** | **0** |
 | `backend/test_phase1_phase2.py` (Mock) | **Mock-Based Unit Tests** for offline MongoDB CRUD/indexes, offline Redis JSON/TTL/counters & Stubber S3 | **3** | **0** | **0** |
 | `backend/test_milestone3_task1_task2.py` | **Live PostgreSQL 17 + Live AWS S3** Task I Activity Monitor & Task II Immutable Audit Logs (all 10 required events, RBAC, IDOR, redaction, pagination) | **2** *(group suites)* | **0** | **0** |
-| `backend/test_milestone3_tasks3_to_6.py` | **Live PostgreSQL 17 + Live AWS S3** Task III Notifications, Task IV Reports + CSV, Task V Storage Analytics + live S3 scan, Task VI Suspicious Activity Detection | **4** *(group suites)* | **0** | **0** |
-| `frontend` (`npm run build`) | **Production Vite Bundle** (`1657` modules transformed in `5.84s`) | **1** | **0** | **0** |
+| `backend/test_milestone3_tasks3_to_6.py` | **Live PostgreSQL 17 + Live AWS S3** Task III Notifications + expiry/delivery-status, Task IV Reports + CSV + pagination, Task V Storage Analytics + live S3 scan, Task VI Suspicious Activity Detection, Preview & Account Settings | **5** *(group suites)* | **0** | **0** |
+| `frontend` (`npm run build`) | **Production Vite Bundle** (`1665` modules transformed in `9.48s`) | **1** | **0** | **0** |
 
 ---
 
 ## 3. Live HTTP & Browser UI Verification Notes
 
-- **Live HTTP Serving Verified (`200 OK`):** Verified React UI (`http://127.0.0.1:3000/`) and FastAPI Health (`http://127.0.0.1:8000/api/v1/health/databases`) returned HTTP `200` with `relational_postgresql="connected"` and `aws_s3="connected"`.
-- **Interactive Chrome UI Check:**
-  - Tasks I & II (`Activity Monitor` and Admin `Audit Logs`) were previously verified interactively in Chrome with **0 console errors** and **0 failed network calls**.
-  - Interactive Chrome UI clicking for Tasks III–VI views (`Notifications`, `Reports`, `Storage Analytics`, `Security Monitoring`) was **BLOCKED** in this environment because local Chrome remote debugging (`DevToolsActivePort`) was inactive; all underlying APIs and the production Vite bundle compiled and passed cleanly.
+- **Live HTTP Serving & Interactive Verification (`0` console errors, `0` warnings):** Verified public **Landing Page**, **Sign In**, **Overview Dashboard**, **My Files**, **Activity**, **Notifications**, **Audit Logs**, **Reports**, **Analytics**, **Security Center**, and **Settings** in Chrome at `http://127.0.0.1:3000/` (`1280×800` desktop & `375×812` mobile) connected to FastAPI (`http://127.0.0.1:8000`), confirming **42/42** HTTP checks succeeded and zero horizontal overflow occurred.

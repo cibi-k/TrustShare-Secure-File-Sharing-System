@@ -57,13 +57,16 @@ export const StorageAnalyticsView = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#166534]/12">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+            Capacity &amp; Cloud Custody
+          </p>
+          <h1 id="workspace-view-heading" tabIndex={-1} className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#101722] mt-0.5 focus:outline-none">
             Storage Analytics &amp; Usage Monitoring
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            PostgreSQL quota/category analytics paired cleanly with live AWS S3 bucket metrics
+          <p className="text-sm text-[#344256] mt-1">
+            PostgreSQL quota and category analytics paired transparently with live AWS S3 bucket object metrics
           </p>
         </div>
 

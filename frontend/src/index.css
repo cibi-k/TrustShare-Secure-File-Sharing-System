@@ -5,21 +5,167 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    color-scheme: light;
   }
 
   body {
-    @apply bg-white text-slate-800 font-sans antialiased selection:bg-[#DCFCE7] selection:text-[#166534];
+    @apply bg-[#F7F8FA] text-[#101722] font-sans antialiased selection:bg-[#DCFCE7] selection:text-[#166534];
+  }
+
+  :focus-visible {
+    outline: 2px solid #15803D;
+    outline-offset: 2px;
   }
 }
 
-/* Smooth compositor-only keyframe animations */
+/* ============================================================
+   CLASSIC EDITORIAL x GREEN LIQUID GLASS MORPHISM SURFACES
+   ============================================================ */
+
+.editorial-backdrop {
+  background-color: #F7F8FA;
+  background-image:
+    radial-gradient(60rem 36rem at 12% -6%, rgba(220, 252, 231, 0.65), transparent 62%),
+    radial-gradient(48rem 32rem at 92% 4%, rgba(22, 101, 52, 0.08), transparent 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, #F7F8FA 48%);
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.80);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  border: 1px solid rgba(22, 101, 52, 0.13);
+  box-shadow:
+    0 10px 30px -14px rgba(11, 36, 24, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.glass-panel-interactive {
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease,
+    background-color 220ms ease;
+}
+
+.glass-panel-interactive:hover {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(21, 128, 61, 0.28);
+  box-shadow:
+    0 18px 36px -14px rgba(22, 101, 52, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.glass-smoked {
+  background: linear-gradient(145deg, rgba(11, 36, 24, 0.93) 0%, rgba(16, 23, 34, 0.94) 100%);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid rgba(220, 252, 231, 0.18);
+  box-shadow:
+    0 20px 44px -16px rgba(11, 36, 24, 0.45),
+    inset 0 1px 0 rgba(220, 252, 231, 0.22);
+}
+
+.glass-header {
+  background: rgba(247, 248, 250, 0.82);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border-bottom: 1px solid rgba(22, 101, 52, 0.11);
+}
+
+/* Shared-element liquid pill indicator inside navigation */
+.liquid-pill-indicator {
+  background: linear-gradient(135deg, rgba(220, 252, 231, 0.95) 0%, rgba(187, 247, 208, 0.72) 100%);
+  border: 1px solid rgba(21, 128, 61, 0.26);
+  box-shadow:
+    0 6px 16px -6px rgba(21, 128, 61, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Top-layer native <dialog> containment (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(11, 36, 24, 0.42);
+  backdrop-filter: blur(6px);
+}
+
+/* Visually hidden & accessible skip link */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 60;
+  padding: 0.625rem 1rem;
+  border-radius: 0.75rem;
+  background: #0B2418;
+  color: #DCFCE7;
+  font-size: 0.75rem;
+  font-weight: 600;
+  box-shadow: 0 10px 24px rgba(11, 36, 24, 0.3);
+}
+
+/* Semantic skeleton pattern (Modern Web Guidance) */
+.skeleton[aria-busy="true"] {
+  --skeleton-tone: rgba(22, 101, 52, 0.10);
+  --skeleton-highlight: rgba(220, 252, 231, 0.65);
+}
+
+.skeleton-bar {
+  background-color: rgba(22, 101, 52, 0.10);
+  border-radius: 0.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-bar {
+    background-image: linear-gradient(
+      110deg,
+      transparent 0%,
+      rgba(220, 252, 231, 0.65) 45%,
+      transparent 90%
+    );
+    background-size: 200% 100%;
+    animation: skeletonShimmer 1.6s linear infinite;
+  }
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* Keyframe animations */
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes fadeSlideUp {
@@ -67,28 +213,24 @@
 }
 
 @keyframes progressShimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(200%);
-  }
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
 }
 
 .animate-fade-in {
-  animation: fadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-slide-up {
-  animation: fadeSlideUp 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeSlideUp 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-modal-in {
-  animation: modalScaleIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: modalScaleIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-drawer-in {
-  animation: drawerSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: drawerSlideIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-dropdown-in {
@@ -108,8 +250,16 @@
     animation: fadeIn 120ms ease-out both;
   }
 
-  .animate-progress-sheen {
+  .animate-progress-sheen,
+  .liquid-pill-indicator {
     animation: none;
+    transition: none;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 
@@ -119,12 +269,12 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f8fafc;
+  background: #F7F8FA;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgba(22, 101, 52, 0.24);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgba(21, 128, 61, 0.45);
 }

@@ -7,15 +7,17 @@ Sanitizes descriptions so passwords, tokens, AWS keys, and file contents are nev
 
 import logging
 import math
-from datetime import datetime, timezone
-from typing import List, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException, Request, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
+from app.models.file import File
 from app.models.notification import Notification
+from app.models.permission import FilePermission
 from app.models.user import User
 from app.schemas.notification_schema import NotificationItem, PaginatedNotificationResponse
 from app.services.audit_service import record_event, sanitize_text
@@ -33,6 +35,8 @@ def create_notification(
     resource: Optional[str] = None,
     severity: str = "INFO",
     is_admin_alert: bool = False,
+    delivery_channel: str = "in_app",
+    delivery_status: str = "DELIVERED",
     commit: bool = True,
     isolated: bool = False,
 ) -> Optional[Notification]:
@@ -49,6 +53,8 @@ def create_notification(
         resource=sanitize_text(resource, max_len=255),
         is_read=False,
         is_admin_alert=bool(is_admin_alert),
+        delivery_channel=(delivery_channel or "in_app").strip().lower()[:32],
+        delivery_status=(delivery_status or "DELIVERED").strip().upper()[:32],
     )
 
     try:
@@ -118,7 +124,81 @@ def notify_admins(
     return created
 
 
+def generate_expiring_share_reminders(db: Session, user_id: str) -> int:
+    """Generates deduplicated SHARE_EXPIRING alerts for links expiring within 24 hours."""
+    if not user_id:
+        return 0
+    now = datetime.now(timezone.utc)
+    horizon = now + timedelta(hours=24)
+    created = 0
+    try:
+        candidates = (
+            db.query(FilePermission, File)
+            .join(File, FilePermission.file_id == File.id)
+            .filter(
+                FilePermission.is_revoked == False,
+                File.is_trashed == False,
+                FilePermission.expires_at.isnot(None),
+                or_(
+                    FilePermission.created_by_user_id == user_id,
+                    FilePermission.shared_with_user_id == user_id,
+                ),
+            )
+            .all()
+        )
+        for perm, file_obj in candidates:
+            exp = perm.expires_at if perm.expires_at.tzinfo else perm.expires_at.replace(tzinfo=timezone.utc)
+            if not (now < exp <= horizon):
+                continue
+            dedup_resource = f"share_expiry:{perm.id}"
+            exists = (
+                db.query(Notification.id)
+                .filter(
+                    Notification.recipient_user_id == user_id,
+                    Notification.notification_type == "SHARE_EXPIRING",
+                    Notification.resource == dedup_resource,
+                )
+                .first()
+            )
+            if exists:
+                continue
+            hours_left = max(1, int((exp - now).total_seconds() // 3600))
+            n = create_notification(
+                db,
+                recipient_user_id=user_id,
+                notification_type="SHARE_EXPIRING",
+                severity="LOW",
+                title=f"Share Link Expiring Soon: '{file_obj.original_name}'",
+                description=f"Shared access ({perm.access_level}) expires in approximately {hours_left} hour(s).",
+                resource=dedup_resource,
+                delivery_channel="in_app",
+                delivery_status="DELIVERED",
+            )
+            if n is not None:
+                created += 1
+    except Exception as exc:
+        logger.debug("Expiring share reminder scan skipped: %s", exc)
+    return created
+
+
+def get_notification_delivery_status() -> Dict[str, Any]:
+    """Reports honest runtime availability of notification delivery channels."""
+    return {
+        "in_app": {
+            "enabled": True,
+            "status": "ACTIVE",
+            "backing_store": "PostgreSQL notifications table",
+        },
+        "email": {
+            "enabled": False,
+            "status": "NOT_CONFIGURED",
+            "detail": "No external SMTP or AWS SES provider is configured; only in-app notifications are dispatched.",
+        },
+    }
+
+
 def get_unread_count(db: Session, user_id: str) -> int:
+    generate_expiring_share_reminders(db, user_id)
     return (
         db.query(func.count(Notification.id))
         .filter(Notification.recipient_user_id == user_id, Notification.is_read == False)
@@ -138,6 +218,7 @@ def list_user_notifications(
     page: int = 1,
     page_size: int = 15,
 ) -> PaginatedNotificationResponse:
+    generate_expiring_share_reminders(db, recipient_user_id)
     query = db.query(Notification).filter(Notification.recipient_user_id == recipient_user_id)
 
     if unread_only:

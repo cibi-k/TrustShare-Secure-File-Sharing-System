@@ -18,6 +18,9 @@ export const ReportsView = ({ onToast }) => {
   const [dateTo, setDateTo] = useState('');
   const [userId, setUserId] = useState('');
   const [eventType, setEventType] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [users, setUsers] = useState([]);
 
   const [fileReport, setFileReport] = useState(null);
@@ -37,11 +40,12 @@ export const ReportsView = ({ onToast }) => {
     setLoading(true);
     setError('');
     try {
-      const params = {};
+      const params = { page, page_size: pageSize };
       if (dateFrom) params.date_from = dateFrom;
       if (dateTo) params.date_to = dateTo;
       if (userId) params.user_id = userId;
       if (eventType) params.event_type = eventType;
+      if (search.trim()) params.search = search.trim();
 
       const [fRes, sRes] = await Promise.all([
         api.get('/reports/file-activity', { params }),
@@ -54,7 +58,7 @@ export const ReportsView = ({ onToast }) => {
     } finally {
       setLoading(false);
     }
-  }, [dateFrom, dateTo, userId, eventType]);
+  }, [dateFrom, dateTo, userId, eventType, search, page]);
 
   useEffect(() => {
     loadReports();
@@ -68,6 +72,7 @@ export const ReportsView = ({ onToast }) => {
       if (dateTo) params.date_to = dateTo;
       if (userId) params.user_id = userId;
       if (eventType) params.event_type = eventType;
+      if (search.trim()) params.search = search.trim();
 
       const endpoint =
         reportTab === 'file-activity' ? '/reports/file-activity/export' : '/reports/security/export';
@@ -96,6 +101,8 @@ export const ReportsView = ({ onToast }) => {
     setDateTo('');
     setUserId('');
     setEventType('');
+    setSearch('');
+    setPage(1);
   };
 
   const fSummary = fileReport?.summary || {};
@@ -119,12 +126,15 @@ export const ReportsView = ({ onToast }) => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#166534]/12">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+            Compliance &amp; Export
+          </p>
+          <h1 id="workspace-view-heading" tabIndex={-1} className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#101722] mt-0.5 focus:outline-none">
             File Activity &amp; Security Reports
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-[#344256] mt-1">
             Generated dynamically from live PostgreSQL audit trails &amp; security events
           </p>
         </div>
@@ -173,7 +183,18 @@ export const ReportsView = ({ onToast }) => {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-center">
+      <div className="glass-panel rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-center">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+          placeholder="Search resource or user..."
+          aria-label="Search report records"
+          className="text-xs border border-[#E5E7EB] rounded-xl px-3 py-2 bg-white text-[#101722] focus:outline-none focus:border-[#15803D]"
+        />
         <input
           type="date"
           value={dateFrom}
@@ -405,6 +426,87 @@ export const ReportsView = ({ onToast }) => {
           </div>
         </div>
       )}
+
+      {/* Paginated Report Ledger */}
+      {(() => {
+        const rows =
+          reportTab === 'file-activity'
+            ? fileReport?.recent_operations || []
+            : securityReport?.security_events || [];
+        const pag =
+          reportTab === 'file-activity'
+            ? fileReport?.operations_pagination
+            : securityReport?.events_pagination;
+        const totalPages = pag?.total_pages || 1;
+        const totalRows = pag?.total ?? rows.length;
+        return (
+          <div className="glass-panel rounded-2xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between">
+              <h2 className="font-serif text-base font-semibold text-[#101722]">
+                {reportTab === 'file-activity' ? 'Detailed File Operations' : 'Detailed Security Detections'}
+              </h2>
+              <span className="font-mono text-xs text-[#344256]">{totalRows} matching record(s)</span>
+            </div>
+            {rows.length === 0 ? (
+              <p className="p-8 text-center text-xs text-[#344256]">No records match the current filters.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E5E7EB] bg-[#DCFCE7]/25 text-[11px] font-semibold uppercase tracking-wider text-[#344256]">
+                      <th scope="col" className="py-2.5 pl-5 pr-3">Event</th>
+                      <th scope="col" className="py-2.5 px-3">Actor</th>
+                      <th scope="col" className="py-2.5 px-3">Resource</th>
+                      <th scope="col" className="py-2.5 px-3">{reportTab === 'file-activity' ? 'Status' : 'Severity'}</th>
+                      <th scope="col" className="py-2.5 pr-5 pl-3 text-right">Timestamp</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E5E7EB]/70">
+                    {rows.map((r) => (
+                      <tr key={r.id} className="hover:bg-[#DCFCE7]/25 transition-colors">
+                        <td className="py-2.5 pl-5 pr-3 font-mono font-semibold text-[#101722]">{r.event_type}</td>
+                        <td className="py-2.5 px-3 text-[#344256]">{r.user_email || r.username}</td>
+                        <td className="py-2.5 px-3 text-[#101722] max-w-[200px] truncate">{r.resource}</td>
+                        <td className="py-2.5 px-3">
+                          <Badge variant={r.status === 'FAILURE' || r.severity === 'HIGH' || r.severity === 'CRITICAL' ? 'rose' : 'green'}>
+                            {reportTab === 'file-activity' ? r.status : r.severity}
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 pr-5 pl-3 text-right font-mono text-[#344256]">
+                          {(r.created_at || r.detected_at) ? new Date(r.created_at || r.detected_at).toLocaleString() : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="px-5 py-3 border-t border-[#E5E7EB] flex items-center justify-between text-xs text-[#344256] bg-[#F7F8FA]/80">
+              <span>
+                Page {pag?.page || page} of {totalPages}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

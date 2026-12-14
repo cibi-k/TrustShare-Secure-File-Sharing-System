@@ -36,6 +36,8 @@ frontend/dist/
 dist/
 .npm
 .eslintcache
+.vercel/
+frontend/.vercel/
 
 # Logs and temp files
 ~$*

@@ -70,6 +70,25 @@ def get_dashboard_stats(
         if not p.expires_at or (p.expires_at if p.expires_at.tzinfo else p.expires_at.replace(tzinfo=timezone.utc)) >= now
     )
 
+    # Active share links created/owned by current user
+    active_owned_shares = (
+        db.query(FilePermission)
+        .join(File, FilePermission.file_id == File.id)
+        .filter(
+            FilePermission.is_revoked == False,
+            File.is_trashed == False,
+            or_(
+                FilePermission.created_by_user_id == current_user.id,
+                File.owner_id == current_user.id,
+            ),
+        )
+        .all()
+    )
+    active_share_links_count = sum(
+        1 for p in active_owned_shares
+        if not p.expires_at or (p.expires_at if p.expires_at.tzinfo else p.expires_at.replace(tzinfo=timezone.utc)) >= now
+    )
+
     # Category counts
     docs_count = active_files_q.filter(or_(
         File.mime_type.ilike("%pdf%"),
@@ -152,6 +171,7 @@ def get_dashboard_stats(
             "total_files": total_files,
             "encrypted_files": encrypted_files,
             "shared_with_me_count": shared_with_me_count,
+            "active_share_links_count": active_share_links_count,
             "encryption_enabled": settings.ENCRYPTION_ENABLED,
         },
         "categories": {

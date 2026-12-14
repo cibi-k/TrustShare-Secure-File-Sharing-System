@@ -247,6 +247,43 @@ def run_tasks3_to_6_suite():
         assert_true("aws_secret_access_key" not in r_ana.text.lower() and "akia" not in r_ana.text.lower(), "Potential AWS credential leak in analytics response!")
         print("[LIVE PG + S3 TEST] Task V Storage Analytics (capacity, quotas, categories, trends, live S3 scan, RBAC) PASSED", flush=True)
 
+        # ================================================================
+        # MILESTONE 3 CLOSURE CHECKS — Preview, Delivery Status, Share Expiry Alert, Report Pagination & Settings
+        # ================================================================
+        r_prev = client.get(f"/api/v1/files/{file_id}/preview", headers=hdr_owner)
+        assert_true(r_prev.status_code == 200 and r_prev.content == payload, f"File preview failed: {r_prev.status_code}")
+        assert_true(r_prev.headers.get("x-content-type-options") == "nosniff", "Missing nosniff on preview")
+
+        r_deliv = client.get("/api/v1/notifications/delivery-status", headers=hdr_owner)
+        assert_true(r_deliv.status_code == 200 and r_deliv.json()["in_app"]["status"] == "ACTIVE" and r_deliv.json()["email"]["status"] == "NOT_CONFIGURED", f"Unexpected delivery status: {r_deliv.text}")
+
+        r_expsh = client.post(
+            f"/api/v1/files/{file_id}/share",
+            headers=hdr_owner,
+            json={"access_level": "viewer", "expires_in_hours": 12},
+        )
+        assert_true(r_expsh.status_code == 200, "Failed to create 12h expiring share")
+        r_dash = client.get("/api/v1/dashboard/stats", headers=hdr_owner)
+        assert_true(r_dash.status_code == 200 and r_dash.json()["storage"].get("active_share_links_count", 0) >= 1, "Missing active_share_links_count in dashboard stats")
+
+        r_exp_notifs = client.get("/api/v1/notifications", headers=hdr_owner, params={"notification_type": "SHARE_EXPIRING"})
+        assert_true(r_exp_notifs.status_code == 200 and r_exp_notifs.json()["total"] >= 1, "Expiring share reminder notification missing")
+
+        r_rpag = client.get("/api/v1/reports/file-activity", headers=hdr_adm, params={"page": 1, "page_size": 5, "search": f"m3_vault_{uid}.txt"})
+        assert_true(r_rpag.status_code == 200 and "operations_pagination" in r_rpag.json() and r_rpag.json()["operations_pagination"]["page_size"] == 5, "Report pagination metadata missing")
+
+        r_prof = client.patch("/api/v1/auth/me", headers=hdr_owner, json={"full_name": f"Owner Updated {uid}"})
+        assert_true(r_prof.status_code == 200 and f"Owner Updated {uid}" in r_prof.json()["full_name"], "Profile update failed")
+
+        r_pw_bad = client.post("/api/v1/auth/change-password", headers=hdr_owner, json={"current_password": "WrongPassword!", "new_password": "NewPassword999!"})
+        assert_true(r_pw_bad.status_code == 400, "Expected 400 on incorrect current password")
+
+        r_pw_ok = client.post("/api/v1/auth/change-password", headers=hdr_owner, json={"current_password": pw, "new_password": "UpdatedM3Password!"})
+        assert_true(r_pw_ok.status_code == 200, f"Password change failed: {r_pw_ok.text}")
+        r_relogin = client.post("/api/v1/auth/login", json={"email": owner_email, "password": "UpdatedM3Password!"})
+        assert_true(r_relogin.status_code == 200, "Relogin with updated password failed")
+        print("[LIVE PG + S3 TEST] Milestone 3 Gap-Closure Checks (preview, delivery-status, share-expiry reminder, report pagination, profile/password rotation) PASSED", flush=True)
+
         # Clean delete of uploaded file (also verifies FILE_DELETED + S3 cleanup)
         assert_true(client.delete(f"/api/v1/files/{file_id}?permanent=true", headers=hdr_owner).status_code == 200, "File permanent delete failed")
         file_id = None

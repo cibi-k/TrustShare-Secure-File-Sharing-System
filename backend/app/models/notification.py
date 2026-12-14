@@ -22,6 +22,8 @@ class Notification(Base):
     is_read = Column(Boolean, default=False, index=True, nullable=False)
     read_at = Column(DateTime(timezone=True), nullable=True)
     is_admin_alert = Column(Boolean, default=False, index=True, nullable=False)
+    delivery_channel = Column(String(32), default="in_app", nullable=False)
+    delivery_status = Column(String(32), default="DELIVERED", nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True, nullable=False)
 
     recipient = relationship("User")

@@ -17,6 +17,15 @@ class UserUpdate(BaseModel):
     full_name: Optional[str] = None
     password: Optional[str] = None
 
+
+class UserProfileUpdate(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=120)
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
 class UserResponse(UserBase):
     id: str
     role: str
