@@ -14,6 +14,8 @@ class NotificationItem(BaseModel):
     is_read: bool
     read_at: Optional[datetime] = None
     is_admin_alert: bool = False
+    delivery_channel: str = "in_app"
+    delivery_status: str = "DELIVERED"
     created_at: Optional[datetime] = None
 
     class Config:

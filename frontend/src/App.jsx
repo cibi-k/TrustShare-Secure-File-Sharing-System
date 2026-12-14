@@ -1,51 +1,70 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { ArrowRight, CheckCircle, AlertCircle, X } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import api from './services/api';
+import { applyRouteMetadata, TAB_METADATA } from './utils/seo';
 
-// Layout
+// Layout & Public Entry
 import { Sidebar } from './components/layout/Sidebar';
 import { Navbar } from './components/layout/Navbar';
-
-// Auth
+import { LandingPage } from './components/landing/LandingPage';
 import { LoginForm } from './components/auth/LoginForm';
 import { RegisterForm } from './components/auth/RegisterForm';
 
-// Dashboard
+// Dashboard & Core Workspace
 import { StorageStatsWidget } from './components/dashboard/StorageStatsWidget';
 import { CategoryGrid } from './components/dashboard/CategoryGrid';
 import { RecentFilesTable } from './components/dashboard/RecentFilesTable';
 import { RecentActivityList } from './components/dashboard/RecentActivityList';
-
-// Files
 import { FileManagementView } from './components/files/FileManagementView';
 import { SharedWithMeView } from './components/files/SharedWithMeView';
 import { SharedLinkLanding } from './components/files/SharedLinkLanding';
-import { AdminGovernanceView } from './components/admin/AdminGovernanceView';
-import { ActivityMonitoringView } from './components/activity/ActivityMonitoringView';
-import { AuditLogsView } from './components/admin/AuditLogsView';
-import { NotificationsView } from './components/notifications/NotificationsView';
-import { ReportsView } from './components/reports/ReportsView';
-import { StorageAnalyticsView } from './components/analytics/StorageAnalyticsView';
-import { SecurityMonitoringView } from './components/security/SecurityMonitoringView';
 import { UploadModal } from './components/files/UploadModal';
 import { FolderManagerModal } from './components/files/FolderManagerModal';
 import { FileShareModal } from './components/files/FileShareModal';
 import { FileDetailsDrawer } from './components/files/FileDetailsDrawer';
+import { SkeletonCard } from './components/ui/SkeletonCard';
 
-// Icons
-import { ArrowRight, CheckCircle, AlertCircle, X } from 'lucide-react';
+// Lazy-loaded Governance, Security, Analytics, Settings & Preview Modules
+const FilePreviewModal = lazy(() =>
+  import('./components/files/FilePreviewModal').then((m) => ({ default: m.FilePreviewModal }))
+);
+const ActivityMonitoringView = lazy(() =>
+  import('./components/activity/ActivityMonitoringView').then((m) => ({ default: m.ActivityMonitoringView }))
+);
+const AuditLogsView = lazy(() =>
+  import('./components/admin/AuditLogsView').then((m) => ({ default: m.AuditLogsView }))
+);
+const NotificationsView = lazy(() =>
+  import('./components/notifications/NotificationsView').then((m) => ({ default: m.NotificationsView }))
+);
+const ReportsView = lazy(() =>
+  import('./components/reports/ReportsView').then((m) => ({ default: m.ReportsView }))
+);
+const StorageAnalyticsView = lazy(() =>
+  import('./components/analytics/StorageAnalyticsView').then((m) => ({ default: m.StorageAnalyticsView }))
+);
+const SecurityMonitoringView = lazy(() =>
+  import('./components/security/SecurityMonitoringView').then((m) => ({ default: m.SecurityMonitoringView }))
+);
+const AdminGovernanceView = lazy(() =>
+  import('./components/admin/AdminGovernanceView').then((m) => ({ default: m.AdminGovernanceView }))
+);
+const SettingsView = lazy(() =>
+  import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
 
 export default function App() {
   const { user, loading: authLoading, login, register, logout, refreshUser } = useAuth();
 
-  // Auth page switch state
-  const [authView, setAuthView] = useState('login'); // 'login' | 'register'
+  // Public auth flow state ('landing' | 'login' | 'register')
+  const [authView, setAuthView] = useState('landing');
 
   // Navigation & filters
   const [sharedTokenParam, setSharedTokenParam] = useState(() =>
     new URLSearchParams(window.location.search).get('share')
   );
-  const [currentTab, setCurrentTab] = useState('dashboard'); // 'dashboard' | 'files' | 'shared-with-me' | 'starred' | 'trash' | 'admin'
+  const [currentTab, setCurrentTab] = useState('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [stats, setStats] = useState(null);
   const [files, setFiles] = useState([]);
@@ -56,12 +75,14 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [loadingData, setLoadingData] = useState(false);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const [recentNotifs, setRecentNotifs] = useState([]);
 
   // Modals & Drawer state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
   const [shareFileTarget, setShareFileTarget] = useState(null);
   const [detailFileTarget, setDetailFileTarget] = useState(null);
+  const [previewFileTarget, setPreviewFileTarget] = useState(null);
 
   // Toast feedback state
   const [toast, setToast] = useState(null);
@@ -75,6 +96,38 @@ export default function App() {
     const timer = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  // Dynamic route SEO & private workspace noindex governance
+  useEffect(() => {
+    if (sharedTokenParam) {
+      applyRouteMetadata(TAB_METADATA.shared);
+      return;
+    }
+    if (!user) {
+      applyRouteMetadata(TAB_METADATA[authView] || TAB_METADATA.landing);
+      return;
+    }
+    applyRouteMetadata(TAB_METADATA[currentTab] || TAB_METADATA.dashboard);
+  }, [user, authView, currentTab, sharedTokenParam]);
+
+  const navigateWithTransition = (nextTab) => {
+    const update = () => {
+      setCurrentTab(nextTab);
+      setSelectedCategory(null);
+      setActiveFolderId(null);
+    };
+
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if (reduceMotion || typeof document.startViewTransition !== 'function') {
+      update();
+      setTimeout(() => document.getElementById('workspace-view-heading')?.focus(), 40);
+      return;
+    }
+    const transition = document.startViewTransition(update);
+    transition.finished.finally(() => {
+      document.getElementById('workspace-view-heading')?.focus();
+    });
+  };
 
   const isReadOnly = user?.role === 'Guest';
 
@@ -91,12 +144,13 @@ export default function App() {
     }
   };
 
-  // Fetch Unread Notification Count
-  const fetchUnreadNotifCount = async () => {
+  // Fetch Notification count & recent snapshot
+  const fetchNotificationsSummary = async () => {
     if (!localStorage.getItem('trustshare_token')) return;
     try {
-      const res = await api.get('/notifications/unread-count');
+      const res = await api.get('/notifications', { params: { page: 1, page_size: 4 } });
       setUnreadNotifCount(res.data?.unread_count ?? 0);
+      setRecentNotifs(res.data?.items || []);
     } catch {}
   };
 
@@ -146,7 +200,7 @@ export default function App() {
     fetchStats();
     fetchFolders();
     fetchFiles();
-    fetchUnreadNotifCount();
+    fetchNotificationsSummary();
     if (currentTab === 'shared-with-me') {
       fetchSharedWithMe();
     }
@@ -176,12 +230,13 @@ export default function App() {
       setSharedWithMe([]);
       setFolders([]);
       setUnreadNotifCount(0);
+      setRecentNotifs([]);
       return;
     }
     fetchStats();
     fetchFolders();
-    fetchUnreadNotifCount();
-    const timer = setInterval(fetchUnreadNotifCount, 30000);
+    fetchNotificationsSummary();
+    const timer = setInterval(fetchNotificationsSummary, 30000);
     return () => clearInterval(timer);
   }, [user?.id]);
 
@@ -198,6 +253,7 @@ export default function App() {
         'reports',
         'storage-analytics',
         'security-monitoring',
+        'settings',
       ].includes(currentTab)
     ) {
       fetchFiles();
@@ -216,7 +272,7 @@ export default function App() {
       },
     });
     reloadAll();
-    showToast(`Uploaded "${res.data.original_name}"`);
+    showToast(`Uploaded encrypted "${res.data.original_name}"`);
     return res.data;
   };
 
@@ -231,18 +287,16 @@ export default function App() {
     showToast(`Folder "${name}" created`);
   };
 
-  // Handler: Delete Folder
+  // Handler: Delete Folder (confirmed inline via SplitConfirmButton)
   const handleDeleteFolder = async (folderId) => {
-    if (window.confirm('Delete this folder? Files inside will remain in root.')) {
-      try {
-        await api.delete(`/folders/${folderId}`);
-        setActiveFolderId(null);
-        fetchFolders();
-        fetchFiles();
-        showToast('Folder deleted');
-      } catch (err) {
-        showToast(err.response?.data?.detail || 'Failed to delete folder.', 'error');
-      }
+    try {
+      await api.delete(`/folders/${folderId}`);
+      setActiveFolderId(null);
+      fetchFolders();
+      fetchFiles();
+      showToast('Folder deleted');
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Failed to delete folder.', 'error');
     }
   };
 
@@ -261,6 +315,7 @@ export default function App() {
       link.remove();
       window.URL.revokeObjectURL(url);
       fetchStats();
+      showToast(`Downloaded & verified "${file.original_name}"`);
     } catch (err) {
       showToast(err.response?.data?.detail || 'Failed to download file.', 'error');
     }
@@ -278,26 +333,20 @@ export default function App() {
     }
   };
 
-  // Handler: Delete File
+  // Handler: Delete File (confirmed inline via SplitConfirmButton)
   const handleDelete = async (file) => {
-    const isTrashTab = currentTab === 'trash';
-    const message = isTrashTab
-      ? `Permanently delete '${file.original_name}'? This cannot be undone.`
-      : `Move '${file.original_name}' to trash?`;
-
-    if (window.confirm(message)) {
-      try {
-        await api.delete(`/files/${file.id}`, {
-          params: { permanent: isTrashTab },
-        });
-        if (detailFileTarget?.id === file.id) {
-          setDetailFileTarget(null);
-        }
-        reloadAll();
-        showToast(isTrashTab ? 'File permanently deleted' : 'Moved to trash');
-      } catch (err) {
-        showToast(err.response?.data?.detail || 'Failed to delete file.', 'error');
+    const isTrashTab = currentTab === 'trash' || file.is_trashed;
+    try {
+      await api.delete(`/files/${file.id}`, {
+        params: { permanent: isTrashTab },
+      });
+      if (detailFileTarget?.id === file.id) {
+        setDetailFileTarget(null);
       }
+      reloadAll();
+      showToast(isTrashTab ? 'File permanently deleted' : 'Moved to trash');
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Failed to delete file.', 'error');
     }
   };
 
@@ -344,43 +393,49 @@ export default function App() {
         onBackToApp={() => {
           window.history.replaceState({}, '', window.location.pathname);
           setSharedTokenParam(null);
+          setAuthView('login');
         }}
       />
     );
   }
 
-  // Loading state
+  // Initial session validation state
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
+      <div className="min-h-screen flex items-center justify-center editorial-backdrop">
         <div className="text-center space-y-3 animate-fade-in">
           <div className="w-8 h-8 border-2 border-[#15803D] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs font-medium text-slate-500">Loading TrustShare...</p>
+          <p className="text-xs font-medium text-[#344256]">Verifying TrustShare session...</p>
         </div>
       </div>
     );
   }
 
-  // Unauthenticated: Minimal Login / Register
+  // Unauthenticated Routes: Editorial Landing Page, Login, or Register
   if (!user) {
-    return (
-      <div className="min-h-screen bg-white relative flex items-center justify-center p-4 sm:p-6 overflow-hidden">
-        {/* Subtle soft green ambient glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(220,252,231,0.55),_transparent_60%)]"
+    if (authView === 'landing') {
+      return (
+        <LandingPage
+          onGoLogin={() => setAuthView('login')}
+          onGoRegister={() => setAuthView('register')}
         />
+      );
+    }
 
+    return (
+      <div className="min-h-screen editorial-backdrop relative flex items-center justify-center p-4 sm:p-6 overflow-hidden">
         <main key={authView} className="relative z-10 w-full flex justify-center">
           {authView === 'login' ? (
             <LoginForm
               onLogin={login}
               onSwitchToRegister={() => setAuthView('register')}
+              onBackToLanding={() => setAuthView('landing')}
             />
           ) : (
             <RegisterForm
               onRegister={register}
               onSwitchToLogin={() => setAuthView('login')}
+              onBackToLanding={() => setAuthView('landing')}
             />
           )}
         </main>
@@ -388,17 +443,16 @@ export default function App() {
     );
   }
 
-  // Authenticated Application
+  // Authenticated Workspace Shell
   return (
-    <div className="min-h-screen bg-slate-50/40 flex">
-      {/* Sidebar */}
+    <div className="min-h-screen editorial-backdrop flex overflow-x-hidden">
+      <a href="#workspace-main" className="skip-link visually-hidden">
+        Skip to workspace content
+      </a>
+
       <Sidebar
         currentTab={currentTab}
-        onSelectTab={(tab) => {
-          setCurrentTab(tab);
-          setSelectedCategory(null);
-          setActiveFolderId(null);
-        }}
+        onSelectTab={navigateWithTransition}
         storageStats={stats?.storage}
         unreadNotifications={unreadNotifCount}
         userRole={user.role}
@@ -406,7 +460,6 @@ export default function App() {
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         <Navbar
           user={user}
@@ -418,10 +471,12 @@ export default function App() {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           unreadNotifications={unreadNotifCount}
           onUnreadCountChange={setUnreadNotifCount}
-          onOpenNotifications={() => setCurrentTab('notifications')}
+          onOpenNotifications={() => navigateWithTransition('notifications')}
+          onOpenSettings={() => navigateWithTransition('settings')}
         />
 
         <main
+          id="workspace-main"
           key={`${currentTab}-${activeFolderId || 'root'}`}
           className="p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 flex-1 animate-slide-up"
         >
@@ -431,42 +486,43 @@ export default function App() {
                 stats={stats}
                 userName={user.full_name}
                 userRole={user.role}
+                unreadNotifications={unreadNotifCount}
                 onOpenUpload={() => setIsUploadOpen(true)}
+                onOpenNewFolder={() => setIsNewFolderOpen(true)}
+                onNavigate={navigateWithTransition}
+                headingId="workspace-view-heading"
               />
 
-              {/* Category Filter Strip */}
               <CategoryGrid
                 categories={stats?.categories}
                 selectedCategory={selectedCategory}
                 onSelectCategory={setSelectedCategory}
               />
 
-              {/* Recent Files & Activity */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                 <div className="lg:col-span-2 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-semibold text-slate-900">
+                    <h2 className="font-serif text-lg font-semibold text-[#101722]">
                       {selectedCategory
                         ? `${selectedCategory.charAt(0).toUpperCase() + selectedCategory.slice(1)} Files`
-                        : 'Recent Files'}
+                        : 'Recent Vault Files'}
                     </h2>
                     <button
                       type="button"
-                      onClick={() => setCurrentTab('files')}
-                      className="text-xs text-[#15803D] hover:text-[#166534] font-medium inline-flex items-center gap-1 transition-colors"
+                      onClick={() => navigateWithTransition('files')}
+                      className="text-xs text-[#15803D] hover:text-[#166534] font-semibold inline-flex items-center gap-1 transition-colors"
                     >
-                      View all <ArrowRight className="w-3.5 h-3.5" />
+                      Open My Files <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
 
                   {loadingData && files.length === 0 ? (
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-xs text-slate-400">
-                      Loading files...
-                    </div>
+                    <SkeletonCard rows={4} label="Loading recent files..." />
                   ) : (
                     <RecentFilesTable
                       files={files}
                       onDownload={handleDownload}
+                      onPreview={(f) => setPreviewFileTarget(f)}
                       onShare={(f) => setShareFileTarget(f)}
                       onDelete={handleDelete}
                       onToggleStar={handleToggleStar}
@@ -478,7 +534,14 @@ export default function App() {
                 </div>
 
                 <div className="lg:col-span-1">
-                  <RecentActivityList activities={stats?.recent_activities} />
+                  <RecentActivityList
+                    activities={stats?.recent_activities}
+                    notifications={recentNotifs}
+                    userRole={user.role}
+                    onOpenNotifications={() => navigateWithTransition('notifications')}
+                    onOpenActivities={() => navigateWithTransition('activities')}
+                    onOpenSecurityCenter={() => navigateWithTransition('security-monitoring')}
+                  />
                 </div>
               </div>
             </>
@@ -487,26 +550,51 @@ export default function App() {
               items={sharedWithMe}
               loading={loadingData}
               onDownload={handleDownload}
+              onPreview={(f) => setPreviewFileTarget(f)}
               onViewDetails={(f) => setDetailFileTarget(f)}
+              headingId="workspace-view-heading"
             />
           ) : currentTab === 'activities' ? (
-            <ActivityMonitoringView currentUser={user} />
+            <Suspense fallback={<SkeletonCard rows={5} label="Loading activity monitor..." />}>
+              <ActivityMonitoringView currentUser={user} />
+            </Suspense>
           ) : currentTab === 'notifications' ? (
-            <NotificationsView
-              currentUser={user}
-              onUnreadCountChange={setUnreadNotifCount}
-              onToast={showToast}
-            />
+            <Suspense fallback={<SkeletonCard rows={5} label="Loading notification center..." />}>
+              <NotificationsView
+                currentUser={user}
+                onUnreadCountChange={setUnreadNotifCount}
+                onToast={showToast}
+              />
+            </Suspense>
+          ) : currentTab === 'settings' ? (
+            <Suspense fallback={<SkeletonCard rows={5} label="Loading settings..." />}>
+              <SettingsView
+                user={user}
+                onUserUpdated={refreshUser}
+                onToast={showToast}
+                headingId="workspace-view-heading"
+              />
+            </Suspense>
           ) : currentTab === 'audit-logs' && user.role === 'Admin' ? (
-            <AuditLogsView />
+            <Suspense fallback={<SkeletonCard rows={5} label="Loading audit logs..." />}>
+              <AuditLogsView />
+            </Suspense>
           ) : currentTab === 'reports' && user.role === 'Admin' ? (
-            <ReportsView onToast={showToast} />
+            <Suspense fallback={<SkeletonCard rows={5} label="Loading reports..." />}>
+              <ReportsView onToast={showToast} />
+            </Suspense>
           ) : currentTab === 'storage-analytics' && user.role === 'Admin' ? (
-            <StorageAnalyticsView />
+            <Suspense fallback={<SkeletonCard rows={5} label="Loading analytics..." />}>
+              <StorageAnalyticsView />
+            </Suspense>
           ) : currentTab === 'security-monitoring' && user.role === 'Admin' ? (
-            <SecurityMonitoringView onToast={showToast} />
+            <Suspense fallback={<SkeletonCard rows={5} label="Loading security center..." />}>
+              <SecurityMonitoringView onToast={showToast} />
+            </Suspense>
           ) : currentTab === 'admin' && user.role === 'Admin' ? (
-            <AdminGovernanceView currentUser={user} onToast={showToast} />
+            <Suspense fallback={<SkeletonCard rows={5} label="Loading user governance..." />}>
+              <AdminGovernanceView currentUser={user} onToast={showToast} />
+            </Suspense>
           ) : (
             <FileManagementView
               currentTab={currentTab}
@@ -517,6 +605,7 @@ export default function App() {
               onOpenNewFolder={() => setIsNewFolderOpen(true)}
               onDeleteFolder={handleDeleteFolder}
               onDownload={handleDownload}
+              onPreview={(f) => setPreviewFileTarget(f)}
               onShare={(f) => setShareFileTarget(f)}
               onDelete={handleDelete}
               onRestore={handleRestoreFile}
@@ -524,6 +613,7 @@ export default function App() {
               onViewDetails={(f) => setDetailFileTarget(f)}
               onOpenUpload={() => setIsUploadOpen(true)}
               isReadOnly={isReadOnly}
+              headingId="workspace-view-heading"
             />
           )}
         </main>
@@ -552,6 +642,18 @@ export default function App() {
         file={shareFileTarget}
       />
 
+      {/* Safe Decrypted File Preview Modal */}
+      <Suspense fallback={null}>
+        {previewFileTarget && (
+          <FilePreviewModal
+            isOpen={!!previewFileTarget}
+            onClose={() => setPreviewFileTarget(null)}
+            file={previewFileTarget}
+            onDownload={handleDownload}
+          />
+        )}
+      </Suspense>
+
       {/* File Details Drawer */}
       <FileDetailsDrawer
         isOpen={!!detailFileTarget}
@@ -560,6 +662,7 @@ export default function App() {
         folders={folders}
         currentUserId={user.id}
         onDownload={handleDownload}
+        onPreview={(f) => setPreviewFileTarget(f)}
         onShare={(f) => {
           setDetailFileTarget(null);
           setShareFileTarget(f);
@@ -571,32 +674,35 @@ export default function App() {
         isReadOnly={isReadOnly}
       />
 
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          role="status"
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-medium animate-slide-up ${
-            toast.type === 'error'
-              ? 'bg-white border-rose-200 text-rose-700'
-              : 'bg-white border-[#DCFCE7] text-[#166534]'
-          }`}
-        >
-          {toast.type === 'error' ? (
-            <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
-          ) : (
-            <CheckCircle className="w-4 h-4 text-[#15803D] shrink-0" />
-          )}
-          <span>{toast.message}</span>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="text-slate-400 hover:text-slate-600 ml-1"
-            aria-label="Dismiss"
+      {/* Accessible Toast Live Region */}
+      <div role="region" aria-label="Notifications" className="fixed bottom-5 right-5 z-50 pointer-events-none">
+        {toast && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`pointer-events-auto glass-panel flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border text-xs font-medium animate-slide-up ${
+              toast.type === 'error'
+                ? 'border-rose-300 text-rose-800 bg-rose-50/95'
+                : 'border-[#15803D]/30 text-[#0B2418] bg-white/95'
+            }`}
           >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+            {toast.type === 'error' ? (
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" aria-hidden="true" />
+            ) : (
+              <CheckCircle className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+            )}
+            <span>{toast.message}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="text-[#344256]/70 hover:text-[#101722] ml-1 p-0.5 rounded"
+              aria-label="Dismiss notification"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

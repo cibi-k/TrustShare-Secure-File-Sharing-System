@@ -17,8 +17,13 @@ export const AuthProvider = ({ children }) => {
           const res = await api.get('/auth/me');
           setUser(res.data);
         } catch (err) {
-          console.error('Session initialization failed:', err);
-          logout();
+          if (err?.response?.status !== 401) {
+            console.error('Session initialization failed:', err);
+          }
+          localStorage.removeItem('trustshare_token');
+          localStorage.removeItem('trustshare_user');
+          setToken(null);
+          setUser(null);
         }
       }
       setLoading(false);

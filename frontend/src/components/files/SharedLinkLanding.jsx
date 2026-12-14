@@ -72,21 +72,16 @@ export const SharedLinkLanding = ({ shareToken, onBackToApp }) => {
   };
 
   return (
-    <div className="min-h-screen bg-white relative flex items-center justify-center p-4 sm:p-6">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(220,252,231,0.55),_transparent_60%)]"
-      />
-
-      <div className="relative z-10 w-full max-w-md bg-white rounded-2xl border border-slate-200/80 shadow-lg shadow-slate-200/40 p-7 sm:p-8 animate-slide-up">
+    <div className="min-h-screen editorial-backdrop relative flex items-center justify-center p-4 sm:p-6">
+      <div className="relative z-10 w-full max-w-md glass-panel rounded-3xl p-7 sm:p-8 animate-slide-up">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#15803D] text-white flex items-center justify-center">
-              <FolderLock className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-xl bg-[#0B2418] text-[#DCFCE7] border border-[#DCFCE7]/20 flex items-center justify-center">
+              <FolderLock className="w-4 h-4" aria-hidden="true" />
             </div>
-            <span className="font-semibold text-base text-slate-900">TrustShare</span>
+            <span className="font-serif text-lg font-semibold text-[#101722]">TrustShare</span>
           </div>
-          <Badge variant="green">Shared File</Badge>
+          <Badge variant="green">Verified Share Link</Badge>
         </div>
 
         {loading ? (

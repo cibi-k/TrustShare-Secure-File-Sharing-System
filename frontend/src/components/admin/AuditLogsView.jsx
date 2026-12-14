@@ -109,16 +109,16 @@ export const AuditLogsView = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#166534]/12">
         <div>
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#166534] bg-[#DCFCE7] px-2.5 py-1 rounded-full mb-2">
-            <Lock className="w-3.5 h-3.5" />
+            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Admin-Only Immutable Security Trail</span>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 id="workspace-view-heading" tabIndex={-1} className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#101722] focus:outline-none">
             Audit Logs
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-[#344256] mt-1">
             Tamper-resistant security &amp; compliance records stored in PostgreSQL
           </p>
         </div>

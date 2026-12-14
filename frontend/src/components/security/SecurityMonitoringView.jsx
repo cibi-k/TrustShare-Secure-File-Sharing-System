@@ -94,13 +94,16 @@ export const SecurityMonitoringView = ({ onToast }) => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#166534]/12">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Security Monitoring &amp; Suspicious Activity Detection
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+            Explainable Threat Rules
+          </p>
+          <h1 id="workspace-view-heading" tabIndex={-1} className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#101722] mt-0.5 focus:outline-none">
+            Security Center &amp; Suspicious Activity Detection
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Automated rolling-window anomaly detection integrated cleanly with Security Notifications
+          <p className="text-sm text-[#344256] mt-1">
+            Rolling-window rule detection persisted in PostgreSQL with deduplication and admin triage controls
           </p>
         </div>
 

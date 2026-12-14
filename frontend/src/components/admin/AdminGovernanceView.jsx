@@ -81,12 +81,15 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#166534]/12">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Admin Governance &amp; Security
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+            Account &amp; RBAC Administration
+          </p>
+          <h1 id="workspace-view-heading" tabIndex={-1} className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#101722] mt-0.5 focus:outline-none">
+            User Governance &amp; System Posture
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-[#344256] mt-1">
             Manage registered accounts, monitor database health, and inspect audit logs
           </p>
         </div>

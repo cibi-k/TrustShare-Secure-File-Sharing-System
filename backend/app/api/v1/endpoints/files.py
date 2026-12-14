@@ -672,6 +672,65 @@ def download_file(
     )
 
 
+@router.get("/{file_id}/preview")
+def preview_file(
+    file_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    storage: StorageProvider = Depends(get_storage_provider),
+):
+    """Decrypts (if AES-256 encrypted), verifies SHA-256 integrity, and returns safe inline preview bytes."""
+    file, _ = _get_authorized_file_or_404(db, file_id, current_user, request=request)
+    active_storage = _resolve_file_storage(file, storage)
+    plaintext = active_storage.read_file_bytes(file.filename, is_encrypted=file.is_encrypted)
+
+    if file.file_hash:
+        computed_hash = hashlib.sha256(plaintext).hexdigest()
+        if computed_hash != file.file_hash:
+            record_event(
+                db,
+                action="FILE_ACCESSED",
+                details=f"Integrity mismatch blocked preview of '{file.original_name}'",
+                user=current_user,
+                file_id=file.id,
+                resource=file.original_name,
+                status="FAILURE",
+                activity_category="SECURITY",
+                request=request,
+                isolated=True,
+            )
+            raise HTTPException(
+                status_code=500,
+                detail="File integrity verification failed: checksum mismatch detected.",
+            )
+
+    record_event(
+        db,
+        action="FILE_ACCESSED",
+        details=f"Previewed decrypted '{file.original_name}'",
+        user=current_user,
+        file_id=file.id,
+        resource=file.original_name,
+        status="SUCCESS",
+        activity_category="FILE",
+        request=request,
+    )
+
+    safe_name = os.path.basename(file.original_name).replace('"', "")
+    raw_mime = (file.mime_type or "application/octet-stream").lower()
+    # Neutralize active scripts in SVG/HTML previews by serving as plain text
+    safe_mime = "text/plain; charset=utf-8" if raw_mime in ("text/html", "image/svg+xml", "application/javascript", "text/javascript") else file.mime_type
+    return Response(
+        content=plaintext,
+        media_type=safe_mime,
+        headers={
+            "Content-Disposition": f'inline; filename="{safe_name}"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @router.post("/{file_id}/verify", response_model=FileIntegrityResponse)
 def verify_file_integrity(
     file_id: str,

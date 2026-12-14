@@ -7,6 +7,7 @@ Computes analytics and downloadable CSV reports directly from live PostgreSQL
 
 import csv
 import io
+import math
 from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -82,6 +83,9 @@ def build_file_activity_report(
     date_to: Optional[str] = None,
     user_id: Optional[str] = None,
     event_type: Optional[str] = None,
+    search: Optional[str] = None,
+    page: int = 1,
+    page_size: int = 50,
 ) -> Dict[str, Any]:
     rows = _filtered_audit_rows(
         db,
@@ -91,6 +95,17 @@ def build_file_activity_report(
         user_id=user_id,
         event_type=event_type,
     )
+
+    search_needle = search.strip().lower() if search and search.strip() else ""
+    if search_needle:
+        rows = [
+            (log, usr)
+            for log, usr in rows
+            if search_needle in (log.action or "").lower()
+            or search_needle in (log.resource or "").lower()
+            or search_needle in (log.details or "").lower()
+            or search_needle in ((usr.email if usr else log.username) or "").lower()
+        ]
 
     total_uploaded = 0
     total_downloaded = 0
@@ -103,7 +118,7 @@ def build_file_activity_report(
         lambda: {"uploads": 0, "downloads": 0, "shares": 0, "deletes": 0, "other": 0, "total": 0}
     )
     by_user: Dict[str, Dict[str, Any]] = {}
-    recent_operations: List[Dict[str, Any]] = []
+    all_operations: List[Dict[str, Any]] = []
 
     for log, usr in rows:
         act = (log.action or "").upper()
@@ -157,21 +172,27 @@ def build_file_activity_report(
             u_entry["failures"] += 1
         u_entry["total"] += 1
 
-        if len(recent_operations) < 50:
-            recent_operations.append(
-                {
-                    "id": log.id,
-                    "event_type": log.action,
-                    "user_email": usr.email if usr else (log.username or "System"),
-                    "resource": log.resource or "—",
-                    "status": st,
-                    "details": log.details,
-                    "created_at": log.created_at.isoformat() if log.created_at else None,
-                }
-            )
+        all_operations.append(
+            {
+                "id": log.id,
+                "event_type": log.action,
+                "user_email": usr.email if usr else (log.username or "System"),
+                "resource": log.resource or "—",
+                "status": st,
+                "details": log.details,
+                "created_at": log.created_at.isoformat() if log.created_at else None,
+            }
+        )
 
     date_series = [{"date": d, **by_date[d]} for d in sorted(by_date.keys())]
     user_rows = sorted(by_user.values(), key=lambda x: x["total"], reverse=True)
+
+    safe_page_size = max(1, min(200, page_size))
+    safe_page = max(1, page)
+    total_ops = len(all_operations)
+    total_pages = max(1, math.ceil(total_ops / safe_page_size)) if total_ops > 0 else 1
+    offset = (safe_page - 1) * safe_page_size
+    recent_operations = all_operations[offset : offset + safe_page_size]
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -180,6 +201,7 @@ def build_file_activity_report(
             "date_to": date_to,
             "user_id": user_id,
             "event_type": event_type,
+            "search": search,
         },
         "summary": {
             "total_events": len(rows),
@@ -194,6 +216,12 @@ def build_file_activity_report(
         "activity_by_user": user_rows,
         "most_active_users": user_rows[:5],
         "recent_operations": recent_operations,
+        "operations_pagination": {
+            "total": total_ops,
+            "page": safe_page,
+            "page_size": safe_page_size,
+            "total_pages": total_pages,
+        },
     }
 
 
@@ -205,6 +233,9 @@ def build_security_report(
     user_id: Optional[str] = None,
     event_type: Optional[str] = None,
     severity: Optional[str] = None,
+    search: Optional[str] = None,
+    page: int = 1,
+    page_size: int = 50,
 ) -> Dict[str, Any]:
     rows = _filtered_audit_rows(
         db,
@@ -227,6 +258,18 @@ def build_security_report(
     if dt_to is not None:
         sec_q = sec_q.filter(SecurityEvent.detected_at <= dt_to)
     sec_events = sec_q.order_by(SecurityEvent.last_seen_at.desc()).all()
+
+    search_needle = search.strip().lower() if search and search.strip() else ""
+    if search_needle:
+        sec_events = [
+            ev
+            for ev in sec_events
+            if search_needle in (ev.event_type or "").lower()
+            or search_needle in (ev.username or "").lower()
+            or search_needle in (ev.resource or "").lower()
+            or search_needle in (ev.description or "").lower()
+            or search_needle in (ev.detection_reason or "").lower()
+        ]
 
     successful_logins = 0
     failed_logins = 0
@@ -272,6 +315,13 @@ def build_security_report(
         day = _date_label(sev_ev.detected_at)
         over_time[day]["suspicious_events"] += 1
 
+    safe_page_size = max(1, min(200, page_size))
+    safe_page = max(1, page)
+    total_sec = len(sec_events)
+    total_pages = max(1, math.ceil(total_sec / safe_page_size)) if total_sec > 0 else 1
+    offset = (safe_page - 1) * safe_page_size
+    paged_sec_events = sec_events[offset : offset + safe_page_size]
+
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "filters": {
@@ -280,6 +330,7 @@ def build_security_report(
             "user_id": user_id,
             "event_type": event_type,
             "severity": severity,
+            "search": search,
         },
         "summary": {
             "successful_logins": successful_logins,
@@ -305,8 +356,14 @@ def build_security_report(
                 "status": ev.status,
                 "detected_at": ev.detected_at.isoformat() if ev.detected_at else None,
             }
-            for ev in sec_events[:50]
+            for ev in paged_sec_events
         ],
+        "events_pagination": {
+            "total": total_sec,
+            "page": safe_page,
+            "page_size": safe_page_size,
+            "total_pages": total_pages,
+        },
     }
 
 

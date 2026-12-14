@@ -76,9 +76,16 @@ async def add_security_headers(request: Request, call_next):
     return response
 
 # Enable CORS for frontend applications
+_cors_origins = list(settings.CORS_ORIGINS)
+if settings.FRONTEND_URL and settings.FRONTEND_URL.strip():
+    _frontend_origin = settings.FRONTEND_URL.strip().rstrip("/")
+    if _frontend_origin not in _cors_origins:
+        _cors_origins.append(_frontend_origin)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
+    allow_origins=_cors_origins,
+    allow_origin_regex=settings.CORS_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

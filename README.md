@@ -107,13 +107,14 @@
 | **On-Demand Integrity Verification** | Re-verifies AES-GCM authentication tag and SHA-256 hash directly from File Details. |
 | **Role-Based Access Control** | Distinct `Admin`, `User`, and read-only `Guest` workflows enforced in UI and API. |
 | **Direct & Public Expiring Sharing** | Share with specific user emails (`Shared with Me`) or copy public `/?share=` links with instant revocation. |
-| **Complete File Lifecycle** | Upload, decrypt & download, rename, move across folders, star, soft-delete, restore, and purge. |
+| **Complete File Lifecycle & Safe Preview** | Upload, decrypt & download, inline safe preview (`/files/{id}/preview`), rename, move folders, star, soft-delete with split-confirm, restore, and purge. |
+| **Account Settings & Posture** | Profile updates, password rotation with audit logging, and live database/S3/notification delivery posture (`Settings`). |
 | **JWT Revocation & Rate Limiting** | Logout invalidates bearer tokens immediately via `jti`; login endpoint resists brute-force attacks. |
 | **Admin Governance Dashboard** | Monitor database/crypto health, toggle user status, and filter live security audit logs. |
 | **Activity Monitor & Audit Logs** | User activity history, system-wide admin visibility, immutable audit logs & CSV reporting. |
-| **Notifications & Anomaly Alerts** | Navbar Bell dropdown, recipient-isolated notifications & rolling-window suspicious activity detection. |
+| **Notifications & Anomaly Alerts** | Navbar Bell dropdown, recipient-isolated notifications, expiring-share reminders & rolling-window suspicious activity detection. |
 | **Storage Analytics Dashboard** | Capacity/quota charts, largest files, trends & live AWS S3 bucket object inspection. |
-| **Responsive Green & White UI** | Built for desktop, tablet, and mobile (`390×844` drawer navigation). |
+| **Editorial Liquid Glass UI** | Classic Editorial × Green Liquid Glass Morphism (`#166534`, `#15803D`, `#0B2418`, `#F7F8FA`, `Newsreader` + `Plus Jakarta Sans`) responsive across desktop & mobile (`375×812`) with `prefers-reduced-motion` support. |
 
 ---
 
@@ -226,8 +227,14 @@ flowchart LR
 <details>
 <summary>Additional UI &amp; Word Deliverables (<code>docs/</code>)</summary>
 
+- [`docs/MILESTONE3_INITIAL_AUDIT.md`](./docs/MILESTONE3_INITIAL_AUDIT.md) — Phase 1 baseline audit, security gaps & deployment blockers
+- [`docs/MILESTONE3_IMPLEMENTATION_REPORT.md`](./docs/MILESTONE3_IMPLEMENTATION_REPORT.md) — Milestone 3 implementation details across all 6 tasks + UI transformation
+- [`docs/MILESTONE3_TEST_REPORT.md`](./docs/MILESTONE3_TEST_REPORT.md) — Verified automated backend test counts, Vite production build & live browser UI QA
+- [`docs/DEPLOYMENT_GUIDE.md`](./docs/DEPLOYMENT_GUIDE.md) — Vercel SPA frontend (`frontend/vercel.json`) & FastAPI backend (`render.yaml`) deployment guide
+- [`docs/SECURITY_IMPLEMENTATION.md`](./docs/SECURITY_IMPLEMENTATION.md) — Cryptographic design, RBAC, IDOR guards & safe preview controls
+- [`docs/UI_DESIGN_SYSTEM.md`](./docs/UI_DESIGN_SYSTEM.md) — Classic Editorial × Green Liquid Glass Morphism typography, tokens & accessibility spec
 - [`docs/MILESTONE2_REPORT.md`](./docs/MILESTONE2_REPORT.md) — Milestone 2 implementation, AWS S3 verification & security report
-- [`docs/MILESTONE3_REPORT.md`](./docs/MILESTONE3_REPORT.md) — Complete Milestone 3 report covering all six tasks (Tasks I–VI)
+- [`docs/MILESTONE3_REPORT.md`](./docs/MILESTONE3_REPORT.md) — Concise Milestone 3 Tasks I–VI summary report
 - [`docs/PROJECT_TIMELINE.md`](./docs/PROJECT_TIMELINE.md) — Complete 4-milestone internship timeline & status tracker
 - [`docs/CLOUD_STORAGE_AND_DATABASE_GUIDE.md`](./docs/CLOUD_STORAGE_AND_DATABASE_GUIDE.md) — AWS S3, IAM profile & multi-database setup guide
 - [`docs/TESTING_REPORT.md`](./docs/TESTING_REPORT.md) — Live PostgreSQL, AWS S3, Milestone 3 & mock unit test results
@@ -312,6 +319,11 @@ npm run dev
 | **Swagger / OpenAPI Docs** | `http://127.0.0.1:8000/docs` |
 
 > Pre-seeded demo credentials (`User`, `Admin`, `Guest`) can be filled cleanly using the quick-demo buttons on the Login screen without storing passwords in documentation.
+
+### 6. Production Deployment (Vercel Frontend + FastAPI Container Backend)
+- **Frontend (`Vercel`):** Pre-configured via [`frontend/vercel.json`](./frontend/vercel.json) (Vite build -> `dist/`, SPA rewrite `/(.*) -> /index.html`, HTTP security headers) and [`frontend/.env.example`](./frontend/.env.example) (`VITE_API_URL`).
+- **Backend (`Render / Docker`):** Pre-configured via [`render.yaml`](./render.yaml) and [`backend/Dockerfile`](./backend/Dockerfile) with `FRONTEND_URL` / `CORS_ORIGIN_REGEX` CORS support for Vercel origins.
+- See [`docs/DEPLOYMENT_GUIDE.md`](./docs/DEPLOYMENT_GUIDE.md) for step-by-step live deployment instructions (`vercel login` / GitHub import + PostgreSQL/S3 environment variables).
 
 ---
 

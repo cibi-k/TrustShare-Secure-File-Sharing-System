@@ -4,10 +4,12 @@ import {
   FolderPlus,
   Trash2,
   ChevronRight,
-  Plus
+  Plus,
 } from 'lucide-react';
 import { RecentFilesTable } from '../dashboard/RecentFilesTable';
 import { Button } from '../ui/Button';
+import { EditorialHeading } from '../ui/EditorialHeading';
+import { SplitConfirmButton } from '../ui/SplitConfirmButton';
 
 export const FileManagementView = ({
   currentTab,
@@ -18,88 +20,85 @@ export const FileManagementView = ({
   onOpenNewFolder,
   onDeleteFolder,
   onDownload,
+  onPreview,
   onShare,
   onDelete,
   onRestore,
   onToggleStar,
   onViewDetails,
   onOpenUpload,
-  isReadOnly = false
+  isReadOnly = false,
+  headingId,
 }) => {
   const activeFolder = folders?.find((f) => f.id === activeFolderId);
 
   const getViewTitle = () => {
     if (currentTab === 'starred') return 'Starred Files';
-    if (currentTab === 'trash') return 'Trash';
+    if (currentTab === 'trash') return 'Vault Trash';
     return activeFolder ? activeFolder.name : 'My Files';
   };
 
   return (
     <div className="space-y-6">
-      {/* Header & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          {currentTab === 'files' && (
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-1">
-              <button
-                type="button"
-                onClick={() => onSelectFolder(null)}
-                className="hover:text-[#15803D] font-medium transition-colors"
-              >
-                My Files
-              </button>
-              {activeFolder && (
-                <>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                  <span className="font-semibold text-slate-800">{activeFolder.name}</span>
-                </>
-              )}
-            </div>
-          )}
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {getViewTitle()}
-          </h1>
-        </div>
+      {currentTab === 'files' && activeFolder && (
+        <nav aria-label="Folder breadcrumb" className="flex items-center gap-1.5 text-xs text-[#344256]">
+          <button
+            type="button"
+            onClick={() => onSelectFolder(null)}
+            className="hover:text-[#15803D] font-medium transition-colors"
+          >
+            My Files
+          </button>
+          <ChevronRight className="w-3.5 h-3.5 text-[#344256]/60" aria-hidden="true" />
+          <span className="font-semibold text-[#101722]">{activeFolder.name}</span>
+        </nav>
+      )}
 
-        {!isReadOnly && currentTab !== 'trash' && (
-          <div className="flex flex-wrap items-center gap-2">
-            {activeFolder && currentTab === 'files' && (
-              <Button
-                variant="danger"
-                size="sm"
-                icon={Trash2}
-                onClick={() => onDeleteFolder(activeFolder.id)}
-              >
-                Delete Folder
+      <EditorialHeading
+        headingId={headingId}
+        kicker={
+          currentTab === 'trash'
+            ? 'Soft-Deleted Items'
+            : currentTab === 'starred'
+            ? 'Pinned Custody'
+            : 'Encrypted File Custody'
+        }
+        title={getViewTitle()}
+        subtitle={
+          currentTab === 'trash'
+            ? 'Restore items back to your workspace or confirm permanent removal to free vault storage.'
+            : 'Browse folders, preview decrypted contents, inspect SHA-256 checksums, and issue scoped shares.'
+        }
+        actions={
+          !isReadOnly && currentTab !== 'trash' ? (
+            <>
+              {activeFolder && currentTab === 'files' && (
+                <SplitConfirmButton
+                  icon={Trash2}
+                  label="Delete Folder"
+                  confirmLabel="Delete Folder"
+                  cancelLabel="Keep"
+                  onConfirm={() => onDeleteFolder(activeFolder.id)}
+                />
+              )}
+              {currentTab === 'files' && (
+                <Button variant="secondary" size="sm" icon={FolderPlus} onClick={onOpenNewFolder}>
+                  New Folder
+                </Button>
+              )}
+              <Button variant="primary" size="sm" icon={Plus} onClick={onOpenUpload}>
+                Upload File
               </Button>
-            )}
-            {currentTab === 'files' && (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={FolderPlus}
-                onClick={onOpenNewFolder}
-              >
-                New Folder
-              </Button>
-            )}
-            <Button
-              variant="primary"
-              size="sm"
-              icon={Plus}
-              onClick={onOpenUpload}
-            >
-              Upload File
-            </Button>
-          </div>
-        )}
-      </div>
+            </>
+          ) : null
+        }
+      />
 
       {/* Folders Strip (Shown in My Files view) */}
       {currentTab === 'files' && (
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#344256]">
               Folders ({folders?.length || 0})
             </span>
           </div>
@@ -107,14 +106,15 @@ export const FileManagementView = ({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              aria-pressed={activeFolderId === null}
               onClick={() => onSelectFolder(null)}
               className={`group px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 border transition-all duration-150 ${
                 activeFolderId === null
-                  ? 'bg-[#15803D] text-white border-[#15803D] shadow-sm'
-                  : 'bg-white text-slate-700 hover:bg-[#F0FDF4] hover:text-[#166534] border-slate-200/80 hover:border-[#15803D]/35'
+                  ? 'bg-[#0B2418] text-[#DCFCE7] border-[#0B2418] shadow-sm'
+                  : 'glass-panel text-[#344256] hover:text-[#166534] hover:border-[#15803D]/35'
               }`}
             >
-              <FolderIcon className="w-3.5 h-3.5 transition-transform duration-150 group-hover:scale-110" />
+              <FolderIcon className="w-3.5 h-3.5" aria-hidden="true" />
               <span>All Folders</span>
             </button>
 
@@ -125,23 +125,23 @@ export const FileManagementView = ({
                   <button
                     key={folder.id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => onSelectFolder(folder.id)}
                     className={`group px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 border transition-all duration-150 ${
                       isSelected
-                        ? 'bg-[#DCFCE7] text-[#166534] border-[#15803D]/40 font-semibold'
-                        : 'bg-white text-slate-700 hover:bg-[#F0FDF4] hover:text-[#166534] border-slate-200/80 hover:border-[#15803D]/35'
+                        ? 'bg-[#DCFCE7] text-[#166534] border-[#15803D]/45 font-semibold shadow-sm'
+                        : 'glass-panel text-[#344256] hover:text-[#166534] hover:border-[#15803D]/35'
                     }`}
                   >
                     <span
                       className="w-2.5 h-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: folder.color_code || '#15803D' }}
+                      aria-hidden="true"
                     />
                     <span className="truncate max-w-[140px]">{folder.name}</span>
                     <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${
-                        isSelected
-                          ? 'bg-white text-[#166534]'
-                          : 'bg-slate-100 text-slate-500'
+                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-semibold ${
+                        isSelected ? 'bg-white text-[#166534]' : 'bg-[#F7F8FA] text-[#344256]'
                       }`}
                     >
                       {folder.file_count || 0}
@@ -153,27 +153,19 @@ export const FileManagementView = ({
         </div>
       )}
 
-      {/* Files Table */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-medium text-slate-500">
-            Files ({files?.length || 0})
-          </h2>
-        </div>
-
-        <RecentFilesTable
-          files={files}
-          onDownload={onDownload}
-          onShare={onShare}
-          onDelete={onDelete}
-          onRestore={onRestore}
-          onToggleStar={onToggleStar}
-          onViewDetails={onViewDetails}
-          onOpenUpload={onOpenUpload}
-          isReadOnly={isReadOnly}
-          isTrashView={currentTab === 'trash'}
-        />
-      </div>
+      <RecentFilesTable
+        files={files}
+        onDownload={onDownload}
+        onPreview={onPreview}
+        onShare={onShare}
+        onDelete={onDelete}
+        onRestore={onRestore}
+        onToggleStar={onToggleStar}
+        onViewDetails={onViewDetails}
+        onOpenUpload={currentTab !== 'trash' ? onOpenUpload : undefined}
+        isReadOnly={isReadOnly}
+        isTrashView={currentTab === 'trash'}
+      />
     </div>
   );
 };

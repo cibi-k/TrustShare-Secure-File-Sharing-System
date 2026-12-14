@@ -189,6 +189,15 @@
 * **Access:** Authenticated Owner or Authorized Recipient
 * **Behavior:** Returns a short-lived SigV4 private AWS S3 download URL for objects stored with `storage_provider="s3"` (returns `400 Bad Request` for locally stored files, directing callers to `/download`).
 
+### 2.11 Inline Safe File Preview
+* **Method:** `GET /api/v1/files/{file_id}/preview`
+* **Access:** Authenticated Owner or Authorized Recipient
+* **Behavior:** Decrypts payload cleanly, verifies SHA-256 checksum, logs `FILE_ACCESSED`, and streams inline (`X-Content-Type-Options: nosniff`). SVG/HTML/JS types are normalized to `text/plain; charset=utf-8` to neutralize active browser scripts.
+
+### 2.12 Profile & Credential Rotation (`/api/v1/auth`)
+* `PATCH /api/v1/auth/me` — Updates display name (`User` / `Admin`) and logs `ACCOUNT_ACTIVITY`.
+* `POST /api/v1/auth/change-password` — Validates current password hash, rotates bcrypt hash without logging secrets, logs `ACCOUNT_ACTIVITY`, and dispatches user notification.
+
 ---
 
 ## 3. Folder Management Endpoints (`/api/v1/folders`)
@@ -239,13 +248,14 @@
 * `PATCH /api/v1/notifications/{notification_id}/read` — Marks notification read (recipient isolation enforced; cross-user returns `403`).
 * `PATCH /api/v1/notifications/read-all` — Marks all unread notifications read for current user.
 * `GET /api/v1/notifications/admin/security` — **Admin-only** system security alerts & critical notification stream.
+* `GET /api/v1/notifications/delivery-status` — Reports real runtime channel configuration (`in_app`: `ACTIVE`, `email`: `NOT_CONFIGURED`).
 
 ---
 
 ## 7. File Activity & Security Reports (`/api/v1/reports`) — Admin Only
 
-* `GET /api/v1/reports/file-activity` & `GET /api/v1/reports/file-activity/export` — File operation totals, date series, user breakdown, top users, and genuine `text/csv` download (`date_from`, `date_to`, `user_id`, `event_type`).
-* `GET /api/v1/reports/security` & `GET /api/v1/reports/security/export` — Login successes/failures, unauthorized attempts, permission changes, revocations, suspicious event severities, timeline series, and genuine `text/csv` download.
+* `GET /api/v1/reports/file-activity` & `GET /api/v1/reports/file-activity/export` — File operation totals, date series, user breakdown, top users, paginated operations (`search`, `page`, `page_size`), and genuine `text/csv` download (`date_from`, `date_to`, `user_id`, `event_type`).
+* `GET /api/v1/reports/security` & `GET /api/v1/reports/security/export` — Login successes/failures, unauthorized attempts, permission changes, revocations, suspicious event severities, timeline series, paginated detections (`search`, `page`, `page_size`), and genuine `text/csv` download.
 
 ---
 

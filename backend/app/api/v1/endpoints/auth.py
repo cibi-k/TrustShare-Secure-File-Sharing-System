@@ -8,11 +8,11 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.security import create_access_token
+from app.core.security import create_access_token, get_password_hash, verify_password
 from app.core.mongodb import get_mongo_audit_logs, check_mongodb_connection
 from app.core.redis_client import set_cache, delete_cache, get_redis_client, mark_redis_unavailable
 from app.schemas.auth_schema import LoginRequest, Token
-from app.schemas.user_schema import UserCreate, UserResponse
+from app.schemas.user_schema import PasswordChangeRequest, UserCreate, UserProfileUpdate, UserResponse
 from app.models.audit import AuditLog
 from app.models.user import User
 from app.services.audit_service import expand_action_filter, record_event
@@ -24,6 +24,7 @@ from app.services.auth_service import (
     get_current_user,
     oauth2_scheme,
     require_admin,
+    require_not_guest,
     revoke_token,
 )
 
@@ -225,6 +226,93 @@ def login_form(request: Request, form_data: OAuth2PasswordRequestForm = Depends(
 def read_current_user(current_user: User = Depends(get_current_user)):
     """Retrieve profile and storage metrics of the currently authenticated user."""
     return current_user
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_my_profile(
+    profile_in: UserProfileUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_not_guest),
+):
+    """Update authenticated user's display name and record an audit trail event."""
+    cleaned_name = profile_in.full_name.strip()
+    if len(cleaned_name) < 2:
+        raise HTTPException(status_code=400, detail="Full name must be at least 2 characters.")
+    old_name = current_user.full_name
+    current_user.full_name = cleaned_name
+    db.add(current_user)
+    record_event(
+        db,
+        action="ACCOUNT_ACTIVITY",
+        details=f"Updated account display name from '{old_name}' to '{cleaned_name}'",
+        user=current_user,
+        resource="/api/v1/auth/me",
+        status="SUCCESS",
+        activity_category="AUTH",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
+@router.post("/change-password")
+def change_my_password(
+    pw_in: PasswordChangeRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_not_guest),
+):
+    """Change authenticated user's password safely without logging secret values."""
+    if not verify_password(pw_in.current_password, current_user.hashed_password):
+        record_event(
+            db,
+            action="ACCOUNT_ACTIVITY",
+            details="Failed password change verification due to incorrect current password",
+            user=current_user,
+            resource="/api/v1/auth/change-password",
+            status="FAILURE",
+            activity_category="SECURITY",
+            request=request,
+            isolated=True,
+        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect.")
+
+    if pw_in.current_password == pw_in.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from your current password.",
+        )
+
+    current_user.hashed_password = get_password_hash(pw_in.new_password)
+    db.add(current_user)
+    record_event(
+        db,
+        action="ACCOUNT_ACTIVITY",
+        details="Account password rotated by authenticated user",
+        user=current_user,
+        resource="/api/v1/auth/change-password",
+        status="SUCCESS",
+        activity_category="SECURITY",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+
+    from app.services.notification_service import create_notification
+
+    create_notification(
+        db,
+        recipient_user_id=current_user.id,
+        notification_type="ACCOUNT_ACTIVITY",
+        severity="MEDIUM",
+        title="Account Password Changed",
+        description="Your TrustShare password was successfully updated.",
+        resource=current_user.email,
+    )
+    return {"message": "Password updated successfully."}
 
 
 @router.post("/logout")
