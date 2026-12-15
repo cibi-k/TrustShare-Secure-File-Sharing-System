@@ -2,8 +2,15 @@ import React, { useState, useRef } from 'react';
 import { Mail, Lock, ArrowRight, ArrowLeft, FolderLock, Eye, EyeOff } from 'lucide-react';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
-export const LoginForm = ({ onLogin, onSwitchToRegister, onBackToLanding }) => {
+export const LoginForm = ({
+  onLogin,
+  onGoogleLogin,
+  onForgotPassword,
+  onSwitchToRegister,
+  onBackToLanding,
+}) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -12,15 +19,18 @@ export const LoginForm = ({ onLogin, onSwitchToRegister, onBackToLanding }) => {
   const [error, setError] = useState('');
   const errorBannerRef = useRef(null);
 
-  const demoAccounts = [
-    { label: 'User', email: 'intern@trustshare.io', password: 'UserPassword123!' },
-    { label: 'Admin', email: 'admin@trustshare.io', password: 'AdminPassword123!' },
-    { label: 'Guest', email: 'guest@trustshare.io', password: 'GuestPassword123!' },
+  const showDevEmailShortcuts =
+    import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS === 'true';
+
+  const devEmailShortcuts = [
+    { label: 'User', email: 'intern@trustshare.io' },
+    { label: 'Admin', email: 'admin@trustshare.io' },
+    { label: 'Guest', email: 'guest@trustshare.io' },
   ];
 
-  const handleFillDemo = (acc) => {
+  const handleFillDevEmail = (acc) => {
     setEmail(acc.email);
-    setPassword(acc.password);
+    setPassword('');
     setError('');
   };
 
@@ -135,6 +145,18 @@ export const LoginForm = ({ onLogin, onSwitchToRegister, onBackToLanding }) => {
           </button>
         </div>
 
+        {onForgotPassword && (
+          <div className="flex justify-end -mt-1">
+            <button
+              type="button"
+              onClick={onForgotPassword}
+              className="text-xs font-medium text-[#15803D] hover:text-[#166534] underline underline-offset-2"
+            >
+              Forgot password?
+            </button>
+          </div>
+        )}
+
         <Button
           type="submit"
           variant="primary"
@@ -146,24 +168,49 @@ export const LoginForm = ({ onLogin, onSwitchToRegister, onBackToLanding }) => {
         </Button>
       </form>
 
-      {/* Quick Demo Access */}
-      <div className="mt-6 pt-5 border-t border-[#166534]/12">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#344256]/70 text-center mb-2.5">
-          Evaluation demo accounts
-        </p>
-        <div className="grid grid-cols-3 gap-2">
-          {demoAccounts.map((acc) => (
-            <button
-              key={acc.label}
-              type="button"
-              onClick={() => handleFillDemo(acc)}
-              className="py-2 px-2 text-xs font-medium text-[#172235] bg-white/80 hover:bg-[#DCFCE7] hover:text-[#166534] rounded-xl border border-[#E5E7EB] hover:border-[#15803D]/35 transition-colors"
-            >
-              {acc.label}
-            </button>
-          ))}
+      {onGoogleLogin && (
+        <div className="mt-5">
+          <div className="relative flex items-center justify-center mb-4">
+            <div className="border-t border-[#166534]/15 w-full" />
+            <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-[#344256] bg-white/80 whitespace-nowrap">
+              Or continue with
+            </span>
+            <div className="border-t border-[#166534]/15 w-full" />
+          </div>
+          <GoogleSignInButton
+            mode="signin"
+            disabled={loading}
+            onCredential={async (payload) => {
+              setError('');
+              await onGoogleLogin(payload);
+            }}
+            onError={(msg) => {
+              setError(msg);
+              setTimeout(() => errorBannerRef.current?.focus(), 20);
+            }}
+          />
         </div>
-      </div>
+      )}
+
+      {showDevEmailShortcuts && (
+        <div className="mt-6 pt-5 border-t border-[#166534]/12">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#344256]/70 text-center mb-2.5">
+            Local dev email shortcuts
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {devEmailShortcuts.map((acc) => (
+              <button
+                key={acc.label}
+                type="button"
+                onClick={() => handleFillDevEmail(acc)}
+                className="py-2 px-2 text-xs font-medium text-[#172235] bg-white/80 hover:bg-[#DCFCE7] hover:text-[#166534] rounded-xl border border-[#E5E7EB] hover:border-[#15803D]/35 transition-colors"
+              >
+                {acc.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <p className="mt-6 text-center text-xs text-[#344256]">
         Need a workspace account?{' '}

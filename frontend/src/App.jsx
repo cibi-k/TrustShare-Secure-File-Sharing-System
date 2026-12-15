@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle, AlertCircle, X } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
-import api from './services/api';
+import api, { getAccessToken } from './services/api';
 import {
   ADMIN_ONLY_TABS,
   AUTH_TO_PATH,
@@ -17,6 +17,7 @@ import { Navbar } from './components/layout/Navbar';
 import { LandingPage } from './components/landing/LandingPage';
 import { LoginForm } from './components/auth/LoginForm';
 import { RegisterForm } from './components/auth/RegisterForm';
+import { EmailActionView } from './components/auth/EmailActionView';
 
 // Dashboard & Core Workspace
 import { StorageStatsWidget } from './components/dashboard/StorageStatsWidget';
@@ -24,13 +25,16 @@ import { CategoryGrid } from './components/dashboard/CategoryGrid';
 import { RecentFilesTable } from './components/dashboard/RecentFilesTable';
 import { RecentActivityList } from './components/dashboard/RecentActivityList';
 import { FileManagementView } from './components/files/FileManagementView';
+import { FoldersView } from './components/files/FoldersView';
 import { SharedWithMeView } from './components/files/SharedWithMeView';
+import { SharedByMeView } from './components/files/SharedByMeView';
 import { SharedLinkLanding } from './components/files/SharedLinkLanding';
 import { UploadModal } from './components/files/UploadModal';
 import { FolderManagerModal } from './components/files/FolderManagerModal';
 import { FileShareModal } from './components/files/FileShareModal';
 import { FileDetailsDrawer } from './components/files/FileDetailsDrawer';
 import { SkeletonCard } from './components/ui/SkeletonCard';
+import { AccessDeniedView, NotFoundView } from './components/ui/StatusErrorView';
 
 // Lazy-loaded Governance, Security, Analytics, Settings & Preview Modules
 const FilePreviewModal = lazy(() =>
@@ -62,7 +66,7 @@ const SettingsView = lazy(() =>
 );
 
 export default function App() {
-  const { user, loading: authLoading, login, register, logout, refreshUser } = useAuth();
+  const { user, loading: authLoading, login, loginWithGoogle, register, logout, refreshUser } = useAuth();
 
   // Public auth flow state ('landing' | 'login' | 'register') initialized from URL path
   const [authView, setAuthView] = useState(() => parseUrlPath(window.location.pathname).authView);
@@ -87,6 +91,7 @@ export default function App() {
   // Modals & Drawer state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
+  const [editingFolder, setEditingFolder] = useState(null);
   const [shareFileTarget, setShareFileTarget] = useState(null);
   const [detailFileTarget, setDetailFileTarget] = useState(null);
   const [previewFileTarget, setPreviewFileTarget] = useState(null);
@@ -134,7 +139,7 @@ export default function App() {
       setAuthView(parsed.authView);
       const safeTab =
         user && ADMIN_ONLY_TABS.has(parsed.tab) && user.role !== 'Admin'
-          ? 'dashboard'
+          ? 'access-denied'
           : parsed.tab;
       setCurrentTab(safeTab);
     };
@@ -180,7 +185,7 @@ export default function App() {
 
   // Fetch Dashboard Stats
   const fetchStats = async () => {
-    if (!localStorage.getItem('trustshare_token')) return;
+    if (!getAccessToken()) return;
     try {
       const res = await api.get('/dashboard/stats');
       setStats(res.data);
@@ -193,7 +198,7 @@ export default function App() {
 
   // Fetch Notification count & recent snapshot
   const fetchNotificationsSummary = async () => {
-    if (!localStorage.getItem('trustshare_token')) return;
+    if (!getAccessToken()) return;
     try {
       const res = await api.get('/notifications', { params: { page: 1, page_size: 4 } });
       setUnreadNotifCount(res.data?.unread_count ?? 0);
@@ -282,8 +287,7 @@ export default function App() {
     }
 
     if (ADMIN_ONLY_TABS.has(currentTab) && user.role !== 'Admin') {
-      setCurrentTab('dashboard');
-      syncBrowserUrl('/', true);
+      setCurrentTab('access-denied');
     } else if (window.location.pathname === '/login' || window.location.pathname === '/register') {
       syncBrowserUrl(TAB_TO_PATH[currentTab] || '/', true);
     }
@@ -302,6 +306,8 @@ export default function App() {
     } else if (
       ![
         'admin',
+        'folders',
+        'shared-by-me',
         'activities',
         'audit-logs',
         'notifications',
@@ -309,14 +315,28 @@ export default function App() {
         'storage-analytics',
         'security-monitoring',
         'settings',
+        'access-denied',
+        'not-found',
       ].includes(currentTab)
     ) {
       fetchFiles();
     }
   }, [user?.id, currentTab, activeFolderId, selectedCategory, searchQuery]);
 
-  // Handler: File Upload
-  const handleUploadSuccess = async (formData, onProgress) => {
+  // Handler: File Upload (Single & Multi-File Batch)
+  const handleUploadSuccess = async (formData, onProgress, options = {}) => {
+    if (options.finalizeBatch) {
+      reloadAll();
+      if (options.successCount > 0) {
+        showToast(
+          options.successCount === 1
+            ? 'Uploaded 1 encrypted file'
+            : `Uploaded ${options.successCount} encrypted files`
+        );
+      }
+      return null;
+    }
+
     const res = await api.post('/files/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       onUploadProgress: (progressEvent) => {
@@ -326,8 +346,12 @@ export default function App() {
         }
       },
     });
-    reloadAll();
-    showToast(`Uploaded encrypted "${res.data.original_name}"`);
+    if (!options.skipReload) {
+      reloadAll();
+    }
+    if (!options.silent) {
+      showToast(`Uploaded encrypted "${res.data.original_name}"`);
+    }
     return res.data;
   };
 
@@ -340,6 +364,13 @@ export default function App() {
     });
     fetchFolders();
     showToast(`Folder "${name}" created`);
+  };
+
+  // Handler: Rename / Update Folder
+  const handleSaveFolder = async (folderId, name, color_code) => {
+    await api.patch(`/folders/${folderId}`, { name, color_code });
+    fetchFolders();
+    showToast(`Folder updated to "${name}"`);
   };
 
   // Handler: Delete Folder (confirmed inline via SplitConfirmButton)
@@ -466,14 +497,68 @@ export default function App() {
     );
   }
 
-  // Unauthenticated Routes: Editorial Landing Page, Login, or Register
+  // Verification view works seamlessly whether signed in or signed out
+  if (authView === 'verify-email') {
+    const emailToken = new URLSearchParams(window.location.search).get('token');
+    return (
+      <div className="min-h-screen editorial-backdrop relative flex items-center justify-center p-4 sm:p-6 overflow-hidden">
+        <main className="relative z-10 w-full flex justify-center">
+          <EmailActionView
+            mode="verify-email"
+            token={emailToken}
+            onSuccessRefresh={refreshUser}
+            onBackToLogin={() => {
+              if (user) {
+                setAuthView('landing');
+                navigateWithTransition('dashboard');
+              } else {
+                navigateAuth('login');
+              }
+            }}
+            onBackToLanding={() => {
+              setAuthView('landing');
+              syncBrowserUrl('/', false);
+            }}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  // Unauthenticated Routes: Editorial Landing Page, Login, Register, Password Reset, or 404 Not Found
   if (!user) {
+    if (authView === 'not-found') {
+      return (
+        <div className="min-h-screen editorial-backdrop flex items-center justify-center p-4 sm:p-6">
+          <NotFoundView
+            path={window.location.pathname}
+            authenticated={false}
+            onReturn={() => navigateAuth('landing')}
+          />
+        </div>
+      );
+    }
     if (authView === 'landing') {
       return (
         <LandingPage
           onGoLogin={() => navigateAuth('login')}
           onGoRegister={() => navigateAuth('register')}
         />
+      );
+    }
+    if (authView === 'forgot-password' || authView === 'reset-password') {
+      const emailToken = new URLSearchParams(window.location.search).get('token');
+      return (
+        <div className="min-h-screen editorial-backdrop relative flex items-center justify-center p-4 sm:p-6 overflow-hidden">
+          <main key={authView} className="relative z-10 w-full flex justify-center">
+            <EmailActionView
+              mode={authView}
+              token={emailToken}
+              onBackToLogin={() => navigateAuth('login')}
+              onBackToLanding={() => navigateAuth('landing')}
+            />
+          </main>
+        </div>
       );
     }
 
@@ -483,6 +568,8 @@ export default function App() {
           {authView === 'login' ? (
             <LoginForm
               onLogin={login}
+              onGoogleLogin={loginWithGoogle}
+              onForgotPassword={() => navigateAuth('forgot-password')}
               onSwitchToRegister={() => navigateAuth('register')}
               onBackToLanding={() => navigateAuth('landing')}
             />
@@ -600,6 +687,26 @@ export default function App() {
                 </div>
               </div>
             </>
+          ) : currentTab === 'folders' ? (
+            <FoldersView
+              folders={folders}
+              isReadOnly={isReadOnly}
+              onOpenNewFolder={() => {
+                setEditingFolder(null);
+                setIsNewFolderOpen(true);
+              }}
+              onEditFolder={(folder) => {
+                setEditingFolder(folder);
+                setIsNewFolderOpen(true);
+              }}
+              onDeleteFolder={handleDeleteFolder}
+              onOpenFolderInFiles={(folderId) => {
+                setCurrentTab('files');
+                setActiveFolderId(folderId);
+                syncBrowserUrl('/files', false);
+              }}
+              headingId="workspace-view-heading"
+            />
           ) : currentTab === 'shared-with-me' ? (
             <SharedWithMeView
               items={sharedWithMe}
@@ -607,6 +714,13 @@ export default function App() {
               onDownload={handleDownload}
               onPreview={(f) => setPreviewFileTarget(f)}
               onViewDetails={(f) => setDetailFileTarget(f)}
+              headingId="workspace-view-heading"
+            />
+          ) : currentTab === 'shared-by-me' ? (
+            <SharedByMeView
+              onToast={showToast}
+              onOpenDetails={(f) => setDetailFileTarget(f)}
+              isReadOnly={isReadOnly}
               headingId="workspace-view-heading"
             />
           ) : currentTab === 'activities' ? (
@@ -650,6 +764,17 @@ export default function App() {
             <Suspense fallback={<SkeletonCard rows={5} label="Loading user governance..." />}>
               <AdminGovernanceView currentUser={user} onToast={showToast} />
             </Suspense>
+          ) : currentTab === 'access-denied' || ADMIN_ONLY_TABS.has(currentTab) ? (
+            <AccessDeniedView
+              requiredRole="Administrator"
+              onReturn={() => navigateWithTransition('dashboard')}
+            />
+          ) : currentTab === 'not-found' ? (
+            <NotFoundView
+              path={window.location.pathname}
+              authenticated={true}
+              onReturn={() => navigateWithTransition('dashboard')}
+            />
           ) : (
             <FileManagementView
               currentTab={currentTab}
@@ -657,7 +782,14 @@ export default function App() {
               folders={folders}
               activeFolderId={activeFolderId}
               onSelectFolder={setActiveFolderId}
-              onOpenNewFolder={() => setIsNewFolderOpen(true)}
+              onOpenNewFolder={() => {
+                setEditingFolder(null);
+                setIsNewFolderOpen(true);
+              }}
+              onEditFolder={(folder) => {
+                setEditingFolder(folder);
+                setIsNewFolderOpen(true);
+              }}
               onDeleteFolder={handleDeleteFolder}
               onDownload={handleDownload}
               onPreview={(f) => setPreviewFileTarget(f)}
@@ -683,11 +815,16 @@ export default function App() {
         defaultFolderId={currentTab === 'files' ? activeFolderId || '' : ''}
       />
 
-      {/* New Folder Modal */}
+      {/* New / Rename Folder Modal */}
       <FolderManagerModal
         isOpen={isNewFolderOpen}
-        onClose={() => setIsNewFolderOpen(false)}
+        onClose={() => {
+          setIsNewFolderOpen(false);
+          setEditingFolder(null);
+        }}
+        initialFolder={editingFolder}
         onCreateFolder={handleCreateFolder}
+        onSaveFolder={handleSaveFolder}
       />
 
       {/* Share File Modal */}

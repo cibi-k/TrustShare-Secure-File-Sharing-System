@@ -183,17 +183,15 @@ def generate_expiring_share_reminders(db: Session, user_id: str) -> int:
 
 def get_notification_delivery_status() -> Dict[str, Any]:
     """Reports honest runtime availability of notification delivery channels."""
+    from app.services.email_service import get_email_delivery_posture
+
     return {
         "in_app": {
             "enabled": True,
             "status": "ACTIVE",
             "backing_store": "PostgreSQL notifications table",
         },
-        "email": {
-            "enabled": False,
-            "status": "NOT_CONFIGURED",
-            "detail": "No external SMTP or AWS SES provider is configured; only in-app notifications are dispatched.",
-        },
+        "email": get_email_delivery_posture(),
     }
 
 

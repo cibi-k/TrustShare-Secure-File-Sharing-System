@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Folder as FolderIcon,
   FolderPlus,
+  Pencil,
   Trash2,
   ChevronRight,
   Plus,
@@ -18,6 +19,7 @@ export const FileManagementView = ({
   activeFolderId,
   onSelectFolder,
   onOpenNewFolder,
+  onEditFolder,
   onDeleteFolder,
   onDownload,
   onPreview,
@@ -73,13 +75,25 @@ export const FileManagementView = ({
           !isReadOnly && currentTab !== 'trash' ? (
             <>
               {activeFolder && currentTab === 'files' && (
-                <SplitConfirmButton
-                  icon={Trash2}
-                  label="Delete Folder"
-                  confirmLabel="Delete Folder"
-                  cancelLabel="Keep"
-                  onConfirm={() => onDeleteFolder(activeFolder.id)}
-                />
+                <>
+                  {onEditFolder && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={Pencil}
+                      onClick={() => onEditFolder(activeFolder)}
+                    >
+                      Rename Folder
+                    </Button>
+                  )}
+                  <SplitConfirmButton
+                    icon={Trash2}
+                    label="Delete Folder"
+                    confirmLabel="Delete Folder"
+                    cancelLabel="Keep"
+                    onConfirm={() => onDeleteFolder(activeFolder.id)}
+                  />
+                </>
               )}
               {currentTab === 'files' && (
                 <Button variant="secondary" size="sm" icon={FolderPlus} onClick={onOpenNewFolder}>

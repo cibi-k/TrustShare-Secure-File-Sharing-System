@@ -1,13 +1,24 @@
+from datetime import datetime, timedelta, timezone
+import uuid
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.security import verify_password, get_password_hash, decode_access_token
+from app.core.security import (
+    verify_password,
+    get_password_hash,
+    decode_access_token,
+    create_access_token,
+    generate_opaque_token,
+    hash_opaque_token,
+)
 from app.core.redis_client import get_cache, set_cache
 from app.models.user import User
 from app.models.revoked_token import RevokedToken
+from app.models.refresh_token import RefreshToken
 from app.schemas.auth_schema import TokenPayload
 from app.schemas.user_schema import UserCreate
 from app.services.audit_service import record_event
@@ -23,9 +34,30 @@ def get_user_by_email(db: Session, email: str) -> User | None:
 def get_user_by_id(db: Session, user_id: str) -> User | None:
     return db.query(User).filter(User.id == user_id).first()
 
-def create_user(db: Session, user_in: UserCreate, request: Request | None = None) -> User:
+def create_user(
+    db: Session,
+    user_in: UserCreate,
+    request: Request | None = None,
+    allow_privileged_role: bool = False,
+) -> User:
     # Role normalization (Admin | User | Guest)
-    role_normalized = (user_in.role or "User").capitalize()
+    role_normalized = (user_in.role or "User").strip().capitalize()
+    if role_normalized == "Admin" and not allow_privileged_role:
+        record_event(
+            db,
+            action="UNAUTHORIZED_ACCESS",
+            details=f"Blocked public Admin self-registration attempt for '{user_in.email.lower().strip()}'",
+            username=user_in.email.lower().strip(),
+            resource="/api/v1/auth/register",
+            status="DENIED",
+            activity_category="SECURITY",
+            request=request,
+            isolated=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Self-registration with the Admin role is not permitted.",
+        )
     if role_normalized not in ["Admin", "User", "Guest"]:
         role_normalized = "User"
 
@@ -54,6 +86,7 @@ def create_user(db: Session, user_in: UserCreate, request: Request | None = None
     )
 
     from app.services.notification_service import create_notification
+    from app.services.email_service import send_verification_email
 
     create_notification(
         db,
@@ -64,16 +97,279 @@ def create_user(db: Session, user_in: UserCreate, request: Request | None = None
         description=f"Your {user.role} account '{user.email}' was created and secured cleanly.",
         resource=user.email,
     )
+    send_verification_email(db, user=user)
 
     return user
 
 def authenticate_user(db: Session, email: str, password: str) -> User | None:
     user = get_user_by_email(db, email)
-    if not user:
+    if not user or not user.hashed_password:
         return None
     if not verify_password(password, user.hashed_password):
         return None
     return user
+
+
+def authenticate_or_provision_google_user(
+    db: Session,
+    *,
+    google_claims: dict,
+    request: Request | None = None,
+) -> tuple[User, bool]:
+    """
+    Authenticates via verified Google `sub` or provisions a new non-privileged User account.
+    NEVER auto-links an unlinked existing email/password account based solely on email equality.
+    """
+    google_sub = google_claims["sub"]
+    google_email = google_claims["email"].lower().strip()
+    google_name = google_claims["name"].strip()
+
+    user = db.query(User).filter(User.google_sub == google_sub).first()
+    if user:
+        if not user.is_active:
+            record_event(
+                db,
+                action="LOGIN_FAILED",
+                details=f"Blocked Google sign-in for deactivated account '{user.email}'",
+                user=user,
+                resource="/api/v1/auth/google",
+                status="FAILURE",
+                activity_category="AUTH",
+                request=request,
+                isolated=True,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="User account is deactivated. Contact an administrator.",
+            )
+        if not user.email_verified:
+            user.email_verified = True
+            user.email_verified_at = datetime.now(timezone.utc)
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+        record_event(
+            db,
+            action="LOGIN_SUCCESS",
+            details=f"Successful Google OAuth login as {user.role}",
+            user=user,
+            resource="/api/v1/auth/google",
+            status="SUCCESS",
+            activity_category="AUTH",
+            request=request,
+        )
+        return user, False
+
+    # Prevent account takeover: never auto-link an existing local user merely by matching email
+    email_collision = get_user_by_email(db, google_email)
+    if email_collision:
+        record_event(
+            db,
+            action="UNAUTHORIZED_ACCESS",
+            details=f"Blocked automatic Google account linking for unlinked existing account '{google_email}'",
+            user=email_collision,
+            username=google_email,
+            resource="/api/v1/auth/google",
+            status="DENIED",
+            activity_category="SECURITY",
+            request=request,
+            isolated=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists. Sign in with your password first and explicitly link Google in Settings.",
+        )
+
+    # New Google-provisioned accounts strictly receive non-privileged 'User' role
+    now = datetime.now(timezone.utc)
+    new_user = User(
+        email=google_email,
+        full_name=google_name,
+        hashed_password=None,
+        role="User",
+        google_sub=google_sub,
+        auth_provider="google",
+        email_verified=True,
+        email_verified_at=now,
+        storage_quota_bytes=settings.DEFAULT_STORAGE_QUOTA_BYTES,
+        storage_used_bytes=0,
+        is_active=True,
+    )
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+
+    record_event(
+        db,
+        action="REGISTER",
+        details=f"Provisioned Google OAuth account '{new_user.email}' (Role: {new_user.role})",
+        user=new_user,
+        resource=new_user.email,
+        status="SUCCESS",
+        activity_category="AUTH",
+        request=request,
+    )
+    record_event(
+        db,
+        action="LOGIN_SUCCESS",
+        details=f"Initial Google OAuth login as {new_user.role}",
+        user=new_user,
+        resource="/api/v1/auth/google",
+        status="SUCCESS",
+        activity_category="AUTH",
+        request=request,
+    )
+
+    from app.services.notification_service import create_notification
+
+    create_notification(
+        db,
+        recipient_user_id=new_user.id,
+        notification_type="ACCOUNT_ACTIVITY",
+        severity="INFO",
+        title="Welcome to TrustShare",
+        description=f"Your TrustShare workspace '{new_user.email}' was created via Google Sign-In.",
+        resource=new_user.email,
+    )
+    return new_user, True
+
+
+def link_google_identity_to_user(
+    db: Session,
+    *,
+    current_user: User,
+    google_claims: dict,
+    request: Request | None = None,
+) -> User:
+    """Explicitly binds a verified Google `sub` to an already authenticated TrustShare user."""
+    google_sub = google_claims["sub"]
+    google_email = google_claims["email"].lower().strip()
+
+    if google_email != current_user.email.lower().strip():
+        record_event(
+            db,
+            action="UNAUTHORIZED_ACCESS",
+            details=f"Blocked mismatched Google email link attempt ('{google_email}' vs '{current_user.email}')",
+            user=current_user,
+            resource="/api/v1/auth/google/link",
+            status="DENIED",
+            activity_category="SECURITY",
+            request=request,
+            isolated=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Google account email must match your signed-in TrustShare account email.",
+        )
+
+    other_user = db.query(User).filter(User.google_sub == google_sub, User.id != current_user.id).first()
+    if other_user:
+        record_event(
+            db,
+            action="UNAUTHORIZED_ACCESS",
+            details=f"Blocked linking duplicate Google identity already assigned to another account",
+            user=current_user,
+            resource="/api/v1/auth/google/link",
+            status="DENIED",
+            activity_category="SECURITY",
+            request=request,
+            isolated=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This Google identity is already linked to another TrustShare account.",
+        )
+
+    if current_user.google_sub and current_user.google_sub != google_sub:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A different Google identity is already linked to this account. Unlink it first.",
+        )
+
+    current_user.google_sub = google_sub
+    current_user.auth_provider = "both" if current_user.hashed_password else "google"
+    if not current_user.email_verified:
+        current_user.email_verified = True
+        current_user.email_verified_at = datetime.now(timezone.utc)
+    db.add(current_user)
+    record_event(
+        db,
+        action="ACCOUNT_ACTIVITY",
+        details=f"Linked Google OAuth identity to '{current_user.email}' ({current_user.auth_provider})",
+        user=current_user,
+        resource="/api/v1/auth/google/link",
+        status="SUCCESS",
+        activity_category="SECURITY",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+    db.refresh(current_user)
+
+    from app.services.notification_service import create_notification
+    from app.services.email_service import send_security_alert_email
+
+    create_notification(
+        db,
+        recipient_user_id=current_user.id,
+        notification_type="ACCOUNT_ACTIVITY",
+        severity="MEDIUM",
+        title="Google Account Linked",
+        description="Your Google identity was explicitly verified and linked to your TrustShare account.",
+        resource=current_user.email,
+    )
+    send_security_alert_email(
+        db,
+        user=current_user,
+        event_title="Google Account Linked",
+        description="Your Google identity was explicitly verified and linked to your TrustShare profile.",
+        severity="MEDIUM",
+        resource=current_user.email,
+    )
+    return current_user
+
+
+def unlink_google_identity_from_user(
+    db: Session,
+    *,
+    current_user: User,
+    request: Request | None = None,
+) -> User:
+    if not current_user.google_sub:
+        raise HTTPException(status_code=400, detail="No Google identity is linked to this account.")
+    if not current_user.hashed_password:
+        raise HTTPException(
+            status_code=400,
+            detail="Google-only accounts cannot unlink Google sign-in without a local password.",
+        )
+
+    current_user.google_sub = None
+    current_user.auth_provider = "local"
+    db.add(current_user)
+    record_event(
+        db,
+        action="ACCOUNT_ACTIVITY",
+        details=f"Unlinked Google OAuth identity from '{current_user.email}'",
+        user=current_user,
+        resource="/api/v1/auth/google/unlink",
+        status="SUCCESS",
+        activity_category="SECURITY",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+    db.refresh(current_user)
+    from app.services.email_service import send_security_alert_email
+
+    send_security_alert_email(
+        db,
+        user=current_user,
+        event_title="Google Account Unlinked",
+        description="Google Sign-In was unlinked from your TrustShare account. Local password authentication remains active.",
+        severity="MEDIUM",
+        resource=current_user.email,
+    )
+    return current_user
 
 
 def is_token_revoked(db: Session, jti: str | None) -> bool:
@@ -97,6 +393,181 @@ def revoke_token(db: Session, token: str, user_id: str) -> None:
     if not db.query(RevokedToken).filter(RevokedToken.jti == jti).first():
         db.add(RevokedToken(jti=jti, user_id=user_id))
         db.commit()
+
+
+def _to_utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
+
+def issue_refresh_token(
+    db: Session,
+    *,
+    user_id: str,
+    family_id: str | None = None,
+) -> tuple[str, RefreshToken]:
+    """Issues a persisted single-use refresh token bound to a token family."""
+    raw_token = generate_opaque_token(48)
+    row = RefreshToken(
+        user_id=user_id,
+        token_hash=hash_opaque_token(raw_token),
+        family_id=family_id or uuid.uuid4().hex,
+        jti=uuid.uuid4().hex,
+        is_revoked=False,
+        expires_at=datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return raw_token, row
+
+
+def rotate_refresh_token(
+    db: Session,
+    *,
+    raw_refresh_token: str,
+    request: Request | None = None,
+) -> tuple[str, str, User]:
+    """
+    Atomically validates and rotates a single-use refresh token using row-level locking
+    (SELECT ... FOR UPDATE) + conditional UPDATE, revoking the full family on reuse.
+    """
+    token_hash = hash_opaque_token(raw_refresh_token)
+    existing = (
+        db.query(RefreshToken)
+        .filter(RefreshToken.token_hash == token_hash)
+        .with_for_update()
+        .first()
+    )
+    if not existing:
+        record_event(
+            db,
+            action="UNAUTHORIZED_ACCESS",
+            details="Rejected unknown refresh token",
+            resource="/api/v1/auth/refresh",
+            status="DENIED",
+            activity_category="SECURITY",
+            request=request,
+            isolated=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+        )
+
+    now = datetime.now(timezone.utc)
+    if existing.is_revoked:
+        # Refresh token reuse detected — revoke entire family immediately
+        db.query(RefreshToken).filter(
+            RefreshToken.family_id == existing.family_id,
+            RefreshToken.is_revoked == False,
+        ).update({"is_revoked": True, "revoked_at": now}, synchronize_session=False)
+        db.commit()
+        record_event(
+            db,
+            action="UNAUTHORIZED_ACCESS",
+            details="Detected revoked refresh token reuse; revoked entire token family",
+            user_id=existing.user_id,
+            resource="/api/v1/auth/refresh",
+            status="DENIED",
+            activity_category="SECURITY",
+            request=request,
+            isolated=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token was already used or revoked. Please sign in again.",
+        )
+
+    if now > _to_utc(existing.expires_at):
+        existing.is_revoked = True
+        existing.revoked_at = now
+        db.add(existing)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token expired. Please sign in again.",
+        )
+
+    user = get_user_by_id(db, existing.user_id)
+    if not user or not user.is_active:
+        existing.is_revoked = True
+        existing.revoked_at = now
+        db.add(existing)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User account is deactivated or unavailable.",
+        )
+
+    new_raw_refresh = generate_opaque_token(48)
+    new_jti = uuid.uuid4().hex
+    consumed = db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.id == existing.id, RefreshToken.is_revoked == False)
+        .values(is_revoked=True, revoked_at=now, replaced_by_jti=new_jti)
+    )
+    if getattr(consumed, "rowcount", 0) != 1:
+        db.query(RefreshToken).filter(
+            RefreshToken.family_id == existing.family_id,
+            RefreshToken.is_revoked == False,
+        ).update({"is_revoked": True, "revoked_at": now}, synchronize_session=False)
+        db.commit()
+        record_event(
+            db,
+            action="UNAUTHORIZED_ACCESS",
+            details="Blocked concurrent duplicate refresh rotation attempt; revoked token family",
+            user_id=existing.user_id,
+            resource="/api/v1/auth/refresh",
+            status="DENIED",
+            activity_category="SECURITY",
+            request=request,
+            isolated=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token conflict detected. Please sign in again.",
+        )
+
+    replacement = RefreshToken(
+        user_id=user.id,
+        token_hash=hash_opaque_token(new_raw_refresh),
+        family_id=existing.family_id,
+        jti=new_jti,
+        is_revoked=False,
+        expires_at=now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+    )
+    db.add(replacement)
+    db.commit()
+
+    new_access = create_access_token(subject=user.id)
+    set_cache(f"user_session:{user.id}", user.email, expire_seconds=86400)
+    return new_access, new_raw_refresh, user
+
+
+def revoke_refresh_token(db: Session, raw_refresh_token: str | None) -> bool:
+    if not raw_refresh_token:
+        return False
+    token_hash = hash_opaque_token(raw_refresh_token)
+    row = db.query(RefreshToken).filter(RefreshToken.token_hash == token_hash).first()
+    if not row or row.is_revoked:
+        return False
+    row.is_revoked = True
+    row.revoked_at = datetime.now(timezone.utc)
+    db.add(row)
+    db.commit()
+    return True
+
+
+def revoke_all_user_refresh_tokens(db: Session, user_id: str, commit: bool = True) -> int:
+    now = datetime.now(timezone.utc)
+    updated = (
+        db.query(RefreshToken)
+        .filter(RefreshToken.user_id == user_id, RefreshToken.is_revoked == False)
+        .update({"is_revoked": True, "revoked_at": now}, synchronize_session=False)
+    )
+    if commit:
+        db.commit()
+    return int(updated or 0)
 
 
 def get_current_user(

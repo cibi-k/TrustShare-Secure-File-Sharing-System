@@ -1,14 +1,29 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 
-export const FolderManagerModal = ({ isOpen, onClose, onCreateFolder }) => {
+export const FolderManagerModal = ({
+  isOpen,
+  onClose,
+  onCreateFolder,
+  onSaveFolder,
+  initialFolder = null,
+}) => {
+  const isEdit = Boolean(initialFolder?.id);
   const [folderName, setFolderName] = useState('');
   const [colorCode, setColorCode] = useState('#15803D');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setFolderName(initialFolder?.name || '');
+      setColorCode(initialFolder?.color_code || '#15803D');
+      setError('');
+    }
+  }, [isOpen, initialFolder]);
 
   const colors = [
     { label: 'Primary Green', value: '#15803D' },
@@ -27,18 +42,22 @@ export const FolderManagerModal = ({ isOpen, onClose, onCreateFolder }) => {
     setLoading(true);
     setError('');
     try {
-      await onCreateFolder(folderName.trim(), colorCode);
+      if (isEdit && onSaveFolder) {
+        await onSaveFolder(initialFolder.id, folderName.trim(), colorCode);
+      } else if (onCreateFolder) {
+        await onCreateFolder(folderName.trim(), colorCode);
+      }
       setFolderName('');
       onClose();
     } catch (err) {
-      setError(err.response?.data?.detail || 'Failed to create folder.');
+      setError(err.response?.data?.detail || `Failed to ${isEdit ? 'update' : 'create'} folder.`);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="New Folder">
+    <Modal isOpen={isOpen} onClose={onClose} title={isEdit ? 'Rename Folder' : 'New Folder'}>
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium flex items-center gap-2 animate-fade-in">
@@ -84,7 +103,7 @@ export const FolderManagerModal = ({ isOpen, onClose, onCreateFolder }) => {
             Cancel
           </Button>
           <Button variant="primary" type="submit" isLoading={loading}>
-            Create Folder
+            {isEdit ? 'Save Changes' : 'Create Folder'}
           </Button>
         </div>
       </form>

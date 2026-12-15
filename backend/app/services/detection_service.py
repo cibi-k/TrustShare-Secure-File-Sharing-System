@@ -106,6 +106,21 @@ def _upsert_security_event(
             resource=event.resource,
             is_admin_alert=False,
         )
+        if event.severity in ("MEDIUM", "HIGH", "CRITICAL"):
+            from app.models.user import User
+            from app.services.email_service import send_security_alert_email
+
+            target_u = db.query(User).filter(User.id == user_id).first()
+            if target_u and target_u.is_active:
+                send_security_alert_email(
+                    db,
+                    user=target_u,
+                    event_title=f"Security Alert: {event.event_type.replace('_', ' ').title()}",
+                    description=f"{event.description} ({event.detection_reason})",
+                    severity=event.severity,
+                    resource=event.resource,
+                    bypass_opt_out=((event.severity or "").upper() == "CRITICAL"),
+                )
 
     notify_admins(
         db,

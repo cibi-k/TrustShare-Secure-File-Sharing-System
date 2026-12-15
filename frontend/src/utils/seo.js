@@ -1,7 +1,9 @@
 export const TAB_TO_PATH = {
   dashboard: '/',
   files: '/files',
+  folders: '/folders',
   'shared-with-me': '/shared',
+  'shared-by-me': '/shared-by-me',
   starred: '/starred',
   trash: '/trash',
   activities: '/activity',
@@ -18,6 +20,9 @@ export const AUTH_TO_PATH = {
   landing: '/',
   login: '/login',
   register: '/register',
+  'forgot-password': '/forgot-password',
+  'reset-password': '/reset-password',
+  'verify-email': '/verify-email',
 };
 
 export const ADMIN_ONLY_TABS = new Set([
@@ -32,14 +37,17 @@ export function parseUrlPath(pathname = '/') {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/login') return { authView: 'login', tab: 'dashboard' };
   if (clean === '/register') return { authView: 'register', tab: 'dashboard' };
+  if (clean === '/forgot-password') return { authView: 'forgot-password', tab: 'dashboard' };
+  if (clean === '/reset-password') return { authView: 'reset-password', tab: 'dashboard' };
+  if (clean === '/verify-email') return { authView: 'verify-email', tab: 'dashboard' };
   if (clean === '/overview' || clean === '/') return { authView: 'landing', tab: 'dashboard' };
 
   for (const [tabId, path] of Object.entries(TAB_TO_PATH)) {
     if (path === clean) {
-      return { authView: 'landing', tab: tabId };
+      return { authView: 'landing', tab: tabId, isUnknown: false };
     }
   }
-  return { authView: 'landing', tab: 'dashboard' };
+  return { authView: 'not-found', tab: 'not-found', isUnknown: true };
 }
 
 /**
@@ -96,6 +104,21 @@ export const TAB_METADATA = {
     description: 'Provision a role-scoped TrustShare workspace account.',
     isPrivate: false,
   },
+  'forgot-password': {
+    title: 'Forgot Password | TrustShare',
+    description: 'Request a single-use TrustShare password reset link.',
+    isPrivate: false,
+  },
+  'reset-password': {
+    title: 'Reset Password | TrustShare',
+    description: 'Set a new password for your TrustShare workspace account.',
+    isPrivate: true,
+  },
+  'verify-email': {
+    title: 'Verify Email | TrustShare',
+    description: 'Verify your TrustShare account email address.',
+    isPrivate: true,
+  },
   shared: {
     title: 'Protected File Access | TrustShare',
     description: 'Token-verified encrypted file transfer.',
@@ -111,9 +134,19 @@ export const TAB_METADATA = {
     description: 'Manage folders, encrypted uploads, previews, and SHA-256 verification.',
     isPrivate: true,
   },
+  folders: {
+    title: 'Folders | TrustShare Workspace',
+    description: 'Create, rename, and organize encrypted vault folders.',
+    isPrivate: true,
+  },
   'shared-with-me': {
-    title: 'Shared Files | TrustShare Workspace',
+    title: 'Shared With Me | TrustShare Workspace',
     description: 'Files shared with your account.',
+    isPrivate: true,
+  },
+  'shared-by-me': {
+    title: 'Shared By Me | TrustShare Workspace',
+    description: 'Manage, adjust, and revoke outbound file shares.',
     isPrivate: true,
   },
   starred: {
@@ -164,6 +197,16 @@ export const TAB_METADATA = {
   settings: {
     title: 'Settings | TrustShare Workspace',
     description: 'Profile, password rotation, and connected storage/database inspection.',
+    isPrivate: true,
+  },
+  'access-denied': {
+    title: '403 Access Denied | TrustShare',
+    description: 'Role-Based Access Control prevented access to this governance route.',
+    isPrivate: true,
+  },
+  'not-found': {
+    title: '404 Not Found | TrustShare',
+    description: 'The requested TrustShare route could not be found.',
     isPrivate: true,
   },
 };

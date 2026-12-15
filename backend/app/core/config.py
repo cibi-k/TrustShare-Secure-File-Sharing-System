@@ -15,9 +15,63 @@ class Settings(BaseSettings):
     # Security & JWT
     SECRET_KEY: str = "trustshare_development_super_secret_jwt_key_2026_change_in_production"
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 Hours
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15  # Short-lived 15-minute access JWT paired with HttpOnly refresh cookie
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    REFRESH_COOKIE_NAME: str = "trustshare_refresh_token"
+    REFRESH_COOKIE_PATH: str = "/api/v1/auth"
+    REFRESH_COOKIE_DOMAIN: Optional[str] = None
+    REFRESH_COOKIE_SAMESITE: Optional[str] = None  # "lax" (same-site domain / local dev) or "none" (cross-site HTTPS)
     LOGIN_RATE_LIMIT_MAX_ATTEMPTS: int = 15
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
+    ENABLE_DEMO_SEED: bool = True
+
+    @property
+    def allow_demo_seeding(self) -> bool:
+        return (not self.is_production) and bool(self.ENABLE_DEMO_SEED)
+
+    @property
+    def cookie_samesite(self) -> str:
+        override = (self.REFRESH_COOKIE_SAMESITE or "").strip().lower()
+        if override in ("lax", "strict", "none"):
+            return override
+        return "none" if self.is_production else "lax"
+
+    @property
+    def cookie_secure(self) -> bool:
+        return self.is_production or self.cookie_samesite == "none"
+
+    # Google OAuth 2.0 (GIS ID Token Verification)
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+
+    @property
+    def is_google_oauth_configured(self) -> bool:
+        return bool(self.GOOGLE_CLIENT_ID.strip())
+
+    # Transactional Email Delivery (Resend)
+    RESEND_API_KEY: str = ""
+    EMAIL_FROM: str = "TrustShare <onboarding@resend.dev>"
+    EMAIL_ENABLED: bool = True
+    EMAIL_VERIFICATION_EXPIRE_HOURS: int = 24
+    PASSWORD_RESET_EXPIRE_MINUTES: int = 30
+    EMAIL_RATE_LIMIT_MAX_ATTEMPTS: int = 5
+    EMAIL_RATE_LIMIT_WINDOW_SECONDS: int = 300
+    PUBLIC_APP_URL: Optional[str] = None
+
+    @property
+    def is_email_configured(self) -> bool:
+        return bool(
+            self.EMAIL_ENABLED
+            and self.RESEND_API_KEY.strip()
+            and self.EMAIL_FROM.strip()
+        )
+
+    @property
+    def resolved_app_url(self) -> str:
+        for candidate in (self.PUBLIC_APP_URL, self.FRONTEND_URL):
+            if candidate and candidate.strip():
+                return candidate.strip().rstrip("/")
+        return "http://localhost:5173"
 
     # Suspicious Activity Detection Thresholds (Milestone 3 - Task VI)
     SUSPICIOUS_WINDOW_SECONDS: int = 300  # 5-minute detection & alert dedup window
@@ -91,6 +145,8 @@ class Settings(BaseSettings):
         "http://localhost:3000",
         "http://127.0.0.1:3000",
     ]
+    # Comma-separated proxy IPs/CIDRs permitted to supply X-Forwarded-For (never use '*' in production)
+    TRUSTED_PROXY_IPS: str = "127.0.0.1/32,::1/128"
 
     class Config:
         env_file = ".env"

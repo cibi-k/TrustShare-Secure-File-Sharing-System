@@ -1,49 +1,87 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import api from '../services/api';
+import api, {
+  getAccessToken,
+  refreshSessionCookie,
+  setAccessToken,
+  subscribeAuthChannel,
+} from '../services/api';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('trustshare_token') || null);
+  const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Initialize auth state
   useEffect(() => {
+    let active = true;
+
     const initAuth = async () => {
-      const storedToken = localStorage.getItem('trustshare_token');
-      if (storedToken) {
-        try {
-          const res = await api.get('/auth/me');
-          setUser(res.data);
-        } catch (err) {
-          if (err?.response?.status !== 401) {
-            console.error('Session initialization failed:', err);
-          }
-          localStorage.removeItem('trustshare_token');
-          localStorage.removeItem('trustshare_user');
-          setToken(null);
-          setUser(null);
+      try {
+        const data = await refreshSessionCookie(false);
+        if (!active) return;
+        setToken(data.access_token || getAccessToken());
+        if (data.user) {
+          setUser(data.user);
+        } else {
+          const meRes = await api.get('/auth/me');
+          if (!active) return;
+          setUser(meRes.data);
         }
+      } catch {
+        if (!active) return;
+        setAccessToken(null, false);
+        setToken(null);
+        setUser(null);
+      } finally {
+        if (active) setLoading(false);
       }
-      setLoading(false);
     };
 
     initAuth();
 
     const handleExpired = () => {
+      setAccessToken(null, false);
       setUser(null);
       setToken(null);
     };
+    const handleRefreshed = (ev) => {
+      if (ev.detail?.access_token) setToken(ev.detail.access_token);
+      if (ev.detail?.user) setUser(ev.detail.user);
+    };
+    const unsubChannel = subscribeAuthChannel((msg) => {
+      if (msg.type === 'LOGOUT') {
+        setUser(null);
+        setToken(null);
+      } else if (msg.type === 'TOKEN_REFRESHED') {
+        setToken(msg.access_token || null);
+        if (msg.user) setUser(msg.user);
+      }
+    });
+
     window.addEventListener('trustshare_auth_expired', handleExpired);
-    return () => window.removeEventListener('trustshare_auth_expired', handleExpired);
+    window.addEventListener('trustshare_token_refreshed', handleRefreshed);
+    return () => {
+      active = false;
+      unsubChannel();
+      window.removeEventListener('trustshare_auth_expired', handleExpired);
+      window.removeEventListener('trustshare_token_refreshed', handleRefreshed);
+    };
   }, []);
 
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
     const { access_token, user: userData } = res.data;
-    localStorage.setItem('trustshare_token', access_token);
-    localStorage.setItem('trustshare_user', JSON.stringify(userData));
+    setAccessToken(access_token, true, userData);
+    setToken(access_token);
+    setUser(userData);
+    return userData;
+  };
+
+  const loginWithGoogle = async ({ credential, state, challenge_token }) => {
+    const res = await api.post('/auth/google', { credential, state, challenge_token });
+    const { access_token, user: userData } = res.data;
+    setAccessToken(access_token, true, userData);
     setToken(access_token);
     setUser(userData);
     return userData;
@@ -56,20 +94,18 @@ export const AuthProvider = ({ children }) => {
       password,
       role,
     });
-    // Auto-login after registration
     return await login(email, password);
   };
 
   const logout = async () => {
     try {
-      if (token) {
-        await api.post('/auth/logout');
+      if (token || getAccessToken()) {
+        await api.post('/auth/logout', {});
       }
-    } catch (e) {
+    } catch {
       // Ignore network errors on logout
     } finally {
-      localStorage.removeItem('trustshare_token');
-      localStorage.removeItem('trustshare_user');
+      setAccessToken(null, true);
       setToken(null);
       setUser(null);
     }
@@ -85,7 +121,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, token, loading, login, loginWithGoogle, register, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

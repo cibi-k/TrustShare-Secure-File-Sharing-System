@@ -7,7 +7,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File as FastAPIFile, Form, status, Query, Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import case, or_, update
 
 from app.core.config import settings
 from app.core.database import get_db
@@ -24,6 +24,7 @@ from app.schemas.file_schema import (
     FileUpdate,
     FilePermissionSummary,
     SharedWithMeItem,
+    SharedByMeItem,
     FileIntegrityResponse,
     PresignedUrlResponse,
 )
@@ -44,6 +45,38 @@ def _to_utc(dt: datetime) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
+
+
+def _reserve_user_quota(db: Session, user_id: str, size_bytes: int) -> bool:
+    """Atomically reserves storage quota prior to storage I/O without holding locks during S3 calls."""
+    if size_bytes <= 0:
+        return True
+    res = db.execute(
+        update(User)
+        .where(User.id == user_id)
+        .where((User.storage_used_bytes + size_bytes) <= User.storage_quota_bytes)
+        .values(storage_used_bytes=User.storage_used_bytes + size_bytes)
+    )
+    db.commit()
+    return getattr(res, "rowcount", 0) == 1
+
+
+def _release_user_quota(db: Session, user_id: str, size_bytes: int, commit: bool = True) -> None:
+    """Atomically compensates or frees user storage quota safely (never dropping below 0)."""
+    if size_bytes <= 0:
+        return
+    db.execute(
+        update(User)
+        .where(User.id == user_id)
+        .values(
+            storage_used_bytes=case(
+                (User.storage_used_bytes >= size_bytes, User.storage_used_bytes - size_bytes),
+                else_=0,
+            )
+        )
+    )
+    if commit:
+        db.commit()
 
 
 def _increment_download_counter(file_id: str) -> None:
@@ -199,14 +232,12 @@ async def upload_file(
             raise HTTPException(status_code=404, detail="Selected folder not found")
 
     clean_original_name = get_unique_filename(db, current_user.id, folder_id, raw_filename)
-    stored_filename, storage_path, file_size, file_hash = storage.save_file(file)
-
-    if (current_user.storage_used_bytes + file_size) > current_user.storage_quota_bytes:
-        storage.delete_file(stored_filename)
+    available_quota = max(0, current_user.storage_quota_bytes - current_user.storage_used_bytes)
+    if available_quota <= 0:
         record_event(
             db,
             action="FILE_UPLOADED",
-            details=f"Upload blocked: quota exceeded for '{clean_original_name}' ({file_size} B)",
+            details=f"Upload blocked before storage write: quota exhausted for '{clean_original_name}'",
             user=current_user,
             resource=clean_original_name,
             status="FAILURE",
@@ -216,13 +247,67 @@ async def upload_file(
         )
         raise HTTPException(
             status_code=400,
-            detail=f"Storage quota exceeded. Available: {max(0, current_user.storage_quota_bytes - current_user.storage_used_bytes)} bytes."
+            detail="Storage quota exceeded. Available: 0 bytes.",
         )
 
-    mime_type = file.content_type
-    if not mime_type or mime_type == "application/octet-stream":
-        guessed_type, _ = mimetypes.guess_type(clean_original_name)
-        mime_type = guessed_type or "application/octet-stream"
+    try:
+        stored_filename, _, payload, file_size, file_hash, mime_type = storage.prepare_upload(
+            file, max_allowed_bytes=available_quota
+        )
+    except HTTPException as exc:
+        if exc.status_code == 400 and "Storage quota exceeded" in str(exc.detail):
+            record_event(
+                db,
+                action="FILE_UPLOADED",
+                details=f"Upload blocked before storage write: quota exceeded for '{clean_original_name}'",
+                user=current_user,
+                resource=clean_original_name,
+                status="FAILURE",
+                activity_category="FILE",
+                request=request,
+                isolated=True,
+            )
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Interrupted or invalid upload stream: {str(exc)}") from exc
+
+    # Reserve quota atomically BEFORE writing to S3/disk (lock released on immediate commit)
+    if not _reserve_user_quota(db, current_user.id, file_size):
+        record_event(
+            db,
+            action="FILE_UPLOADED",
+            details=f"Upload blocked atomically: concurrent quota exhaustion for '{clean_original_name}' ({file_size} B)",
+            user=current_user,
+            resource=clean_original_name,
+            status="FAILURE",
+            activity_category="FILE",
+            request=request,
+            isolated=True,
+        )
+        raise HTTPException(
+            status_code=400,
+            detail="Storage quota exceeded by concurrent upload activity.",
+        )
+
+    try:
+        storage_path = storage.write_prepared_upload(stored_filename, payload, mime_type, file_hash)
+    except HTTPException:
+        _release_user_quota(db, current_user.id, file_size, commit=True)
+        record_event(
+            db,
+            action="FILE_UPLOADED",
+            details=f"Upload failed during storage write for '{clean_original_name}'; reserved quota released",
+            user=current_user,
+            resource=clean_original_name,
+            status="FAILURE",
+            activity_category="FILE",
+            request=request,
+            isolated=True,
+        )
+        raise
+    except Exception as exc:
+        _release_user_quota(db, current_user.id, file_size, commit=True)
+        raise HTTPException(status_code=502, detail=f"Storage write failed: {str(exc)}") from exc
 
     algo = active_encryption_algorithm()
     provider_name = getattr(storage, "provider_name", "local")
@@ -244,9 +329,6 @@ async def upload_file(
     db.add(db_file)
     db.flush()
 
-    current_user.storage_used_bytes += file_size
-    db.add(current_user)
-
     record_event(
         db,
         action="FILE_UPLOADED",
@@ -264,6 +346,7 @@ async def upload_file(
     except Exception as exc:
         db.rollback()
         storage.delete_file(stored_filename)
+        _release_user_quota(db, current_user.id, file_size, commit=True)
         raise HTTPException(
             status_code=500,
             detail="Failed to persist uploaded file metadata; storage object was cleaned up.",
@@ -395,6 +478,48 @@ def list_shared_with_me(
             )
         )
     return items
+
+
+@router.get("/shared-by-me", response_model=List[SharedByMeItem])
+def list_shared_by_me(
+    request: Request,
+    include_inactive: bool = Query(True, description="Include revoked or expired outbound share records"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Retrieve outbound sharing links and recipient permissions issued by the current user."""
+    now = datetime.now(timezone.utc)
+    rows = (
+        db.query(FilePermission, File)
+        .join(File, FilePermission.file_id == File.id)
+        .filter(
+            File.owner_id == current_user.id,
+            File.is_trashed == False,
+        )
+        .order_by(FilePermission.created_at.desc())
+        .all()
+    )
+    base_url = str(request.base_url).rstrip("/")
+    results = []
+    for perm, file_obj in rows:
+        is_expired = bool(perm.expires_at and now > _to_utc(perm.expires_at))
+        if not include_inactive and (perm.is_revoked or is_expired):
+            continue
+        results.append(
+            SharedByMeItem(
+                permission_id=perm.id,
+                share_token=perm.share_token,
+                share_url=f"{base_url}/api/v1/files/shared/{perm.share_token}",
+                access_level=perm.access_level,
+                shared_with_email=perm.shared_with_email,
+                expires_at=perm.expires_at,
+                is_revoked=bool(perm.is_revoked),
+                is_expired=is_expired,
+                created_at=perm.created_at,
+                file=file_obj,
+            )
+        )
+    return results
 
 
 @router.get("/shared/{share_token}")
@@ -570,6 +695,7 @@ def revoke_share_permission(
 
     from app.services.audit_service import extract_request_meta
     from app.services.detection_service import evaluate_event_trigger
+    from app.services.email_service import send_permission_changed_email
     from app.services.notification_service import create_notification
 
     if permission.shared_with_user_id:
@@ -581,6 +707,21 @@ def revoke_share_permission(
             title=f"Shared Access Revoked: '{file.original_name}'",
             description=f"{current_user.full_name} revoked your access to '{file.original_name}'.",
             resource=file.original_name,
+        )
+    target_user = (
+        db.query(User).filter(User.id == permission.shared_with_user_id).first()
+        if permission.shared_with_user_id
+        else None
+    )
+    recipient_email = (target_user.email if target_user else permission.shared_with_email)
+    if recipient_email:
+        send_permission_changed_email(
+            db,
+            recipient_email=recipient_email,
+            recipient_user=target_user,
+            actor_name=current_user.full_name,
+            file_name=file.original_name,
+            change_summary=f"{current_user.full_name} revoked your shared access to '{file.original_name}'.",
         )
     req_ip, _ = extract_request_meta(request)
     evaluate_event_trigger(
@@ -922,8 +1063,7 @@ def delete_file(
 
     active_storage = _resolve_file_storage(file, storage)
     active_storage.delete_file(file.filename)
-    current_user.storage_used_bytes = max(0, current_user.storage_used_bytes - file.file_size_bytes)
-    db.add(current_user)
+    _release_user_quota(db, current_user.id, file.file_size_bytes, commit=False)
 
     deleted_name = file.original_name
     record_event(
@@ -1028,6 +1168,7 @@ def update_share_permission(
 
     from app.services.audit_service import extract_request_meta
     from app.services.detection_service import evaluate_event_trigger
+    from app.services.email_service import send_permission_changed_email
     from app.services.notification_service import create_notification
 
     if permission.shared_with_user_id:
@@ -1039,6 +1180,21 @@ def update_share_permission(
             title=f"Permission Updated: '{file.original_name}'",
             description=f"{current_user.full_name} updated your access on '{file.original_name}' ({permission.access_level}).",
             resource=file.original_name,
+        )
+    target_user = (
+        db.query(User).filter(User.id == permission.shared_with_user_id).first()
+        if permission.shared_with_user_id
+        else None
+    )
+    recipient_email = (target_user.email if target_user else permission.shared_with_email)
+    if recipient_email:
+        send_permission_changed_email(
+            db,
+            recipient_email=recipient_email,
+            recipient_user=target_user,
+            actor_name=current_user.full_name,
+            file_name=file.original_name,
+            change_summary=f"{current_user.full_name} updated your access on '{file.original_name}' to {permission.access_level}.",
         )
     req_ip, _ = extract_request_meta(request)
     evaluate_event_trigger(
@@ -1121,6 +1277,7 @@ def share_file(
 
     from app.services.audit_service import extract_request_meta
     from app.services.detection_service import evaluate_event_trigger
+    from app.services.email_service import send_file_share_invitation_email
     from app.services.notification_service import create_notification
 
     if target_user_id:
@@ -1142,6 +1299,18 @@ def share_file(
             title=f"Share Link Created: '{file.original_name}'",
             description=f"Generated {normalized_access} link for '{file.original_name}'.",
             resource=file.original_name,
+        )
+    if target_email:
+        invited_user = db.query(User).filter(User.id == target_user_id).first() if target_user_id else None
+        send_file_share_invitation_email(
+            db,
+            recipient_email=target_email,
+            recipient_user=invited_user,
+            sender_name=current_user.full_name,
+            file_name=file.original_name,
+            access_level=normalized_access,
+            share_token=share_token,
+            expires_at=expires_at,
         )
     req_ip, _ = extract_request_meta(request)
     evaluate_event_trigger(

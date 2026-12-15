@@ -59,7 +59,6 @@ export const RegisterForm = ({ onRegister, onSwitchToLogin, onBackToLanding }) =
 
   const roles = [
     { id: 'User', label: 'User', desc: 'Upload, manage, preview, and share encrypted files' },
-    { id: 'Admin', label: 'Admin', desc: 'Full workspace, audit logs, reports, and security center' },
     { id: 'Guest', label: 'Guest', desc: 'Read-only access to shared workspace files' },
   ];
 
@@ -174,7 +173,7 @@ export const RegisterForm = ({ onRegister, onSwitchToLogin, onBackToLanding }) =
           <legend className="block text-xs font-semibold text-[#172235] mb-1.5">
             Account role
           </legend>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {roles.map((r) => (
               <button
                 key={r.id}
