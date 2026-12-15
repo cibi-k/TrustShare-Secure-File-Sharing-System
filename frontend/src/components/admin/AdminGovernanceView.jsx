@@ -16,11 +16,21 @@ import { Button } from '../ui/Button';
 
 export const AdminGovernanceView = ({ currentUser, onToast }) => {
   const [users, setUsers] = useState([]);
+  const [userSearch, setUserSearch] = useState('');
   const [auditLogs, setAuditLogs] = useState([]);
   const [health, setHealth] = useState(null);
   const [actionFilter, setActionFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [togglingId, setTogglingId] = useState(null);
+
+  const quotaOptions = [
+    { label: '256 MB', bytes: 256 * 1024 * 1024 },
+    { label: '512 MB', bytes: 512 * 1024 * 1024 },
+    { label: '1 GB', bytes: 1024 * 1024 * 1024 },
+    { label: '2 GB', bytes: 2 * 1024 * 1024 * 1024 },
+    { label: '5 GB', bytes: 5 * 1024 * 1024 * 1024 },
+    { label: '10 GB', bytes: 10 * 1024 * 1024 * 1024 },
+  ];
 
   const loadGovernanceData = async () => {
     setLoading(true);
@@ -63,6 +73,30 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
       setTogglingId(null);
     }
   };
+
+  const handleUpdateUserGovernance = async (targetUser, patch) => {
+    setTogglingId(targetUser.id);
+    try {
+      const res = await api.patch(`/auth/users/${targetUser.id}`, patch);
+      setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? res.data : u)));
+      onToast?.(`Updated governance settings for ${res.data.email}`);
+      loadGovernanceData();
+    } catch (err) {
+      onToast?.(err.response?.data?.detail || 'Failed to update user governance.', 'error');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const filteredUsers = users.filter((u) => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      u.email.toLowerCase().includes(q) ||
+      u.full_name.toLowerCase().includes(q) ||
+      u.role.toLowerCase().includes(q)
+    );
+  });
 
   const formatBytes = (bytes) => {
     if (!bytes) return '0 B';
@@ -183,11 +217,19 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
 
       {/* Users Table */}
       <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
             <Users className="w-4 h-4 text-[#15803D]" />
-            <span>Registered Accounts ({users.length})</span>
+            <span>Registered Accounts ({filteredUsers.length} / {users.length})</span>
           </h2>
+          <input
+            type="search"
+            value={userSearch}
+            onChange={(e) => setUserSearch(e.target.value)}
+            placeholder="Search user name, email, role..."
+            aria-label="Search registered users"
+            className="text-xs border border-slate-200 rounded-xl px-3 py-1.5 bg-white text-slate-700 w-full sm:w-64 focus:outline-none focus:border-[#15803D]"
+          />
         </div>
 
         <div className="overflow-x-auto">
@@ -196,14 +238,15 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
               <tr className="border-b border-slate-100 bg-slate-50/50 text-xs font-medium text-slate-500">
                 <th className="py-3 pl-5 pr-4">User</th>
                 <th className="py-3 px-4">Role</th>
-                <th className="py-3 px-4 hidden sm:table-cell">Storage Used</th>
+                <th className="py-3 px-4 hidden sm:table-cell">Storage &amp; Quota</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 pr-5 pl-4 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {users.map((u) => {
+              {filteredUsers.map((u) => {
                 const isSelf = u.id === currentUser?.id;
+                const matchedQuota = quotaOptions.some((q) => q.bytes === u.storage_quota_bytes);
                 return (
                   <tr key={u.id} className="hover:bg-[#F0FDF4]/40 transition-colors">
                     <td className="py-3 pl-5 pr-4">
@@ -211,12 +254,44 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
                       <div className="text-[11px] text-slate-500">{u.email}</div>
                     </td>
                     <td className="py-3 px-4">
-                      <Badge variant={u.role === 'Admin' ? 'green' : u.role === 'Guest' ? 'gray' : 'blue'}>
-                        {u.role}
-                      </Badge>
+                      <select
+                        aria-label={`Role for ${u.email}`}
+                        disabled={isSelf || togglingId === u.id}
+                        value={u.role}
+                        onChange={(e) => handleUpdateUserGovernance(u, { role: e.target.value })}
+                        className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-800 focus:outline-none focus:border-[#15803D] disabled:opacity-50"
+                      >
+                        <option value="User">User</option>
+                        <option value="Guest">Guest</option>
+                        <option value="Admin">Admin</option>
+                      </select>
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-600 hidden sm:table-cell">
-                      {formatBytes(u.storage_used_bytes)} / {formatBytes(u.storage_quota_bytes)}
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono">{formatBytes(u.storage_used_bytes)} /</span>
+                        <select
+                          aria-label={`Quota for ${u.email}`}
+                          disabled={togglingId === u.id}
+                          value={u.storage_quota_bytes}
+                          onChange={(e) =>
+                            handleUpdateUserGovernance(u, {
+                              storage_quota_bytes: Number(e.target.value),
+                            })
+                          }
+                          className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-700 focus:outline-none focus:border-[#15803D] disabled:opacity-50"
+                        >
+                          {!matchedQuota && (
+                            <option value={u.storage_quota_bytes}>
+                              {formatBytes(u.storage_quota_bytes)}
+                            </option>
+                          )}
+                          {quotaOptions.map((opt) => (
+                            <option key={opt.bytes} value={opt.bytes}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </td>
                     <td className="py-3 px-4">
                       <Badge variant={u.is_active ? 'green' : 'rose'}>

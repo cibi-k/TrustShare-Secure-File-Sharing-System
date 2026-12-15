@@ -207,12 +207,14 @@ export const Sidebar = ({
   const workspaceItems = [
     { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
     { id: 'files', label: 'My Files', icon: FolderKanban },
+    { id: 'folders', label: 'Folders', icon: FolderLock },
     {
       id: 'shared-with-me',
-      label: 'Shared Files',
+      label: 'Shared With Me',
       icon: Users,
       badge: storageStats?.shared_with_me_count || 0,
     },
+    { id: 'shared-by-me', label: 'Shared By Me', icon: ShieldCheck },
     { id: 'starred', label: 'Starred', icon: Star },
     { id: 'trash', label: 'Trash', icon: Trash2 },
     { id: 'activities', label: 'Activity', icon: Activity },

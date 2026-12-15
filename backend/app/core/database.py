@@ -64,10 +64,12 @@ def ensure_milestone2_schema(target_engine=engine) -> None:
                     )
         if "audit_logs" in existing_tables:
             for idx_name, idx_col in (
-                ("idx_audit_logs_created_at", "created_at"),
-                ("idx_audit_logs_user_id", "user_id"),
-                ("idx_audit_logs_action", "action"),
-                ("idx_audit_logs_status", "status"),
+                ("ix_audit_logs_created_at", "created_at"),
+                ("ix_audit_logs_user_id", "user_id"),
+                ("ix_audit_logs_action", "action"),
+                ("ix_audit_logs_status", "status"),
+                ("ix_audit_logs_username", "username"),
+                ("ix_audit_logs_resource", "resource"),
             ):
                 conn.execute(
                     text(f"CREATE INDEX IF NOT EXISTS {idx_name} ON audit_logs ({idx_col})")

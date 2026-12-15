@@ -18,6 +18,8 @@ from app.core.config import settings
 from app.core.database import SessionLocal, engine, ensure_milestone2_schema
 from app.main import app
 from app.models.audit import AuditLog
+from app.models.email_log import EmailDeliveryLog
+from app.models.email_token import EmailToken
 from app.models.file import File
 from app.models.folder import Folder
 from app.models.notification import Notification
@@ -31,6 +33,16 @@ from app.services.storage_service import get_s3_storage_provider
 def assert_true(cond: bool, msg: str):
     if not cond:
         raise AssertionError(msg)
+
+
+def _make_trusted_proxy_client(peer_ip: str = "127.0.0.1") -> TestClient:
+    """Wrap FastAPI ASGI app with a trusted proxy socket peer IP instead of Starlette's literal 'testclient'."""
+    async def _asgi_proxy_wrapper(scope, receive, send):
+        if scope.get("type") in ("http", "websocket"):
+            scope = {**scope, "client": (peer_ip, 50000)}
+        await app(scope, receive, send)
+
+    return TestClient(_asgi_proxy_wrapper)
 
 
 def run_tasks3_to_6_suite():
@@ -147,9 +159,10 @@ def run_tasks3_to_6_suite():
         # ================================================================
         # TASK VI — SUSPICIOUS ACTIVITY DETECTION ENGINE
         # ================================================================
-        # 1. Repeated failed logins (>= SUSPICIOUS_FAILED_LOGIN_THRESHOLD) from synthetic IP -> HIGH/CRITICAL + Dedup + Notification
+        # 1. Repeated failed logins (>= SUSPICIOUS_FAILED_LOGIN_THRESHOLD) from synthetic IP behind trusted proxy -> HIGH/CRITICAL + Dedup + Notification
+        proxy_client = _make_trusted_proxy_client("127.0.0.1")
         for _ in range(settings.SUSPICIOUS_FAILED_LOGIN_THRESHOLD + 2):
-            r_fl = client.post(
+            r_fl = proxy_client.post(
                 "/api/v1/auth/login",
                 headers={"X-Forwarded-For": synthetic_ip_failed},
                 json={"email": probe_email, "password": "WrongPassword!123"},
@@ -160,9 +173,9 @@ def run_tasks3_to_6_suite():
         for _ in range(settings.SUSPICIOUS_UNAUTHORIZED_THRESHOLD + 1):
             client.get(f"/api/v1/files/{file_id}/download", headers=hdr_peer)
 
-        # 3. Repeated invalid share-token probes (>= SUSPICIOUS_INVALID_SHARE_THRESHOLD)
+        # 3. Repeated invalid share-token probes (>= SUSPICIOUS_INVALID_SHARE_THRESHOLD) behind trusted proxy
         for idx in range(settings.SUSPICIOUS_INVALID_SHARE_THRESHOLD + 1):
-            client.get(f"/api/v1/files/shared/invalid_{uid}_{idx}", headers={"X-Forwarded-For": synthetic_ip_share})
+            proxy_client.get(f"/api/v1/files/shared/invalid_{uid}_{idx}", headers={"X-Forwarded-For": synthetic_ip_share})
 
         # Verify normal user cannot view /security/events (403)
         assert_true(client.get("/api/v1/security/events", headers=hdr_owner).status_code == 403, "Non-admin accessed security events!")
@@ -255,7 +268,8 @@ def run_tasks3_to_6_suite():
         assert_true(r_prev.headers.get("x-content-type-options") == "nosniff", "Missing nosniff on preview")
 
         r_deliv = client.get("/api/v1/notifications/delivery-status", headers=hdr_owner)
-        assert_true(r_deliv.status_code == 200 and r_deliv.json()["in_app"]["status"] == "ACTIVE" and r_deliv.json()["email"]["status"] == "NOT_CONFIGURED", f"Unexpected delivery status: {r_deliv.text}")
+        expected_email_status = "CONFIGURED" if settings.is_email_configured else ("DISABLED" if not settings.EMAIL_ENABLED else "NOT_CONFIGURED")
+        assert_true(r_deliv.status_code == 200 and r_deliv.json()["in_app"]["status"] == "ACTIVE" and r_deliv.json()["email"]["status"] == expected_email_status, f"Unexpected delivery status: {r_deliv.text}")
 
         r_expsh = client.post(
             f"/api/v1/files/{file_id}/share",
@@ -298,6 +312,8 @@ def run_tasks3_to_6_suite():
         with SessionLocal() as db:
             uid_rows = [u.id for u in db.query(User).filter(User.email.in_([owner_email, peer_email, probe_email])).all()]
             if uid_rows:
+                db.query(EmailToken).filter(EmailToken.user_id.in_(uid_rows)).delete(synchronize_session=False)
+                db.query(EmailDeliveryLog).filter(EmailDeliveryLog.recipient_user_id.in_(uid_rows)).delete(synchronize_session=False)
                 db.query(SecurityEvent).filter(SecurityEvent.user_id.in_(uid_rows)).delete(synchronize_session=False)
                 db.query(Notification).filter(Notification.recipient_user_id.in_(uid_rows)).delete(synchronize_session=False)
                 db.query(AuditLog).filter(AuditLog.user_id.in_(uid_rows)).delete(synchronize_session=False)
@@ -307,6 +323,7 @@ def run_tasks3_to_6_suite():
                     db.delete(fobj)
                 db.query(Folder).filter(Folder.owner_id.in_(uid_rows)).delete(synchronize_session=False)
                 db.query(User).filter(User.id.in_(uid_rows)).delete(synchronize_session=False)
+            db.query(EmailDeliveryLog).filter(EmailDeliveryLog.recipient_email.in_([owner_email, peer_email, probe_email])).delete(synchronize_session=False)
             db.query(SecurityEvent).filter(SecurityEvent.ip_address.in_([synthetic_ip_failed, synthetic_ip_share])).delete(synchronize_session=False)
             db.query(AuditLog).filter(AuditLog.ip_address.in_([synthetic_ip_failed, synthetic_ip_share])).delete(synchronize_session=False)
             db.query(Notification).filter(Notification.resource.in_([probe_email, f"share:invalid_{uid[:2]}", f"/api/v1/auth/login"])).delete(synchronize_session=False)

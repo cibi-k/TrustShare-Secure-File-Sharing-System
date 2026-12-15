@@ -9,12 +9,16 @@ import {
   ShieldCheck,
   Eye,
   EyeOff,
+  Link2,
+  Unlink,
+  MailCheck,
 } from 'lucide-react';
 import api from '../../services/api';
 import { EditorialHeading } from '../ui/EditorialHeading';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/ProgressBar';
+import { GoogleSignInButton, extractGoogleAuthErrorMessage } from '../auth/GoogleSignInButton';
 
 export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
   const [fullName, setFullName] = useState(user?.full_name || '');
@@ -26,10 +30,86 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
   const [showPasswords, setShowPasswords] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
+  const [googleActionError, setGoogleActionError] = useState('');
+  const [resendingVerification, setResendingVerification] = useState(false);
+  const [updatingEmailPref, setUpdatingEmailPref] = useState(false);
+
   const [health, setHealth] = useState(null);
   const [deliveryStatus, setDeliveryStatus] = useState(null);
 
   const isGuest = user?.role === 'Guest';
+  const hasPassword = user?.has_password !== false;
+  const googleLinked = Boolean(user?.google_linked);
+  const emailVerified = Boolean(user?.email_verified);
+  const emailNotifsEnabled = user?.email_notifications_enabled !== false;
+
+  const handleResendVerification = async () => {
+    setResendingVerification(true);
+    try {
+      const res = await api.post('/auth/resend-verification');
+      const sent = Boolean(res.data?.delivery?.sent);
+      onToast?.(
+        res.data?.message || (sent ? 'Verification email sent.' : 'Email provider not configured.'),
+        sent ? 'success' : 'error'
+      );
+    } catch (err) {
+      onToast?.(err?.response?.data?.detail || 'Unable to send verification email.', 'error');
+    } finally {
+      setResendingVerification(false);
+    }
+  };
+
+  const handleToggleEmailNotifs = async () => {
+    setUpdatingEmailPref(true);
+    try {
+      const res = await api.patch('/auth/email-preferences', {
+        email_notifications_enabled: !emailNotifsEnabled,
+      });
+      onUserUpdated?.(res.data);
+      onToast?.(
+        `Transactional alert emails ${res.data?.email_notifications_enabled ? 'enabled' : 'disabled'}.`,
+        'success'
+      );
+    } catch (err) {
+      onToast?.(err?.response?.data?.detail || 'Failed to update email preference.', 'error');
+    } finally {
+      setUpdatingEmailPref(false);
+    }
+  };
+
+  const handleLinkGoogle = async (payload) => {
+    setGoogleActionError('');
+    setLinkingGoogle(true);
+    try {
+      const res = await api.post('/auth/google/link', payload);
+      onUserUpdated?.(res.data);
+      onToast?.('Google account linked to your TrustShare profile.', 'success');
+    } catch (err) {
+      const msg = extractGoogleAuthErrorMessage(err);
+      setGoogleActionError(msg);
+      onToast?.(msg, 'error');
+      throw err;
+    } finally {
+      setLinkingGoogle(false);
+    }
+  };
+
+  const handleUnlinkGoogle = async () => {
+    setGoogleActionError('');
+    setLinkingGoogle(true);
+    try {
+      const res = await api.post('/auth/google/unlink');
+      onUserUpdated?.(res.data);
+      onToast?.('Google account unlinked from your TrustShare profile.', 'success');
+    } catch (err) {
+      const msg = err?.response?.data?.detail || 'Failed to unlink Google account.';
+      setGoogleActionError(msg);
+      onToast?.(msg, 'error');
+    } finally {
+      setLinkingGoogle(false);
+    }
+  };
 
   useEffect(() => {
     setFullName(user?.full_name || '');
@@ -56,8 +136,7 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
     if (isGuest) return;
     setSavingProfile(true);
     try {
-      const res = await api.patch('/auth/me', { full_name: fullName.trim() });
-      localStorage.setItem('trustshare_user', JSON.stringify(res.data));
+      await api.patch('/auth/me', { full_name: fullName.trim() });
       onUserUpdated?.();
       onToast?.('Profile display name updated');
     } catch (err) {
@@ -87,7 +166,7 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      onToast?.('Password updated and logged in security audit trail');
+      onToast?.('Password updated and previous refresh sessions revoked');
     } catch (err) {
       onToast?.(err.response?.data?.detail || 'Failed to change password.', 'error');
     } finally {
@@ -139,6 +218,103 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
               Save Profile Changes
             </Button>
           </form>
+
+          {/* Explicit Google Account Linking */}
+          <div className="pt-4 border-t border-[#166534]/12 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Link2 className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+                <span className="text-sm font-medium text-[#101722]">Google Sign-In Link</span>
+              </div>
+              <Badge variant={googleLinked ? 'green' : 'gray'}>
+                {googleLinked ? `Linked (${user?.auth_provider || 'google'})` : 'Local only'}
+              </Badge>
+            </div>
+            <p className="text-xs text-[#344256]">
+              Account linking requires explicit authorization from your signed-in session and matching verified Google email.
+            </p>
+            {googleActionError && (
+              <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert">
+                {googleActionError}
+              </p>
+            )}
+            {isGuest ? (
+              <p className="text-xs text-[#344256]">Guest accounts cannot link external identity providers.</p>
+            ) : googleLinked ? (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button
+                  type="button"
+                  variant="smoked"
+                  size="sm"
+                  onClick={handleUnlinkGoogle}
+                  isLoading={linkingGoogle}
+                  disabled={!hasPassword}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  <Unlink className="w-3.5 h-3.5" />
+                  Unlink Google Account
+                </Button>
+                {!hasPassword && (
+                  <span className="text-xs text-[#344256]">
+                    Primary Google-only account (no local password set).
+                  </span>
+                )}
+              </div>
+            ) : (
+              <GoogleSignInButton
+                mode="link"
+                disabled={linkingGoogle}
+                onCredential={handleLinkGoogle}
+                onError={(msg) => {
+                  setGoogleActionError(msg);
+                  onToast?.(msg, 'error');
+                }}
+              />
+            )}
+          </div>
+
+          {/* Email Verification & Preferences */}
+          <div className="pt-4 border-t border-[#166534]/12 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MailCheck className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+                <span className="text-sm font-medium text-[#101722]">Email Verification</span>
+              </div>
+              <Badge variant={emailVerified ? 'green' : 'amber'}>
+                {emailVerified ? 'Verified' : 'Pending Verification'}
+              </Badge>
+            </div>
+            {!emailVerified && !isGuest && (
+              <Button
+                type="button"
+                variant="smoked"
+                size="sm"
+                onClick={handleResendVerification}
+                isLoading={resendingVerification}
+              >
+                Send Verification Email
+              </Button>
+            )}
+            {!isGuest && (
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <span className="text-xs text-[#344256]">
+                  Receive share invitations, permission updates, and security alert emails
+                </span>
+                <button
+                  type="button"
+                  onClick={handleToggleEmailNotifs}
+                  disabled={updatingEmailPref}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                    emailNotifsEnabled
+                      ? 'bg-[#DCFCE7] text-[#166534] border border-[#166534]/20'
+                      : 'bg-gray-100 text-[#344256] border border-gray-200'
+                  }`}
+                >
+                  {emailNotifsEnabled ? 'Enabled' : 'Paused'}
+                </button>
+              </div>
+            )}
+          </div>
         </section>
 
         {/* Password Rotation Form */}
@@ -164,6 +340,14 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
             </button>
           </div>
 
+          {!hasPassword ? (
+            <div className="rounded-xl border border-[#166534]/15 bg-[#F8FAF8] p-4 text-xs text-[#344256] space-y-1">
+              <p className="font-medium text-[#101722]">Google-Authenticated Account</p>
+              <p>
+                This account signs in exclusively via Google Identity Services and has no local password to rotate.
+              </p>
+            </div>
+          ) : (
           <form onSubmit={handlePasswordChange} className="space-y-3.5">
             <Input
               label="Current password"
@@ -202,6 +386,7 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
               Rotate Password
             </Button>
           </form>
+          )}
         </section>
       </div>
 
@@ -281,7 +466,12 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
               <Badge variant="green">{deliveryStatus?.in_app?.status || 'ACTIVE'}</Badge>
             </div>
             <p className="text-[#344256]">
-              In-app PostgreSQL alerts active; Email provider: {deliveryStatus?.email?.status || 'NOT_CONFIGURED'}.
+              In-app PostgreSQL alerts active; Email provider:{' '}
+              {deliveryStatus?.email?.status || 'NOT_CONFIGURED'}
+              {deliveryStatus?.email?.sender_mode
+                ? ` (${deliveryStatus.email.sender_mode.replace(/_/g, ' ')})`
+                : ''}
+              .
             </p>
           </div>
         </div>

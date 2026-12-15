@@ -88,7 +88,7 @@ def run_tests():
             password=raw_pass,
             role="Admin"
         )
-        admin_user = create_user(db, admin_in)
+        admin_user = create_user(db, admin_in, allow_privileged_role=True)
         assert admin_user.role == "Admin"
         passed_checks += 1
         print(f"✔ [{passed_checks}/{total_checks}] Admin User Registered: {admin_user.full_name} (Role: {admin_user.role})", flush=True)

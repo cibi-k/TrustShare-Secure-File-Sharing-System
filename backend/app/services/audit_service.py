@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.core.mongodb import log_mongo_event
+from app.core.security import get_trusted_client_ip
 from app.models.audit import AuditLog
 from app.models.user import User
 from app.schemas.audit_schema import (
@@ -97,13 +98,7 @@ def sanitize_text(value: Optional[str], max_len: int = 500) -> Optional[str]:
 def extract_request_meta(request: Optional[Request]) -> Tuple[Optional[str], Optional[str]]:
     if request is None:
         return None, None
-    forwarded = request.headers.get("x-forwarded-for") if getattr(request, "headers", None) else None
-    if forwarded:
-        ip = forwarded.split(",")[0].strip()
-    elif getattr(request, "client", None):
-        ip = request.client.host
-    else:
-        ip = None
+    ip = get_trusted_client_ip(request)
     ua = request.headers.get("user-agent") if getattr(request, "headers", None) else None
     return (ip[:45] if ip else None), (ua[:250] if ua else None)
 

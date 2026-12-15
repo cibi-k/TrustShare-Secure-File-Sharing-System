@@ -33,3 +33,17 @@ services:
         sync: false
       - key: AWS_S3_BUCKET_NAME
         sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: "TrustShare <onboarding@resend.dev>"
+      - key: EMAIL_ENABLED
+        value: "true"
+      - key: PUBLIC_APP_URL
+        sync: false
+      - key: TRUSTED_PROXY_IPS
+        value: "127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+      - key: FORWARDED_ALLOW_IPS
+        value: "127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"

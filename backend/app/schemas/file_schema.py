@@ -75,6 +75,19 @@ class SharedWithMeItem(BaseModel):
     file: FileResponse
 
 
+class SharedByMeItem(BaseModel):
+    permission_id: str
+    share_token: str
+    share_url: str
+    access_level: str
+    shared_with_email: Optional[str] = None
+    expires_at: Optional[datetime] = None
+    is_revoked: bool
+    is_expired: bool = False
+    created_at: datetime
+    file: FileResponse
+
+
 class FileIntegrityResponse(BaseModel):
     file_id: str
     original_name: str

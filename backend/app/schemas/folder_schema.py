@@ -10,6 +10,7 @@ class FolderCreate(BaseModel):
 class FolderUpdate(BaseModel):
     name: Optional[str] = None
     color_code: Optional[str] = None
+    parent_id: Optional[str] = None
 
 class FolderResponse(BaseModel):
     id: str

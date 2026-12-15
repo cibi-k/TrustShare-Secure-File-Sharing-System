@@ -6,7 +6,11 @@ Executes real HTTP requests against the running FastAPI backend server (http://1
 import hashlib
 import os
 import sys
+import uuid
 import httpx
+
+from app.core.database import SessionLocal
+from app.models.user import User
 
 BASE_URL = os.getenv("TRUSTSHARE_API_URL", "http://127.0.0.1:8000/api/v1")
 STORAGE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "storage_root"))
@@ -22,9 +26,10 @@ def run_suite():
     print("TrustShare Milestone 2 – Comprehensive API, Crypto & Security Suite", flush=True)
     print("==================================================================", flush=True)
 
-    client = httpx.Client(base_url=BASE_URL, timeout=15.0)
-    owner_email = "m2_owner_qa@trustshare.io"
-    peer_email = "m2_peer_qa@trustshare.io"
+    run_uid = uuid.uuid4().hex[:8]
+    client = httpx.Client(base_url=BASE_URL, timeout=30.0)
+    owner_email = f"m2_owner_{run_uid}@trustshare.io"
+    peer_email = f"m2_peer_{run_uid}@trustshare.io"
     pw = "Milestone2SecurePass!"
 
     created_file_ids = []
@@ -162,7 +167,7 @@ def run_suite():
         print("✔ [8/12] Private File Cross-User Access Isolation Verified", flush=True)
 
         # 9. Folder Move, File Rename, Soft-Delete & Trash Restore
-        fld = client.post("/folders/", json={"name": "M2 Test Folder", "color_code": "#15803D"}, headers=owner_headers)
+        fld = client.post("/folders/", json={"name": f"M2 Test Folder {run_uid}", "color_code": "#15803D"}, headers=owner_headers)
         assert_eq(fld.status_code, 201, "Create folder")
         folder_id = fld.json()["id"]
         created_folder_ids.append(folder_id)
@@ -234,7 +239,7 @@ def run_suite():
         print("✔ [11/12] Admin Governance (User List, Audit Filter, Disable/Enable Account) Passed", flush=True)
 
         # 12. Login Brute-Force Rate Limiting (Isolated Synthetic IP/Email Key)
-        rate_email = "ratelimit_probe_m2@trustshare.io"
+        rate_email = f"ratelimit_probe_{run_uid}@trustshare.io"
         hit_429 = False
         for _ in range(18):
             rl = client.post("/auth/login", json={"email": rate_email, "password": "WrongPassword!"})
@@ -249,13 +254,25 @@ def run_suite():
         print("==================================================================", flush=True)
 
     finally:
-        # Clean up test artifacts using owner token
+        # Clean up test artifacts using owner token + remove ephemeral test users
         if owner_token:
             oh = {"Authorization": f"Bearer {owner_token}"}
             for fid in created_file_ids:
-                client.delete(f"/files/{fid}", params={"permanent": "true"}, headers=oh)
+                try:
+                    client.delete(f"/files/{fid}", params={"permanent": "true"}, headers=oh)
+                except Exception:
+                    pass
             for fold_id in created_folder_ids:
-                client.delete(f"/folders/{fold_id}", headers=oh)
+                try:
+                    client.delete(f"/folders/{fold_id}", headers=oh)
+                except Exception:
+                    pass
+        try:
+            with SessionLocal() as db:
+                db.query(User).filter(User.email.in_([owner_email, peer_email])).delete(synchronize_session=False)
+                db.commit()
+        except Exception:
+            pass
         client.close()
 
 

@@ -3,14 +3,16 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import engine, Base, SessionLocal, ensure_milestone2_schema
-from app.core.security import get_password_hash
+from app.core.security import get_password_hash, validate_production_security
 from app.core.encryption import get_master_key
 from app.models import *  # Import all models to ensure schema registration
 from app.models.user import User
 from app.api.v1.router import api_router
 
 def seed_demo_accounts():
-    """Seeds guaranteed working demonstration credentials for Milestone 1 presentation."""
+    """Seeds local-development demo accounts only when explicitly permitted outside production."""
+    if not settings.allow_demo_seeding:
+        return
     db = SessionLocal()
     try:
         demo_accounts = [
@@ -31,12 +33,6 @@ def seed_demo_accounts():
                     is_active=True
                 )
                 db.add(u)
-            else:
-                # Ensure password hash is fresh and matched
-                existing.hashed_password = get_password_hash(password)
-                existing.role = role
-                existing.is_active = True
-                db.add(existing)
         db.commit()
     except Exception as e:
         db.rollback()
@@ -46,14 +42,16 @@ def seed_demo_accounts():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Ensure all tables and Milestone 2 columns exist cleanly without data loss
+    validate_production_security()
+    # Ensure all tables and Milestone 2/3/Stage 2 columns exist cleanly without data loss
     Base.metadata.create_all(bind=engine)
     ensure_milestone2_schema(engine)
     # Initialize AES-256 master key readiness when encryption is enabled
     if settings.ENCRYPTION_ENABLED:
         get_master_key()
-    # Seed demonstration credentials
-    seed_demo_accounts()
+    # Seed demonstration credentials strictly outside production
+    if settings.allow_demo_seeding:
+        seed_demo_accounts()
     yield
 
 app = FastAPI(
@@ -73,6 +71,8 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if settings.is_production:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
 # Enable CORS for frontend applications

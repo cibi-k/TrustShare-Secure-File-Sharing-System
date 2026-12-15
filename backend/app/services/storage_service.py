@@ -14,11 +14,27 @@ from app.core.encryption import (
 )
 
 
-def _extract_upload_payload(upload_file: Any) -> Tuple[str, str, bytes, int, str]:
-    """Reads an upload stream up to MAX_FILE_SIZE_BYTES, hashes plaintext SHA-256, and encrypts with AES-256-GCM."""
+def _extract_upload_payload(
+    upload_file: Any,
+    max_allowed_bytes: Optional[int] = None,
+) -> Tuple[str, str, bytes, int, str]:
+    """Reads an upload stream within size/quota limits BEFORE encryption or storage write."""
     original_name = getattr(upload_file, "filename", "unnamed_file") or "unnamed_file"
     file_ext = os.path.splitext(original_name)[1].lower()
     unique_filename = f"{uuid.uuid4().hex}{file_ext}"
+
+    declared_size = getattr(upload_file, "size", None)
+    if declared_size is not None:
+        if declared_size > settings.MAX_FILE_SIZE_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds maximum allowed size of {settings.MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB.",
+            )
+        if max_allowed_bytes is not None and declared_size > max_allowed_bytes:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Storage quota exceeded. Available: {max(0, max_allowed_bytes)} bytes.",
+            )
 
     sha256_hasher = hashlib.sha256()
     raw_chunks = []
@@ -34,6 +50,11 @@ def _extract_upload_payload(upload_file: Any) -> Tuple[str, str, bytes, int, str
             raise HTTPException(
                 status_code=413,
                 detail=f"File exceeds maximum allowed size of {settings.MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB.",
+            )
+        if max_allowed_bytes is not None and total_size > max_allowed_bytes:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Storage quota exceeded. Available: {max(0, max_allowed_bytes)} bytes.",
             )
         sha256_hasher.update(chunk)
         raw_chunks.append(chunk)
@@ -78,13 +99,47 @@ class StorageProvider(ABC):
 
     provider_name: str = "local"
 
+    def prepare_upload(
+        self,
+        upload_file: Any,
+        max_allowed_bytes: Optional[int] = None,
+    ) -> Tuple[str, str, bytes, int, str, str]:
+        """Streams upload up to limits, hashes plaintext SHA-256, and encrypts in-memory before storage I/O."""
+        unique_filename, original_name, payload, total_size, file_hash = _extract_upload_payload(
+            upload_file, max_allowed_bytes=max_allowed_bytes
+        )
+        content_type = getattr(upload_file, "content_type", None)
+        if not content_type or content_type == "application/octet-stream":
+            guessed, _ = mimetypes.guess_type(original_name)
+            content_type = guessed or "application/octet-stream"
+        return unique_filename, original_name, payload, total_size, file_hash, content_type
+
     @abstractmethod
-    def save_file(self, upload_file: Any) -> Tuple[str, str, int, str]:
+    def write_prepared_upload(
+        self,
+        stored_filename: str,
+        payload: bytes,
+        content_type: str,
+        file_hash: str,
+    ) -> str:
+        """Persists already-prepared encrypted bytes and returns storage_path."""
+        pass
+
+    def save_file(
+        self,
+        upload_file: Any,
+        max_allowed_bytes: Optional[int] = None,
+    ) -> Tuple[str, str, int, str]:
         """
         Saves uploaded file stream (encrypted when ENCRYPTION_ENABLED=True).
+        Enforces max_allowed_bytes before writing when supplied.
         Returns: (stored_filename, storage_path, plaintext_size_bytes, plaintext_sha256_hash)
         """
-        pass
+        unique_filename, _, payload, total_size, file_hash, content_type = self.prepare_upload(
+            upload_file, max_allowed_bytes=max_allowed_bytes
+        )
+        storage_path = self.write_prepared_upload(unique_filename, payload, content_type, file_hash)
+        return unique_filename, storage_path, total_size, file_hash
 
     @abstractmethod
     def get_file_path(self, stored_filename: str) -> str:
@@ -114,20 +169,31 @@ class LocalStorageProvider(StorageProvider):
         self.base_dir = os.path.abspath(base_directory)
         os.makedirs(self.base_dir, exist_ok=True)
 
-    def save_file(self, upload_file: Any) -> Tuple[str, str, int, str]:
-        unique_filename, _, payload, total_size, file_hash = _extract_upload_payload(upload_file)
-        destination_path = os.path.join(self.base_dir, unique_filename)
-
+    def write_prepared_upload(
+        self,
+        stored_filename: str,
+        payload: bytes,
+        content_type: str,
+        file_hash: str,
+    ) -> str:
+        destination_path = os.path.join(self.base_dir, stored_filename)
         try:
             with open(destination_path, "wb") as buffer:
                 buffer.write(payload)
-            return unique_filename, destination_path, total_size, file_hash
+            return destination_path
         except HTTPException:
             raise
         except Exception as e:
             if os.path.exists(destination_path):
                 os.remove(destination_path)
             raise HTTPException(status_code=500, detail=f"Failed to store file: {str(e)}")
+
+    def save_file(
+        self,
+        upload_file: Any,
+        max_allowed_bytes: Optional[int] = None,
+    ) -> Tuple[str, str, int, str]:
+        return super().save_file(upload_file, max_allowed_bytes=max_allowed_bytes)
 
     def get_file_path(self, stored_filename: str) -> str:
         file_path = os.path.abspath(os.path.join(self.base_dir, stored_filename))
@@ -232,16 +298,15 @@ class S3StorageProvider(StorageProvider):
             raise HTTPException(status_code=400, detail="Invalid S3 object key")
         return f"{self.prefix}/{clean_name}" if self.prefix else clean_name
 
-    def save_file(self, upload_file: Any) -> Tuple[str, str, int, str]:
-        unique_filename, original_name, payload, total_size, file_hash = _extract_upload_payload(upload_file)
-        object_key = self._object_key(unique_filename)
+    def write_prepared_upload(
+        self,
+        stored_filename: str,
+        payload: bytes,
+        content_type: str,
+        file_hash: str,
+    ) -> str:
+        object_key = self._object_key(stored_filename)
         client = self._get_client()
-
-        content_type = getattr(upload_file, "content_type", None)
-        if not content_type or content_type == "application/octet-stream":
-            guessed, _ = mimetypes.guess_type(original_name)
-            content_type = guessed or "application/octet-stream"
-
         try:
             client.put_object(
                 Bucket=self.bucket_name,
@@ -255,11 +320,18 @@ class S3StorageProvider(StorageProvider):
                     "tsenc-algorithm": active_encryption_algorithm(),
                 },
             )
-            return unique_filename, f"s3://{self.bucket_name}/{object_key}", total_size, file_hash
+            return f"s3://{self.bucket_name}/{object_key}"
         except HTTPException:
             raise
         except Exception as e:
             raise HTTPException(status_code=502, detail=f"Failed to upload file to AWS S3: {str(e)}")
+
+    def save_file(
+        self,
+        upload_file: Any,
+        max_allowed_bytes: Optional[int] = None,
+    ) -> Tuple[str, str, int, str]:
+        return super().save_file(upload_file, max_allowed_bytes=max_allowed_bytes)
 
     def get_file_path(self, stored_filename: str) -> str:
         object_key = self._object_key(stored_filename)

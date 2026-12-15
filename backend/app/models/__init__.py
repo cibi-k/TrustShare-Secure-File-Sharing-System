@@ -5,8 +5,11 @@ from app.models.file import File
 from app.models.permission import FilePermission
 from app.models.audit import AuditLog
 from app.models.revoked_token import RevokedToken
+from app.models.refresh_token import RefreshToken
 from app.models.notification import Notification
 from app.models.security_event import SecurityEvent
+from app.models.email_token import EmailToken
+from app.models.email_log import EmailDeliveryLog
 
 __all__ = [
     "Base",
@@ -16,6 +19,9 @@ __all__ = [
     "FilePermission",
     "AuditLog",
     "RevokedToken",
+    "RefreshToken",
     "Notification",
     "SecurityEvent",
+    "EmailToken",
+    "EmailDeliveryLog",
 ]
