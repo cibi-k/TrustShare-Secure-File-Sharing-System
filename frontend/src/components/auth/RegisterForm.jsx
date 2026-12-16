@@ -63,7 +63,7 @@ export const RegisterForm = ({ onRegister, onSwitchToLogin, onBackToLanding }) =
   ];
 
   return (
-    <div className="w-full max-w-md glass-panel rounded-3xl p-7 sm:p-9 animate-slide-up">
+    <div className="w-full bg-white rounded-2xl p-6 sm:p-8 border border-[#E5E7EB]/90 shadow-[0_14px_40px_-16px_rgba(11,36,24,0.12)]">
       {onBackToLanding && (
         <button
           type="button"
@@ -75,9 +75,10 @@ export const RegisterForm = ({ onRegister, onSwitchToLogin, onBackToLanding }) =
         </button>
       )}
 
-      <div className="text-center mb-6">
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#0B2418] text-[#DCFCE7] mb-4 shadow-sm border border-[#DCFCE7]/20">
-          <FolderLock className="w-5 h-5" aria-hidden="true" />
+      <div className="mb-6">
+        <div className="lg:hidden inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-[11px] font-semibold mb-3">
+          <FolderLock className="w-3.5 h-3.5" aria-hidden="true" />
+          TrustShare Workspace
         </div>
         <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#101722]">
           Create your account

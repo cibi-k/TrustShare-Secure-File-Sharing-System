@@ -31,7 +31,7 @@ export const Input = ({
       )}
       <div className="relative rounded-xl">
         {Icon && (
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#344256]/60">
+          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#344256]/70 z-10">
             <Icon className="w-4 h-4" aria-hidden="true" />
           </div>
         )}

@@ -60,7 +60,7 @@ export const LoginForm = ({
   };
 
   return (
-    <div className="w-full max-w-md glass-panel rounded-3xl p-7 sm:p-9 animate-slide-up">
+    <div className="w-full bg-white rounded-2xl p-6 sm:p-8 border border-[#E5E7EB]/90 shadow-[0_14px_40px_-16px_rgba(11,36,24,0.12)]">
       {onBackToLanding && (
         <button
           type="button"
@@ -72,15 +72,16 @@ export const LoginForm = ({
         </button>
       )}
 
-      <div className="text-center mb-7">
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#0B2418] text-[#DCFCE7] mb-4 shadow-sm border border-[#DCFCE7]/20">
-          <FolderLock className="w-5 h-5" aria-hidden="true" />
+      <div className="mb-6">
+        <div className="lg:hidden inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-[11px] font-semibold mb-3">
+          <FolderLock className="w-3.5 h-3.5" aria-hidden="true" />
+          TrustShare Workspace
         </div>
         <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#101722]">
-          Sign in to TrustShare
+          Welcome back
         </h1>
         <p className="text-sm text-[#344256] mt-1.5">
-          Access your encrypted workspace and audit records
+          Sign in to access your secure workspace.
         </p>
       </div>
 
@@ -97,7 +98,7 @@ export const LoginForm = ({
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <Input
-          label="Work email"
+          label="Email address"
           type="email"
           name="email"
           icon={Mail}
@@ -150,7 +151,7 @@ export const LoginForm = ({
             <button
               type="button"
               onClick={onForgotPassword}
-              className="text-xs font-medium text-[#15803D] hover:text-[#166534] underline underline-offset-2"
+              className="text-xs font-medium text-[#15803D] hover:text-[#166534] hover:underline underline-offset-2 transition-colors"
             >
               Forgot password?
             </button>
@@ -171,11 +172,11 @@ export const LoginForm = ({
       {onGoogleLogin && (
         <div className="mt-5">
           <div className="relative flex items-center justify-center mb-4">
-            <div className="border-t border-[#166534]/15 w-full" />
-            <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-[#344256] bg-white/80 whitespace-nowrap">
+            <div className="border-t border-[#E5E7EB] w-full" />
+            <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-[#344256]/80 bg-white whitespace-nowrap">
               Or continue with
             </span>
-            <div className="border-t border-[#166534]/15 w-full" />
+            <div className="border-t border-[#E5E7EB] w-full" />
           </div>
           <GoogleSignInButton
             mode="signin"
@@ -193,7 +194,7 @@ export const LoginForm = ({
       )}
 
       {showDevEmailShortcuts && (
-        <div className="mt-6 pt-5 border-t border-[#166534]/12">
+        <div className="mt-6 pt-5 border-t border-[#E5E7EB]">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#344256]/70 text-center mb-2.5">
             Local dev email shortcuts
           </p>
@@ -203,7 +204,7 @@ export const LoginForm = ({
                 key={acc.label}
                 type="button"
                 onClick={() => handleFillDevEmail(acc)}
-                className="py-2 px-2 text-xs font-medium text-[#172235] bg-white/80 hover:bg-[#DCFCE7] hover:text-[#166534] rounded-xl border border-[#E5E7EB] hover:border-[#15803D]/35 transition-colors"
+                className="py-2 px-2 text-xs font-medium text-[#172235] bg-[#F7F8FA] hover:bg-[#DCFCE7] hover:text-[#166534] rounded-xl border border-[#E5E7EB] hover:border-[#15803D]/35 transition-colors"
               >
                 {acc.label}
               </button>
@@ -213,13 +214,13 @@ export const LoginForm = ({
       )}
 
       <p className="mt-6 text-center text-xs text-[#344256]">
-        Need a workspace account?{' '}
+        Don&apos;t have an account?{' '}
         <button
           type="button"
           onClick={onSwitchToRegister}
-          className="text-[#15803D] hover:text-[#166534] font-semibold inline-flex items-center gap-1 hover:underline"
+          className="text-[#15803D] hover:text-[#166534] font-semibold inline-flex items-center gap-1 hover:underline underline-offset-2"
         >
-          Create account <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          Create one <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       </p>
     </div>

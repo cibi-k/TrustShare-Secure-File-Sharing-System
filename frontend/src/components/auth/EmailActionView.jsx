@@ -126,7 +126,7 @@ export const EmailActionView = ({
         : 'Reset Your Password';
 
   return (
-    <div className="glass-panel rounded-2xl p-7 sm:p-9 w-full max-w-md mx-auto animate-fade-in">
+    <div className="w-full bg-white rounded-2xl p-6 sm:p-8 border border-[#E5E7EB]/90 shadow-[0_14px_40px_-16px_rgba(11,36,24,0.12)]">
       {onBackToLanding && (
         <button
           type="button"
@@ -138,13 +138,11 @@ export const EmailActionView = ({
       )}
 
       <div className="mb-6">
-        <div className="flex items-center gap-2.5 mb-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#166534] to-[#15803D] flex items-center justify-center shadow-md shadow-[#166534]/20">
-            <FolderLock className="w-5 h-5 text-white" strokeWidth={1.75} />
-          </div>
-          <span className="font-serif text-2xl font-bold text-[#101722] tracking-tight">TrustShare</span>
+        <div className="lg:hidden inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-[11px] font-semibold mb-3">
+          <FolderLock className="w-3.5 h-3.5" aria-hidden="true" />
+          TrustShare Workspace
         </div>
-        <h2 className="font-serif text-xl font-semibold text-[#101722]">{heading}</h2>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#101722]">{heading}</h1>
       </div>
 
       {error && (
@@ -194,26 +192,28 @@ export const EmailActionView = ({
 
       {mode === 'reset-password' && !completed && (
         <form onSubmit={handleResetSubmit} className="space-y-4">
-          <Input
-            label="New Password"
-            type={showPassword ? 'text' : 'password'}
-            name="resetNewPassword"
-            icon={KeyRound}
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="Min. 8 characters"
-            required
-            rightElement={
-              <button
-                type="button"
-                onClick={() => setShowPassword((p) => !p)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="text-[#4B5563] hover:text-[#166534]"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            }
-          />
+          <div className="relative">
+            <Input
+              label="New Password"
+              type={showPassword ? 'text' : 'password'}
+              name="resetNewPassword"
+              icon={KeyRound}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Min. 8 characters"
+              className="pr-11"
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((p) => !p)}
+              aria-pressed={showPassword}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-3 top-[35px] text-[#4B5563] hover:text-[#166534] p-1 rounded-lg"
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
           <Input
             label="Confirm New Password"
             type={showPassword ? 'text' : 'password'}
