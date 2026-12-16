@@ -15,6 +15,7 @@ import {
 import { Sidebar } from './components/layout/Sidebar';
 import { Navbar } from './components/layout/Navbar';
 import { LandingPage } from './components/landing/LandingPage';
+import { LoginPage } from './components/auth/LoginPage';
 import { LoginForm } from './components/auth/LoginForm';
 import { RegisterForm } from './components/auth/RegisterForm';
 import { EmailActionView } from './components/auth/EmailActionView';
@@ -154,7 +155,7 @@ export default function App() {
 
   const handleLogout = async () => {
     await logout();
-    setAuthView('landing');
+    setAuthView('login');
     setCurrentTab('dashboard');
     syncBrowserUrl('/', false);
   };
@@ -288,7 +289,12 @@ export default function App() {
 
     if (ADMIN_ONLY_TABS.has(currentTab) && user.role !== 'Admin') {
       setCurrentTab('access-denied');
-    } else if (window.location.pathname === '/login' || window.location.pathname === '/register') {
+    } else if (
+      window.location.pathname === '/login' ||
+      window.location.pathname === '/register' ||
+      window.location.pathname === '/forgot-password' ||
+      window.location.pathname === '/reset-password'
+    ) {
       syncBrowserUrl(TAB_TO_PATH[currentTab] || '/', true);
     }
 
@@ -501,31 +507,25 @@ export default function App() {
   if (authView === 'verify-email') {
     const emailToken = new URLSearchParams(window.location.search).get('token');
     return (
-      <div className="min-h-screen editorial-backdrop relative flex items-center justify-center p-4 sm:p-6 overflow-hidden">
-        <main className="relative z-10 w-full flex justify-center">
-          <EmailActionView
-            mode="verify-email"
-            token={emailToken}
-            onSuccessRefresh={refreshUser}
-            onBackToLogin={() => {
-              if (user) {
-                setAuthView('landing');
-                navigateWithTransition('dashboard');
-              } else {
-                navigateAuth('login');
-              }
-            }}
-            onBackToLanding={() => {
-              setAuthView('landing');
-              syncBrowserUrl('/', false);
-            }}
-          />
-        </main>
-      </div>
+      <LoginPage key="verify-email">
+        <EmailActionView
+          mode="verify-email"
+          token={emailToken}
+          onSuccessRefresh={refreshUser}
+          onBackToLogin={() => {
+            if (user) {
+              setAuthView('login');
+              navigateWithTransition('dashboard');
+            } else {
+              navigateAuth('login');
+            }
+          }}
+        />
+      </LoginPage>
     );
   }
 
-  // Unauthenticated Routes: Editorial Landing Page, Login, Register, Password Reset, or 404 Not Found
+  // Unauthenticated Routes: Immediate Split-Screen Login, Register, Password Reset, Legacy Overview, or 404
   if (!user) {
     if (authView === 'not-found') {
       return (
@@ -533,7 +533,7 @@ export default function App() {
           <NotFoundView
             path={window.location.pathname}
             authenticated={false}
-            onReturn={() => navigateAuth('landing')}
+            onReturn={() => navigateAuth('login')}
           />
         </div>
       );
@@ -549,39 +549,32 @@ export default function App() {
     if (authView === 'forgot-password' || authView === 'reset-password') {
       const emailToken = new URLSearchParams(window.location.search).get('token');
       return (
-        <div className="min-h-screen editorial-backdrop relative flex items-center justify-center p-4 sm:p-6 overflow-hidden">
-          <main key={authView} className="relative z-10 w-full flex justify-center">
-            <EmailActionView
-              mode={authView}
-              token={emailToken}
-              onBackToLogin={() => navigateAuth('login')}
-              onBackToLanding={() => navigateAuth('landing')}
-            />
-          </main>
-        </div>
+        <LoginPage key={authView}>
+          <EmailActionView
+            mode={authView}
+            token={emailToken}
+            onBackToLogin={() => navigateAuth('login')}
+          />
+        </LoginPage>
       );
     }
 
     return (
-      <div className="min-h-screen editorial-backdrop relative flex items-center justify-center p-4 sm:p-6 overflow-hidden">
-        <main key={authView} className="relative z-10 w-full flex justify-center">
-          {authView === 'login' ? (
-            <LoginForm
-              onLogin={login}
-              onGoogleLogin={loginWithGoogle}
-              onForgotPassword={() => navigateAuth('forgot-password')}
-              onSwitchToRegister={() => navigateAuth('register')}
-              onBackToLanding={() => navigateAuth('landing')}
-            />
-          ) : (
-            <RegisterForm
-              onRegister={register}
-              onSwitchToLogin={() => navigateAuth('login')}
-              onBackToLanding={() => navigateAuth('landing')}
-            />
-          )}
-        </main>
-      </div>
+      <LoginPage key={authView}>
+        {authView === 'register' ? (
+          <RegisterForm
+            onRegister={register}
+            onSwitchToLogin={() => navigateAuth('login')}
+          />
+        ) : (
+          <LoginForm
+            onLogin={login}
+            onGoogleLogin={loginWithGoogle}
+            onForgotPassword={() => navigateAuth('forgot-password')}
+            onSwitchToRegister={() => navigateAuth('register')}
+          />
+        )}
+      </LoginPage>
     );
   }
 

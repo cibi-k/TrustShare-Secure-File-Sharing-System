@@ -17,8 +17,8 @@ export const TAB_TO_PATH = {
 };
 
 export const AUTH_TO_PATH = {
-  landing: '/',
-  login: '/login',
+  landing: '/overview',
+  login: '/',
   register: '/register',
   'forgot-password': '/forgot-password',
   'reset-password': '/reset-password',
@@ -35,16 +35,17 @@ export const ADMIN_ONLY_TABS = new Set([
 
 export function parseUrlPath(pathname = '/') {
   const clean = pathname.replace(/\/+$/, '') || '/';
-  if (clean === '/login') return { authView: 'login', tab: 'dashboard' };
+  if (clean === '/' || clean === '/login') return { authView: 'login', tab: 'dashboard' };
   if (clean === '/register') return { authView: 'register', tab: 'dashboard' };
   if (clean === '/forgot-password') return { authView: 'forgot-password', tab: 'dashboard' };
   if (clean === '/reset-password') return { authView: 'reset-password', tab: 'dashboard' };
   if (clean === '/verify-email') return { authView: 'verify-email', tab: 'dashboard' };
-  if (clean === '/overview' || clean === '/') return { authView: 'landing', tab: 'dashboard' };
+  if (clean === '/overview') return { authView: 'landing', tab: 'dashboard' };
 
   for (const [tabId, path] of Object.entries(TAB_TO_PATH)) {
     if (path === clean) {
-      return { authView: 'landing', tab: tabId, isUnknown: false };
+      // Unauthenticated protected workspace URLs present Login immediately and restore target tab post-login
+      return { authView: 'login', tab: tabId, isUnknown: false };
     }
   }
   return { authView: 'not-found', tab: 'not-found', isUnknown: true };
