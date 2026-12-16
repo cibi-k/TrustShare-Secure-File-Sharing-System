@@ -17,3 +17,4 @@ boto3==1.44.17
 google-auth==2.63.6
 requests==2.34.2
 resend==2.58.0
+email-validator>=2.0.0
