@@ -15,6 +15,7 @@ import {
 import api from '../../services/api';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/ProgressBar';
+import { isExternalRole } from '../../utils/seo';
 
 export const Navbar = ({
   user,
@@ -98,7 +99,20 @@ export const Navbar = ({
     } catch {}
   };
 
-  const isGuest = user?.role === 'Guest';
+  const isExternal = isExternalRole(user);
+  const canWriteWorkspace =
+    !isExternal &&
+    (user?.organization?.member_role !== 'viewer');
+  const displayRoleLabel =
+    user?.role === 'Admin'
+      ? 'Administrator'
+      : user?.organization && user?.role !== 'User'
+        ? `Organization (${user.organization.member_role})`
+        : isExternal
+          ? 'External User'
+          : user?.organization
+            ? 'Individual + Team'
+            : 'Individual User';
 
   return (
     <header className="glass-header h-16 px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-30">
@@ -141,7 +155,7 @@ export const Navbar = ({
 
       {/* Right: Actions, Bell & Profile */}
       <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-        {!isGuest && (
+        {canWriteWorkspace && (
           <>
             <Button
               variant="secondary"
@@ -164,9 +178,9 @@ export const Navbar = ({
           </>
         )}
 
-        {isGuest && (
+        {isExternal && (
           <Badge variant="gray" className="hidden sm:inline-flex">
-            Read-only Auditor
+            External Invitation Access
           </Badge>
         )}
 
@@ -270,7 +284,7 @@ export const Navbar = ({
                 {user?.full_name}
               </span>
               <span className="text-[11px] text-[#15803D] font-medium">
-                {user?.role || 'User'}
+                {displayRoleLabel}
               </span>
             </div>
             <ChevronDown
@@ -287,7 +301,7 @@ export const Navbar = ({
                 <p className="text-sm font-semibold text-[#101722] truncate">{user?.full_name}</p>
                 <p className="text-xs text-[#344256] truncate mt-0.5">{user?.email}</p>
                 <div className="mt-2.5">
-                  <Badge variant={isGuest ? 'gray' : 'green'}>{user?.role || 'User'} Account</Badge>
+                  <Badge variant={isExternal ? 'gray' : 'green'}>{displayRoleLabel}</Badge>
                 </div>
               </div>
 

@@ -3,15 +3,20 @@ from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from typing import Generator, Dict, Any
 from app.core.config import settings
 
+# Normalize legacy postgres:// scheme for SQLAlchemy 2.x compatibility (e.g. Render/Neon URLs)
+_database_url = settings.DATABASE_URL
+if _database_url.startswith("postgres://"):
+    _database_url = "postgresql://" + _database_url[len("postgres://"):]
+
 # Configure connection arguments based on database engine
 connect_args = {}
-if settings.DATABASE_URL.startswith("sqlite"):
+if _database_url.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
 
 engine = create_engine(
-    settings.DATABASE_URL,
+    _database_url,
     connect_args=connect_args,
-    pool_pre_ping=not settings.DATABASE_URL.startswith("sqlite"),
+    pool_pre_ping=not _database_url.startswith("sqlite"),
     echo=False
 )
 
@@ -30,21 +35,32 @@ def ensure_milestone2_schema(target_engine=engine) -> None:
     bool_false = "FALSE" if target_engine.dialect.name == "postgresql" else "0"
 
     migrations = {
+        "users": [
+            ("account_type", "VARCHAR(32) NOT NULL DEFAULT 'individual'"),
+        ],
         "files": [
             ("is_encrypted", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
             ("encryption_algorithm", "VARCHAR(32) NOT NULL DEFAULT 'NONE'"),
             ("storage_provider", "VARCHAR(32) NOT NULL DEFAULT 'local'"),
+            ("organization_id", "VARCHAR(36)"),
+        ],
+        "folders": [
+            ("organization_id", "VARCHAR(36)"),
         ],
         "file_permissions": [
             ("shared_with_email", "VARCHAR(255)"),
             ("created_by_user_id", "VARCHAR(36)"),
             ("is_revoked", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
+            ("organization_id", "VARCHAR(36)"),
+            ("share_scope", "VARCHAR(20) NOT NULL DEFAULT 'external'"),
+            ("invitation_status", "VARCHAR(20) NOT NULL DEFAULT 'accepted'"),
         ],
         "audit_logs": [
             ("username", "VARCHAR(255)"),
             ("activity_category", "VARCHAR(32) NOT NULL DEFAULT 'SYSTEM'"),
             ("resource", "VARCHAR(255)"),
             ("status", "VARCHAR(20) NOT NULL DEFAULT 'SUCCESS'"),
+            ("organization_id", "VARCHAR(36)"),
         ],
         "notifications": [
             ("delivery_channel", "VARCHAR(32) NOT NULL DEFAULT 'in_app'"),

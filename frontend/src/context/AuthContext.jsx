@@ -69,8 +69,10 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  const login = async (email, password) => {
-    const res = await api.post('/auth/login', { email, password });
+  const login = async (email, password, loginPortal = null) => {
+    const payload = { email, password };
+    if (loginPortal) payload.login_portal = loginPortal;
+    const res = await api.post('/auth/login', payload);
     const { access_token, user: userData } = res.data;
     setAccessToken(access_token, true, userData);
     setToken(access_token);
@@ -78,8 +80,24 @@ export const AuthProvider = ({ children }) => {
     return userData;
   };
 
-  const loginWithGoogle = async ({ credential, state, challenge_token }) => {
-    const res = await api.post('/auth/google', { credential, state, challenge_token });
+  const loginWithGoogle = async ({
+    credential,
+    state,
+    challenge_token,
+    loginPortal = null,
+    requireOnboarding = false,
+  }) => {
+    const payload = {
+      credential,
+      state,
+      challenge_token,
+      require_onboarding: requireOnboarding,
+    };
+    if (loginPortal) payload.login_portal = loginPortal;
+    const res = await api.post('/auth/google', payload);
+    if (res.data?.onboarding_required) {
+      return res.data;
+    }
     const { access_token, user: userData } = res.data;
     setAccessToken(access_token, true, userData);
     setToken(access_token);
@@ -87,14 +105,88 @@ export const AuthProvider = ({ children }) => {
     return userData;
   };
 
-  const register = async (fullName, email, password, role = 'User') => {
-    await api.post('/auth/register', {
-      full_name: fullName,
-      email,
-      password,
-      role,
+  const completeGoogleOnboarding = async ({
+    onboardingToken,
+    accountType,
+    fullName,
+    organizationName,
+    businessEmail,
+    organizationDescription,
+  }) => {
+    const res = await api.post('/auth/google/complete-onboarding', {
+      onboarding_token: onboardingToken,
+      account_type: accountType,
+      full_name: fullName || undefined,
+      organization_name: organizationName || undefined,
+      business_email: businessEmail || undefined,
+      organization_description: organizationDescription || undefined,
     });
-    return await login(email, password);
+    const { access_token, user: userData } = res.data;
+    setAccessToken(access_token, true, userData);
+    setToken(access_token);
+    setUser(userData);
+    return userData;
+  };
+
+  const register = async (arg1, emailArg, passwordArg, roleArg = 'User') => {
+    const isObj = typeof arg1 === 'object' && arg1 !== null;
+    const payload = isObj
+      ? {
+          full_name: arg1.fullName,
+          email: arg1.email,
+          password: arg1.password,
+          account_type: arg1.accountType || 'individual',
+          role:
+            arg1.accountType === 'organization'
+              ? 'Organization'
+              : arg1.accountType === 'external'
+                ? 'External'
+                : arg1.role || 'User',
+          organization_name: arg1.organizationName || undefined,
+          business_email: arg1.businessEmail || undefined,
+          organization_description: arg1.organizationDescription || undefined,
+        }
+      : {
+          full_name: arg1,
+          email: emailArg,
+          password: passwordArg,
+          role: roleArg,
+          account_type: roleArg === 'Organization' ? 'organization' : roleArg === 'Guest' ? 'external' : 'individual',
+        };
+
+    await api.post('/auth/register', payload);
+    const portal =
+      payload.account_type === 'organization'
+        ? 'organization'
+        : payload.account_type === 'external'
+          ? 'external'
+          : 'individual';
+    return await login(payload.email, payload.password, portal);
+  };
+
+  const registerExternalFromInvite = async ({ shareToken, fullName, password }) => {
+    const res = await api.post('/auth/register-external-invite', {
+      share_token: shareToken,
+      full_name: fullName,
+      password,
+    });
+    const { access_token, user: userData } = res.data;
+    setAccessToken(access_token, true, userData);
+    setToken(access_token);
+    setUser(userData);
+    return userData;
+  };
+
+  const acceptOrgInviteByToken = async ({ inviteToken, fullName, password }) => {
+    const res = await api.post(`/organizations/invitations/token/${inviteToken}/accept`, {
+      full_name: fullName,
+      password,
+    });
+    const { access_token, user: userData } = res.data;
+    setAccessToken(access_token, true, userData);
+    setToken(access_token);
+    setUser(userData);
+    return userData;
   };
 
   const logout = async () => {
@@ -121,7 +213,21 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, loginWithGoogle, register, logout, refreshUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        loading,
+        login,
+        loginWithGoogle,
+        completeGoogleOnboarding,
+        register,
+        registerExternalFromInvite,
+        acceptOrgInviteByToken,
+        logout,
+        refreshUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

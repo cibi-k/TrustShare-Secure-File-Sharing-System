@@ -12,11 +12,14 @@ import {
 import { ProgressBar } from '../ui/ProgressBar';
 import { Button } from '../ui/Button';
 import { EditorialHeading } from '../ui/EditorialHeading';
+import { isExternalRole } from '../../utils/seo';
 
 export const StorageStatsWidget = ({
   stats,
+  user,
   userName,
   userRole,
+  workspaceMode = 'personal',
   unreadNotifications = 0,
   onOpenUpload,
   onOpenNewFolder,
@@ -39,17 +42,33 @@ export const StorageStatsWidget = ({
   const activeShareLinks = stats?.storage?.active_share_links_count || 0;
   const sharedWithMe = stats?.storage?.shared_with_me_count || 0;
   const encryptionEnabled = stats?.storage?.encryption_enabled ?? true;
-  const isGuest = userRole === 'Guest';
+  const isExternal = isExternalRole(user || { role: userRole });
+  const isOrgMode = workspaceMode === 'organization' && Boolean(user?.organization);
+  const canWrite = !isExternal && (!isOrgMode || user?.organization?.member_role !== 'viewer');
+
+  const workspaceKicker = isExternal
+    ? 'External Collaborator Workspace'
+    : isOrgMode
+      ? `${user.organization.name} · ${user.organization.member_role?.toUpperCase()}`
+      : userRole === 'Admin'
+        ? 'Platform Administrator Workspace'
+        : 'Individual Vault Overview';
 
   return (
     <div className="space-y-6">
       <EditorialHeading
         headingId={headingId}
-        kicker={`${userRole || 'User'} Workspace Overview`}
-        title={`Welcome back, ${userName || 'Collaborator'}`}
-        subtitle="Real-time summary of encrypted storage custody, active sharing links, and account activity."
+        kicker={workspaceKicker}
+        title={isOrgMode ? user.organization.name : `Welcome back, ${userName || 'Collaborator'}`}
+        subtitle={
+          isExternal
+            ? 'Access files shared with your verified email via controlled invitations, expiration timers, and SHA-256 verification.'
+            : isOrgMode
+              ? `Managed company workspace (${user.organization.business_email}) with team folders, internal/external sharing, and org activity tracking.`
+              : 'Real-time summary of encrypted storage custody, active sharing links, and account activity.'
+        }
         actions={
-          !isGuest && (
+          canWrite && (
             <>
               {onOpenNewFolder && (
                 <Button variant="secondary" size="md" icon={FolderPlus} onClick={onOpenNewFolder}>
@@ -148,8 +167,8 @@ export const StorageStatsWidget = ({
             </div>
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="font-serif text-2xl font-semibold text-[#101722]">
-              {userRole || 'User'}
+            <span className="font-serif text-xl sm:text-2xl font-semibold text-[#101722] truncate">
+              {isExternal ? 'External' : isOrgMode ? 'Organization' : userRole === 'Admin' ? 'Admin' : 'Individual'}
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#166534]">
               <Bell className="w-3 h-3" aria-hidden="true" />
@@ -157,15 +176,15 @@ export const StorageStatsWidget = ({
             </span>
           </div>
           <div className="flex items-center justify-between text-xs text-[#15803D] font-medium mt-2">
-            <span>{isGuest ? 'Read-only auditor mode' : 'RBAC & SHA-256 verified'}</span>
+            <span>{isExternal ? 'Invitation-scoped access' : 'RBAC & SHA-256 verified'}</span>
             {onNavigate && (
               <button
                 type="button"
-                onClick={() => onNavigate(userRole === 'Admin' ? 'security-monitoring' : 'activities')}
+                onClick={() => onNavigate(userRole === 'Admin' ? 'security-monitoring' : isOrgMode ? 'org-members' : 'activities')}
                 className="inline-flex items-center gap-1 hover:underline"
               >
                 <Activity className="w-3 h-3" aria-hidden="true" />
-                {userRole === 'Admin' ? 'Security' : 'Activity'}
+                {userRole === 'Admin' ? 'Security' : isOrgMode ? 'Members' : 'Activity'}
               </button>
             )}
           </div>

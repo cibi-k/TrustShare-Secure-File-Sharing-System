@@ -7,13 +7,14 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File as FastAPIFile, Form, status, Query, Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
-from sqlalchemy import case, or_, update
+from sqlalchemy import case, func, or_, update
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.redis_client import get_redis_client, delete_cache
 from app.models.file import File
 from app.models.folder import Folder
+from app.models.organization import Organization, OrganizationMember
 from app.models.user import User
 from app.models.permission import FilePermission
 from app.schemas.file_schema import (
@@ -29,7 +30,11 @@ from app.schemas.file_schema import (
     PresignedUrlResponse,
 )
 from app.services.audit_service import record_event
-from app.services.auth_service import get_current_user, require_not_guest
+from app.services.auth_service import get_current_user, require_admin, require_not_guest
+from app.services.organization_service import (
+    get_primary_organization_membership,
+    require_org_membership,
+)
 from app.services.storage_service import (
     get_storage_provider,
     resolve_storage_provider,
@@ -79,6 +84,55 @@ def _release_user_quota(db: Session, user_id: str, size_bytes: int, commit: bool
         db.commit()
 
 
+def _reserve_org_quota(db: Session, organization_id: str, size_bytes: int) -> bool:
+    """Atomically reserves organization workspace quota prior to storage I/O."""
+    if size_bytes <= 0:
+        return True
+    res = db.execute(
+        update(Organization)
+        .where(Organization.id == organization_id)
+        .where((Organization.storage_used_bytes + size_bytes) <= Organization.storage_quota_bytes)
+        .values(storage_used_bytes=Organization.storage_used_bytes + size_bytes)
+    )
+    db.commit()
+    return getattr(res, "rowcount", 0) == 1
+
+
+def _release_org_quota(db: Session, organization_id: str, size_bytes: int, commit: bool = True) -> None:
+    """Atomically frees organization workspace storage quota safely."""
+    if size_bytes <= 0:
+        return
+    db.execute(
+        update(Organization)
+        .where(Organization.id == organization_id)
+        .values(
+            storage_used_bytes=case(
+                (Organization.storage_used_bytes >= size_bytes, Organization.storage_used_bytes - size_bytes),
+                else_=0,
+            )
+        )
+    )
+    if commit:
+        db.commit()
+
+
+def _invalidate_dashboard_caches(db: Session, user_id: str, organization_id: Optional[str] = None) -> None:
+    delete_cache(f"dashboard_stats:{user_id}")
+    if organization_id:
+        delete_cache(f"dashboard_stats:org:{organization_id}:{user_id}")
+        members = (
+            db.query(OrganizationMember.user_id)
+            .filter(
+                OrganizationMember.organization_id == organization_id,
+                OrganizationMember.status == "active",
+                OrganizationMember.user_id.isnot(None),
+            )
+            .all()
+        )
+        for (uid,) in members:
+            delete_cache(f"dashboard_stats:org:{organization_id}:{uid}")
+
+
 def _increment_download_counter(file_id: str) -> None:
     try:
         r = get_redis_client()
@@ -113,6 +167,47 @@ def _get_authorized_file_or_404(
     if not file:
         raise HTTPException(status_code=404, detail="File not found")
 
+    if file.organization_id:
+        pair = get_primary_organization_membership(db, current_user, organization_id=file.organization_id)
+        if pair:
+            org, org_member = pair
+            if not org.is_active:
+                raise HTTPException(status_code=403, detail="This organization workspace is currently suspended.")
+            is_org_manager = org_member.member_role in ("owner", "manager")
+            if require_owner:
+                if file.owner_id == current_user.id or is_org_manager:
+                    return file, True
+                record_event(
+                    db,
+                    action="UNAUTHORIZED_ACCESS",
+                    details=f"Organization member ({org_member.member_role}) denied owner/manager action on '{file.original_name}'",
+                    user=current_user,
+                    organization_id=file.organization_id,
+                    file_id=file.id,
+                    resource=file.original_name,
+                    status="DENIED",
+                    activity_category="SECURITY",
+                    request=request,
+                    isolated=True,
+                )
+                raise HTTPException(status_code=403, detail="Only the uploader or an Organization Owner/Manager can perform this action")
+            if require_editor and org_member.member_role not in ("owner", "manager", "member"):
+                record_event(
+                    db,
+                    action="UNAUTHORIZED_ACCESS",
+                    details=f"Organization viewer denied edit on '{file.original_name}'",
+                    user=current_user,
+                    organization_id=file.organization_id,
+                    file_id=file.id,
+                    resource=file.original_name,
+                    status="DENIED",
+                    activity_category="SECURITY",
+                    request=request,
+                    isolated=True,
+                )
+                raise HTTPException(status_code=403, detail="Organization viewers have read-only access.")
+            return file, is_org_manager or (file.owner_id == current_user.id)
+
     if file.owner_id == current_user.id:
         return file, True
 
@@ -139,7 +234,7 @@ def _get_authorized_file_or_404(
             FilePermission.is_revoked == False,
             or_(
                 FilePermission.shared_with_user_id == current_user.id,
-                FilePermission.shared_with_email == current_user.email.lower(),
+                func.lower(FilePermission.shared_with_email) == current_user.email.lower(),
             ),
         )
         .all()
@@ -192,19 +287,30 @@ async def upload_file(
     request: Request,
     file: UploadFile = FastAPIFile(...),
     folder_id: Optional[str] = Form(None),
+    organization_id: Optional[str] = Form(None),
+    workspace: str = Query("personal", pattern="^(personal|organization)$"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_not_guest),
     storage: StorageProvider = Depends(get_storage_provider)
 ):
     """
-    Secure file upload workflow:
-    1. Validates folder ownership if folder_id is supplied.
-    2. Validates file extension against allowed formats list.
-    3. Handles duplicate filenames in folder hierarchy.
-    4. Computes plaintext SHA-256 hash and encrypts with AES-256-GCM at rest.
-    5. Checks user storage quota.
-    6. Records metadata & audit log in PostgreSQL.
+    Secure file upload workflow (supports personal & organization workspaces):
+    1. Validates organization membership (if organization workspace) or personal scope.
+    2. Validates folder ownership and extension allowlist.
+    3. Computes plaintext SHA-256 hash and encrypts with AES-256-GCM at rest.
+    4. Atomically reserves user or organization storage quota before S3/disk write.
+    5. Records metadata & audit log in PostgreSQL.
     """
+    target_org = None
+    if workspace == "organization" or (organization_id and organization_id.strip()):
+        target_org, _ = require_org_membership(
+            db,
+            user=current_user,
+            organization_id=organization_id.strip() if organization_id else None,
+            allowed_roles=("owner", "manager", "member"),
+            request=request,
+        )
+
     raw_filename = os.path.basename(file.filename or "unnamed_file") or "unnamed_file"
     _, ext = os.path.splitext(raw_filename)
     ext_lower = ext.lower()
@@ -215,6 +321,7 @@ async def upload_file(
             action="FILE_UPLOADED",
             details=f"Blocked unsupported file upload '{raw_filename}' ({ext_lower or 'no ext'})",
             user=current_user,
+            organization_id=target_org.id if target_org else None,
             resource=raw_filename,
             status="FAILURE",
             activity_category="FILE",
@@ -227,18 +334,30 @@ async def upload_file(
         )
 
     if folder_id:
-        folder = db.query(Folder).filter(Folder.id == folder_id, Folder.owner_id == current_user.id).first()
+        if target_org:
+            folder = db.query(Folder).filter(Folder.id == folder_id, Folder.organization_id == target_org.id).first()
+        else:
+            folder = db.query(Folder).filter(
+                Folder.id == folder_id,
+                Folder.owner_id == current_user.id,
+                Folder.organization_id.is_(None),
+            ).first()
         if not folder:
             raise HTTPException(status_code=404, detail="Selected folder not found")
 
     clean_original_name = get_unique_filename(db, current_user.id, folder_id, raw_filename)
-    available_quota = max(0, current_user.storage_quota_bytes - current_user.storage_used_bytes)
+    available_quota = (
+        max(0, target_org.storage_quota_bytes - target_org.storage_used_bytes)
+        if target_org
+        else max(0, current_user.storage_quota_bytes - current_user.storage_used_bytes)
+    )
     if available_quota <= 0:
         record_event(
             db,
             action="FILE_UPLOADED",
             details=f"Upload blocked before storage write: quota exhausted for '{clean_original_name}'",
             user=current_user,
+            organization_id=target_org.id if target_org else None,
             resource=clean_original_name,
             status="FAILURE",
             activity_category="FILE",
@@ -261,6 +380,7 @@ async def upload_file(
                 action="FILE_UPLOADED",
                 details=f"Upload blocked before storage write: quota exceeded for '{clean_original_name}'",
                 user=current_user,
+                organization_id=target_org.id if target_org else None,
                 resource=clean_original_name,
                 status="FAILURE",
                 activity_category="FILE",
@@ -272,12 +392,18 @@ async def upload_file(
         raise HTTPException(status_code=400, detail=f"Interrupted or invalid upload stream: {str(exc)}") from exc
 
     # Reserve quota atomically BEFORE writing to S3/disk (lock released on immediate commit)
-    if not _reserve_user_quota(db, current_user.id, file_size):
+    reserved = (
+        _reserve_org_quota(db, target_org.id, file_size)
+        if target_org
+        else _reserve_user_quota(db, current_user.id, file_size)
+    )
+    if not reserved:
         record_event(
             db,
             action="FILE_UPLOADED",
             details=f"Upload blocked atomically: concurrent quota exhaustion for '{clean_original_name}' ({file_size} B)",
             user=current_user,
+            organization_id=target_org.id if target_org else None,
             resource=clean_original_name,
             status="FAILURE",
             activity_category="FILE",
@@ -292,12 +418,16 @@ async def upload_file(
     try:
         storage_path = storage.write_prepared_upload(stored_filename, payload, mime_type, file_hash)
     except HTTPException:
-        _release_user_quota(db, current_user.id, file_size, commit=True)
+        if target_org:
+            _release_org_quota(db, target_org.id, file_size, commit=True)
+        else:
+            _release_user_quota(db, current_user.id, file_size, commit=True)
         record_event(
             db,
             action="FILE_UPLOADED",
             details=f"Upload failed during storage write for '{clean_original_name}'; reserved quota released",
             user=current_user,
+            organization_id=target_org.id if target_org else None,
             resource=clean_original_name,
             status="FAILURE",
             activity_category="FILE",
@@ -306,7 +436,10 @@ async def upload_file(
         )
         raise
     except Exception as exc:
-        _release_user_quota(db, current_user.id, file_size, commit=True)
+        if target_org:
+            _release_org_quota(db, target_org.id, file_size, commit=True)
+        else:
+            _release_user_quota(db, current_user.id, file_size, commit=True)
         raise HTTPException(status_code=502, detail=f"Storage write failed: {str(exc)}") from exc
 
     algo = active_encryption_algorithm()
@@ -314,6 +447,7 @@ async def upload_file(
     db_file = File(
         owner_id=current_user.id,
         folder_id=folder_id if folder_id else None,
+        organization_id=target_org.id if target_org else None,
         filename=stored_filename,
         original_name=clean_original_name,
         storage_path=storage_path,
@@ -334,6 +468,7 @@ async def upload_file(
         action="FILE_UPLOADED",
         details=f"Uploaded '{db_file.original_name}' ({file_size} B, {algo}, {provider_name}, SHA256: {file_hash[:12]}...)",
         user=current_user,
+        organization_id=target_org.id if target_org else None,
         file_id=db_file.id,
         resource=db_file.original_name,
         status="SUCCESS",
@@ -346,13 +481,16 @@ async def upload_file(
     except Exception as exc:
         db.rollback()
         storage.delete_file(stored_filename)
-        _release_user_quota(db, current_user.id, file_size, commit=True)
+        if target_org:
+            _release_org_quota(db, target_org.id, file_size, commit=True)
+        else:
+            _release_user_quota(db, current_user.id, file_size, commit=True)
         raise HTTPException(
             status_code=500,
             detail="Failed to persist uploaded file metadata; storage object was cleaned up.",
         ) from exc
     db.refresh(db_file)
-    delete_cache(f"dashboard_stats:{current_user.id}")
+    _invalidate_dashboard_caches(db, current_user.id, target_org.id if target_org else None)
 
     from app.services.notification_service import create_notification
 
@@ -371,16 +509,32 @@ async def upload_file(
 
 @router.get("/", response_model=List[FileResponse])
 def list_files(
+    request: Request,
     folder_id: Optional[str] = None,
     category: Optional[str] = None,
     search: Optional[str] = None,
     is_starred: Optional[bool] = None,
     is_trashed: bool = False,
+    workspace: str = Query("personal", pattern="^(personal|organization)$"),
+    organization_id: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Retrieve list of files with filtering by folder, category, search, and trash status."""
-    query = db.query(File).filter(File.owner_id == current_user.id, File.is_trashed == is_trashed)
+    """Retrieve list of personal or organization files with filtering by folder, category, search, and trash status."""
+    if workspace == "organization" or organization_id:
+        target_org, _ = require_org_membership(
+            db,
+            user=current_user,
+            organization_id=organization_id,
+            request=request,
+        )
+        query = db.query(File).filter(File.organization_id == target_org.id, File.is_trashed == is_trashed)
+    else:
+        query = db.query(File).filter(
+            File.owner_id == current_user.id,
+            File.organization_id.is_(None),
+            File.is_trashed == is_trashed,
+        )
 
     if folder_id is not None:
         if folder_id == "root":
@@ -441,39 +595,70 @@ def list_files(
 
 @router.get("/shared-with-me", response_model=List[SharedWithMeItem])
 def list_shared_with_me(
+    include_unavailable: bool = Query(False, description="Include expired or revoked share invitations"),
+    scope: Optional[str] = Query(None, max_length=20),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Retrieve active, non-expired, non-revoked files shared directly with this user."""
+    """Retrieve files and invitations shared directly with this user."""
     now = datetime.now(timezone.utc)
-    rows = (
+    q = (
         db.query(FilePermission, File, User)
         .join(File, FilePermission.file_id == File.id)
         .join(User, File.owner_id == User.id)
         .filter(
-            FilePermission.is_revoked == False,
             File.is_trashed == False,
             or_(
                 FilePermission.shared_with_user_id == current_user.id,
-                FilePermission.shared_with_email == current_user.email.lower(),
+                func.lower(FilePermission.shared_with_email) == current_user.email.lower(),
             ),
         )
-        .order_by(FilePermission.created_at.desc())
-        .all()
+    )
+    if not include_unavailable:
+        q = q.filter(FilePermission.is_revoked == False)
+    if scope and scope.strip():
+        q = q.filter(FilePermission.share_scope == scope.strip().lower())
+
+    rows = q.order_by(FilePermission.created_at.desc()).all()
+
+    org_ids = {f.organization_id for _, f, _ in rows if f.organization_id}
+    org_map = (
+        {o.id: o.name for o in db.query(Organization).filter(Organization.id.in_(org_ids)).all()}
+        if org_ids
+        else {}
     )
 
     items = []
     for perm, file_obj, owner in rows:
-        if perm.expires_at and now > _to_utc(perm.expires_at):
+        is_expired = bool(perm.expires_at and now > _to_utc(perm.expires_at))
+        is_revoked = bool(perm.is_revoked)
+        if not include_unavailable and (is_expired or is_revoked):
             continue
+
+        inv_status = getattr(perm, "invitation_status", None) or "accepted"
+        if is_revoked:
+            status_label = "revoked"
+        elif is_expired:
+            status_label = "expired"
+        elif inv_status == "pending":
+            status_label = "pending"
+        else:
+            status_label = "active"
+
         items.append(
             SharedWithMeItem(
                 permission_id=perm.id,
                 share_token=perm.share_token,
                 access_level=perm.access_level,
+                share_scope=getattr(perm, "share_scope", "external") or "external",
+                invitation_status=inv_status,
+                status_label=status_label,
+                is_revoked=is_revoked,
+                is_expired=is_expired,
                 expires_at=perm.expires_at,
                 shared_by_name=owner.full_name,
                 shared_by_email=owner.email,
+                organization_name=org_map.get(file_obj.organization_id) if file_obj.organization_id else None,
                 file=file_obj,
             )
         )
@@ -484,21 +669,26 @@ def list_shared_with_me(
 def list_shared_by_me(
     request: Request,
     include_inactive: bool = Query(True, description="Include revoked or expired outbound share records"),
+    workspace: str = Query("personal", pattern="^(personal|organization)$"),
+    organization_id: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Retrieve outbound sharing links and recipient permissions issued by the current user."""
+    """Retrieve outbound sharing links and recipient permissions issued by the user or organization."""
     now = datetime.now(timezone.utc)
-    rows = (
-        db.query(FilePermission, File)
-        .join(File, FilePermission.file_id == File.id)
-        .filter(
-            File.owner_id == current_user.id,
-            File.is_trashed == False,
+    q = db.query(FilePermission, File).join(File, FilePermission.file_id == File.id).filter(File.is_trashed == False)
+    if workspace == "organization" or organization_id:
+        target_org, _ = require_org_membership(
+            db,
+            user=current_user,
+            organization_id=organization_id,
+            request=request,
         )
-        .order_by(FilePermission.created_at.desc())
-        .all()
-    )
+        q = q.filter(File.organization_id == target_org.id)
+    else:
+        q = q.filter(File.owner_id == current_user.id, File.organization_id.is_(None))
+
+    rows = q.order_by(FilePermission.created_at.desc()).all()
     base_url = str(request.base_url).rstrip("/")
     results = []
     for perm, file_obj in rows:
@@ -511,6 +701,8 @@ def list_shared_by_me(
                 share_token=perm.share_token,
                 share_url=f"{base_url}/api/v1/files/shared/{perm.share_token}",
                 access_level=perm.access_level,
+                share_scope=getattr(perm, "share_scope", "external") or "external",
+                invitation_status=getattr(perm, "invitation_status", "accepted") or "accepted",
                 shared_with_email=perm.shared_with_email,
                 expires_at=perm.expires_at,
                 is_revoked=bool(perm.is_revoked),
@@ -520,6 +712,152 @@ def list_shared_by_me(
             )
         )
     return results
+
+
+@router.post("/invitations/{share_token}/accept")
+def accept_file_share_invitation(
+    share_token: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Accept a file-sharing invitation into the authenticated user's Shared With Me workspace."""
+    permission = db.query(FilePermission).filter(FilePermission.share_token == share_token.strip()).first()
+    if not permission:
+        raise HTTPException(status_code=404, detail="Share invitation link is invalid or unavailable.")
+    if permission.is_revoked:
+        raise HTTPException(status_code=410, detail="This share invitation was revoked by the owner.")
+    now = datetime.now(timezone.utc)
+    if permission.expires_at and now > _to_utc(permission.expires_at):
+        raise HTTPException(status_code=410, detail="This share invitation has expired.")
+    if (
+        permission.shared_with_email
+        and permission.shared_with_email.lower().strip() != current_user.email.lower().strip()
+    ):
+        record_event(
+            db,
+            action="UNAUTHORIZED_ACCESS",
+            details=f"Blocked cross-email invitation acceptance for token {share_token[:8]}",
+            user=current_user,
+            file_id=permission.file_id,
+            resource=f"share:{share_token[:8]}",
+            status="DENIED",
+            activity_category="SECURITY",
+            request=request,
+            isolated=True,
+        )
+        raise HTTPException(
+            status_code=403,
+            detail="This invitation is addressed to a different email address.",
+        )
+
+    file_obj = db.query(File).filter(File.id == permission.file_id, File.is_trashed == False).first()
+    if not file_obj:
+        raise HTTPException(status_code=404, detail="Shared file is no longer available.")
+
+    permission.shared_with_user_id = current_user.id
+    if not permission.shared_with_email:
+        permission.shared_with_email = current_user.email.lower().strip()
+    permission.invitation_status = "accepted"
+    db.add(permission)
+    record_event(
+        db,
+        action="FILE_ACCESSED",
+        details=f"Accepted file share invitation for '{file_obj.original_name}' ({permission.access_level})",
+        user=current_user,
+        organization_id=file_obj.organization_id,
+        file_id=file_obj.id,
+        resource=file_obj.original_name,
+        status="SUCCESS",
+        activity_category="SHARING",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+    return {
+        "message": f"Invitation accepted for '{file_obj.original_name}'.",
+        "file_id": file_obj.id,
+        "permission_id": permission.id,
+    }
+
+
+@router.get("/admin/oversight")
+def admin_files_and_shares_oversight(
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_admin),
+):
+    """Admin-only endpoint: Platform oversight for stored files and active/revoked share invitations."""
+    total_files = db.query(File).filter(File.is_trashed == False).count()
+    trashed_files = db.query(File).filter(File.is_trashed == True).count()
+    total_shares = db.query(FilePermission).count()
+    active_shares = db.query(FilePermission).filter(FilePermission.is_revoked == False).count()
+    revoked_shares = db.query(FilePermission).filter(FilePermission.is_revoked == True).count()
+
+    recent_files_rows = (
+        db.query(File, User)
+        .join(User, File.owner_id == User.id)
+        .order_by(File.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    org_ids = {f.organization_id for f, _ in recent_files_rows if f.organization_id}
+    org_map = (
+        {o.id: o.name for o in db.query(Organization).filter(Organization.id.in_(org_ids)).all()}
+        if org_ids
+        else {}
+    )
+
+    recent_share_rows = (
+        db.query(FilePermission, File, User)
+        .join(File, FilePermission.file_id == File.id)
+        .join(User, File.owner_id == User.id)
+        .order_by(FilePermission.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    now = datetime.now(timezone.utc)
+    return {
+        "summary": {
+            "total_files": total_files,
+            "trashed_files": trashed_files,
+            "total_shares": total_shares,
+            "active_shares": active_shares,
+            "revoked_shares": revoked_shares,
+        },
+        "files": [
+            {
+                "id": f.id,
+                "original_name": f.original_name,
+                "file_size_bytes": f.file_size_bytes,
+                "storage_provider": f.storage_provider,
+                "is_encrypted": f.is_encrypted,
+                "is_trashed": f.is_trashed,
+                "owner_email": owner.email,
+                "owner_role": owner.role,
+                "organization_name": org_map.get(f.organization_id) if f.organization_id else None,
+                "created_at": f.created_at.isoformat() if f.created_at else None,
+            }
+            for f, owner in recent_files_rows
+        ],
+        "shares": [
+            {
+                "id": p.id,
+                "file_id": p.file_id,
+                "file_name": f.original_name,
+                "owner_email": owner.email,
+                "shared_with_email": p.shared_with_email,
+                "access_level": p.access_level,
+                "share_scope": getattr(p, "share_scope", "external") or "external",
+                "invitation_status": getattr(p, "invitation_status", "accepted") or "accepted",
+                "is_revoked": bool(p.is_revoked),
+                "is_expired": bool(p.expires_at and now > _to_utc(p.expires_at)),
+                "expires_at": p.expires_at.isoformat() if p.expires_at else None,
+                "created_at": p.created_at.isoformat() if p.created_at else None,
+            }
+            for p, f, owner in recent_share_rows
+        ],
+    }
 
 
 @router.get("/shared/{share_token}")
@@ -635,6 +973,16 @@ def access_shared_file(
     )
 
     owner = db.query(User).filter(User.id == file.owner_id).first()
+    org = (
+        db.query(Organization).filter(Organization.id == file.organization_id).first()
+        if file.organization_id
+        else None
+    )
+    existing_target_user = (
+        db.query(User).filter(func.lower(User.email) == permission.shared_with_email.lower()).first()
+        if permission.shared_with_email
+        else None
+    )
     return {
         "file_name": file.original_name,
         "mime_type": file.mime_type,
@@ -643,8 +991,13 @@ def access_shared_file(
         "is_encrypted": file.is_encrypted,
         "encryption_algorithm": file.encryption_algorithm,
         "access_level": permission.access_level,
+        "share_scope": getattr(permission, "share_scope", "external") or "external",
+        "invitation_status": getattr(permission, "invitation_status", "accepted") or "accepted",
+        "shared_with_email": permission.shared_with_email,
+        "existing_account": existing_target_user is not None,
         "expires_at": permission.expires_at.isoformat() if permission.expires_at else None,
         "shared_by": owner.full_name if owner else "TrustShare User",
+        "organization_name": org.name if org else None,
         "download_url": f"/api/v1/files/shared/{share_token}?download=true"
     }
 
@@ -662,12 +1015,19 @@ def revoke_share_permission(
         raise HTTPException(status_code=404, detail="Share permission not found")
 
     file = db.query(File).filter(File.id == permission.file_id).first()
-    if not file or (file.owner_id != current_user.id and current_user.role.lower() != "admin"):
+    org_authorized = False
+    if file and file.organization_id:
+        pair = get_primary_organization_membership(db, current_user, organization_id=file.organization_id)
+        if pair and pair[0].is_active and pair[1].member_role in ("owner", "manager"):
+            org_authorized = True
+
+    if not file or (file.owner_id != current_user.id and current_user.role.lower() != "admin" and not org_authorized):
         record_event(
             db,
             action="UNAUTHORIZED_ACCESS",
             details=f"Unauthorized attempt to revoke share permission '{permission_id}'",
             user=current_user,
+            organization_id=file.organization_id if file else None,
             file_id=permission.file_id,
             resource=file.original_name if file else permission_id,
             status="DENIED",
@@ -678,12 +1038,14 @@ def revoke_share_permission(
         raise HTTPException(status_code=403, detail="Not authorized to revoke this share link")
 
     permission.is_revoked = True
+    permission.invitation_status = "revoked"
     db.add(permission)
     record_event(
         db,
         action="SHARE_REVOKED",
         details=f"Revoked share link for '{file.original_name}'",
         user=current_user,
+        organization_id=file.organization_id,
         file_id=file.id,
         resource=file.original_name,
         status="SUCCESS",
@@ -798,6 +1160,7 @@ def download_file(
         action="FILE_DOWNLOADED",
         details=f"Downloaded decrypted '{file.original_name}'",
         user=current_user,
+        organization_id=file.organization_id,
         file_id=file.id,
         resource=file.original_name,
         status="SUCCESS",
@@ -851,6 +1214,7 @@ def preview_file(
         action="FILE_ACCESSED",
         details=f"Previewed decrypted '{file.original_name}'",
         user=current_user,
+        organization_id=file.organization_id,
         file_id=file.id,
         resource=file.original_name,
         status="SUCCESS",
@@ -998,7 +1362,17 @@ def update_file(
             file.folder_id = None
             changes.append("moved to Root")
         else:
-            folder = db.query(Folder).filter(Folder.id == file_in.folder_id, Folder.owner_id == current_user.id).first()
+            if file.organization_id:
+                folder = db.query(Folder).filter(
+                    Folder.id == file_in.folder_id,
+                    Folder.organization_id == file.organization_id,
+                ).first()
+            else:
+                folder = db.query(Folder).filter(
+                    Folder.id == file_in.folder_id,
+                    Folder.owner_id == current_user.id,
+                    Folder.organization_id.is_(None),
+                ).first()
             if not folder:
                 raise HTTPException(status_code=404, detail="Destination folder not found")
             file.folder_id = folder.id
@@ -1016,6 +1390,7 @@ def update_file(
         action="PERMISSION_UPDATED",
         details=f"Updated '{file.original_name}': {', '.join(changes) if changes else 'metadata synced'}",
         user=current_user,
+        organization_id=file.organization_id,
         file_id=file.id,
         resource=file.original_name,
         status="SUCCESS",
@@ -1025,7 +1400,7 @@ def update_file(
     )
     db.commit()
     db.refresh(file)
-    delete_cache(f"dashboard_stats:{current_user.id}")
+    _invalidate_dashboard_caches(db, current_user.id, file.organization_id)
 
     return file
 
@@ -1050,6 +1425,7 @@ def delete_file(
             action="FILE_DELETED",
             details=f"Moved file '{file.original_name}' to trash",
             user=current_user,
+            organization_id=file.organization_id,
             file_id=file.id,
             resource=file.original_name,
             status="SUCCESS",
@@ -1058,19 +1434,24 @@ def delete_file(
             commit=False,
         )
         db.commit()
-        delete_cache(f"dashboard_stats:{current_user.id}")
+        _invalidate_dashboard_caches(db, current_user.id, file.organization_id)
         return {"message": f"'{file.original_name}' moved to trash"}
 
     active_storage = _resolve_file_storage(file, storage)
     active_storage.delete_file(file.filename)
-    _release_user_quota(db, current_user.id, file.file_size_bytes, commit=False)
+    if file.organization_id:
+        _release_org_quota(db, file.organization_id, file.file_size_bytes, commit=False)
+    else:
+        _release_user_quota(db, file.owner_id, file.file_size_bytes, commit=False)
 
     deleted_name = file.original_name
+    deleted_org_id = file.organization_id
     record_event(
         db,
         action="FILE_DELETED",
         details=f"Permanently deleted file '{deleted_name}' ({file.file_size_bytes} B freed)",
         user=current_user,
+        organization_id=deleted_org_id,
         file_id=None,
         resource=deleted_name,
         status="SUCCESS",
@@ -1080,7 +1461,7 @@ def delete_file(
     )
     db.delete(file)
     db.commit()
-    delete_cache(f"dashboard_stats:{current_user.id}")
+    _invalidate_dashboard_caches(db, current_user.id, deleted_org_id)
 
     return {"message": f"'{deleted_name}' permanently deleted and storage quota freed"}
 
@@ -1106,6 +1487,8 @@ def list_file_shares(
             id=p.id,
             file_id=p.file_id,
             access_level=p.access_level,
+            share_scope=getattr(p, "share_scope", "external") or "external",
+            invitation_status=getattr(p, "invitation_status", "accepted") or "accepted",
             share_token=p.share_token,
             share_url=f"{base_url}/api/v1/files/shared/{p.share_token}",
             shared_with_email=p.shared_with_email,
@@ -1210,6 +1593,8 @@ def update_share_permission(
         id=permission.id,
         file_id=permission.file_id,
         access_level=permission.access_level,
+        share_scope=getattr(permission, "share_scope", "external") or "external",
+        invitation_status=getattr(permission, "invitation_status", "accepted") or "accepted",
         share_token=permission.share_token,
         share_url=f"{base_url}/api/v1/files/shared/{permission.share_token}",
         shared_with_email=permission.shared_with_email,
@@ -1227,7 +1612,7 @@ def share_file(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_not_guest)
 ):
-    """Generate a secure, expiring share link token (optionally targeted to a user email)."""
+    """Generate a secure, expiring share link token (internal team or external invitation)."""
     file, _ = _get_authorized_file_or_404(db, file_id, current_user, require_owner=True, request=request)
 
     normalized_access = (share_in.access_level or "viewer").lower().strip()
@@ -1237,9 +1622,28 @@ def share_file(
     target_email = share_in.shared_with_email.lower().strip() if share_in.shared_with_email else None
     target_user_id = None
     if target_email:
-        target_user = db.query(User).filter(User.email == target_email).first()
+        target_user = db.query(User).filter(func.lower(User.email) == target_email).first()
         if target_user:
             target_user_id = target_user.id
+
+    requested_scope = (getattr(share_in, "share_scope", None) or "").strip().lower()
+    if requested_scope in ("internal", "external", "link"):
+        resolved_scope = requested_scope
+    elif file.organization_id and target_email:
+        org_member_match = (
+            db.query(OrganizationMember)
+            .filter(
+                OrganizationMember.organization_id == file.organization_id,
+                func.lower(OrganizationMember.invited_email) == target_email,
+                OrganizationMember.status == "active",
+            )
+            .first()
+        )
+        resolved_scope = "internal" if org_member_match else "external"
+    elif target_email:
+        resolved_scope = "external"
+    else:
+        resolved_scope = "link"
 
     share_token = uuid.uuid4().hex
     expires_at = None
@@ -1251,7 +1655,10 @@ def share_file(
         shared_with_user_id=target_user_id,
         shared_with_email=target_email,
         created_by_user_id=current_user.id,
+        organization_id=file.organization_id,
         access_level=normalized_access,
+        share_scope=resolved_scope,
+        invitation_status="pending" if target_email else "accepted",
         share_token=share_token,
         expires_at=expires_at,
         is_revoked=False,
@@ -1262,8 +1669,9 @@ def share_file(
     record_event(
         db,
         action="FILE_SHARED",
-        details=f"Shared '{file.original_name}' ({normalized_access}{target_desc})",
+        details=f"Shared '{file.original_name}' ({resolved_scope}, {normalized_access}{target_desc})",
         user=current_user,
+        organization_id=file.organization_id,
         file_id=file.id,
         resource=file.original_name,
         status="SUCCESS",
@@ -1273,7 +1681,7 @@ def share_file(
     )
     db.commit()
     db.refresh(permission)
-    delete_cache(f"dashboard_stats:{current_user.id}")
+    _invalidate_dashboard_caches(db, current_user.id, file.organization_id)
 
     from app.services.audit_service import extract_request_meta
     from app.services.detection_service import evaluate_event_trigger

@@ -11,7 +11,8 @@ class User(Base):
     email = Column(String(255), unique=True, index=True, nullable=False)
     full_name = Column(String(255), nullable=False)
     hashed_password = Column(String(255), nullable=True)
-    role = Column(String(50), default="User", nullable=False)  # Admin | User | Guest
+    role = Column(String(50), default="User", nullable=False)  # Admin | Organization | User | Guest | External
+    account_type = Column(String(32), default="individual", server_default="individual", nullable=False, index=True)  # individual | organization | external | admin
     google_sub = Column(String(255), unique=True, index=True, nullable=True)
     auth_provider = Column(String(20), default="local", server_default="local", nullable=False)  # local | google | both
 
@@ -37,3 +38,5 @@ class User(Base):
     files = relationship("File", back_populates="owner", cascade="all, delete-orphan")
     folders = relationship("Folder", back_populates="owner", cascade="all, delete-orphan")
     audit_logs = relationship("AuditLog", back_populates="user")
+    owned_organizations = relationship("Organization", foreign_keys="Organization.owner_user_id", back_populates="owner")
+    organization_memberships = relationship("OrganizationMember", foreign_keys="OrganizationMember.user_id", back_populates="user", cascade="all, delete-orphan")

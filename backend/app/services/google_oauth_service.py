@@ -219,3 +219,85 @@ def verify_google_id_token(
         "email_verified": True,
         "iss": issuer,
     }
+
+
+def issue_google_onboarding_token(*, google_claims: Dict[str, Any]) -> str:
+    """Issues a short-lived single-use signed token carrying verified Google identity claims for account onboarding."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "typ": "google_onboarding",
+        "jti": uuid.uuid4().hex,
+        "sub": google_claims["sub"],
+        "email": google_claims["email"],
+        "name": google_claims["name"],
+        "email_verified": True,
+        "iat": int(now.timestamp()),
+        "exp": now + timedelta(minutes=10),
+    }
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+
+def verify_google_onboarding_token(
+    *,
+    db: Session,
+    onboarding_token: str,
+) -> Dict[str, Any]:
+    """Validates a signed Google onboarding token and ensures it has not expired or already been redeemed."""
+    try:
+        claims = jwt.decode(
+            onboarding_token,
+            settings.SECRET_KEY,
+            algorithms=[settings.ALGORITHM],
+        )
+    except JWTError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google onboarding session expired or invalid. Please sign in with Google again.",
+        ) from exc
+
+    if claims.get("typ") != "google_onboarding" or claims.get("email_verified") is not True:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid Google onboarding token claims.",
+        )
+
+    jti = (claims.get("jti") or "").strip()
+    google_sub = (claims.get("sub") or "").strip()
+    email = (claims.get("email") or "").strip().lower()
+    if not jti or not google_sub or not email or "@" not in email:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google onboarding token is incomplete.",
+        )
+
+    if db.query(RevokedToken).filter(RevokedToken.jti == jti).first():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="This Google onboarding session was already completed. Please sign in directly.",
+        )
+
+    display_name = (claims.get("name") or "").strip()
+    if len(display_name) < 2:
+        display_name = email.split("@", 1)[0][:80]
+
+    return {
+        "jti": jti,
+        "sub": google_sub,
+        "email": email,
+        "name": display_name,
+        "email_verified": True,
+    }
+
+
+def consume_google_onboarding_token(
+    *,
+    db: Session,
+    jti: str,
+    user_id: Optional[str] = None,
+    commit: bool = False,
+) -> None:
+    """Marks a single-use Google onboarding JTI as consumed so it cannot be replayed."""
+    if not db.query(RevokedToken).filter(RevokedToken.jti == jti).first():
+        db.add(RevokedToken(jti=jti, user_id=user_id))
+        if commit:
+            db.commit()

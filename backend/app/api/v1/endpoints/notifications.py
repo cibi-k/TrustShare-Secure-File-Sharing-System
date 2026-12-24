@@ -108,3 +108,46 @@ def get_admin_security_notifications(
         page=page,
         page_size=page_size,
     )
+
+
+@router.get("/admin/email-logs")
+def get_admin_email_delivery_logs(
+    status_filter: Optional[str] = Query(None, alias="status", max_length=32),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_admin),
+):
+    """Admin-only endpoint: Inspect transactional Resend email delivery statuses and history."""
+    from sqlalchemy import func
+    from app.models.email_log import EmailDeliveryLog
+
+    grouped = (
+        db.query(EmailDeliveryLog.status, func.count(EmailDeliveryLog.id))
+        .group_by(EmailDeliveryLog.status)
+        .all()
+    )
+    status_counts = {st: cnt for st, cnt in grouped}
+
+    query = db.query(EmailDeliveryLog)
+    if status_filter and status_filter.strip():
+        query = query.filter(EmailDeliveryLog.status == status_filter.strip().upper())
+
+    rows = query.order_by(EmailDeliveryLog.created_at.desc()).limit(limit).all()
+    return {
+        "posture": get_notification_delivery_status(),
+        "status_counts": status_counts,
+        "items": [
+            {
+                "id": r.id,
+                "recipient_email": r.recipient_email,
+                "email_type": r.email_type,
+                "subject": r.subject,
+                "provider": r.provider,
+                "status": r.status,
+                "provider_message_id": r.provider_message_id,
+                "error_message": r.error_message,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ],
+    }

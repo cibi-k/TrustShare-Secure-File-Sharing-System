@@ -8,6 +8,7 @@ class AuditLog(Base):
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="SET NULL"), index=True, nullable=True)
     username = Column(String(255), index=True, nullable=True)
     file_id = Column(String(36), ForeignKey("files.id", ondelete="SET NULL"), nullable=True)
 

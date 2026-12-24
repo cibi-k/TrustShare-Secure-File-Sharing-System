@@ -15,15 +15,21 @@ import {
   PieChart,
   ShieldAlert,
   Settings,
+  Building2,
   X,
 } from 'lucide-react';
 import { ProgressBar } from '../ui/ProgressBar';
+import { isExternalRole } from '../../utils/seo';
 
 const SidebarPanel = ({
   currentTab,
   workspaceItems,
+  orgItems,
   adminItems,
   storageStats,
+  user,
+  workspaceMode,
+  onSwitchWorkspace,
   onSelect,
   onCloseMobile,
   isMobileDrawer = false,
@@ -58,7 +64,7 @@ const SidebarPanel = ({
       }, 210);
       return () => clearTimeout(t);
     }
-  }, [currentTab, adminItems.length, isMobileDrawer]);
+  }, [currentTab, orgItems.length, adminItems.length, isMobileDrawer]);
 
   const formatBytes = (bytes) => {
     if (!bytes || bytes === 0) return '0 B';
@@ -121,7 +127,13 @@ const SidebarPanel = ({
               TrustShare
             </span>
             <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#15803D]">
-              Vault Workspace
+              {workspaceMode === 'organization' && user?.organization?.name
+                ? user.organization.name
+                : isExternalRole(user)
+                  ? 'External Collaborator'
+                  : user?.role === 'Admin'
+                    ? 'Admin Console'
+                    : 'Vault Workspace'}
             </span>
           </div>
         </div>
@@ -136,6 +148,32 @@ const SidebarPanel = ({
           </button>
         )}
       </div>
+
+      {/* Workspace Mode Switcher when Individual belongs to an Organization */}
+      {user?.organization && user?.role !== 'Organization' && user?.role !== 'Admin' && (
+        <div className="px-3 pt-3">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F7F8FA] border border-[#E5E7EB]">
+            <button
+              type="button"
+              onClick={() => onSwitchWorkspace('personal')}
+              className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors ${
+                workspaceMode === 'personal' ? 'bg-white text-[#166534] shadow-sm' : 'text-[#344256]'
+              }`}
+            >
+              Personal
+            </button>
+            <button
+              type="button"
+              onClick={() => onSwitchWorkspace('organization')}
+              className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold truncate transition-colors ${
+                workspaceMode === 'organization' ? 'bg-white text-[#166534] shadow-sm' : 'text-[#344256]'
+              }`}
+            >
+              Org Team
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Primary & Governance Navigation with Shared-Element Liquid Pill */}
       <nav
@@ -159,10 +197,19 @@ const SidebarPanel = ({
 
         <div className="space-y-1 z-10">
           <p className="px-3.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#344256]/60">
-            Workspace
+            {workspaceMode === 'organization' ? 'Organization Vault' : 'Workspace'}
           </p>
           {workspaceItems.map(renderButton)}
         </div>
+
+        {orgItems.length > 0 && (
+          <div className="mt-5 pt-4 border-t border-[#166534]/10 space-y-1 z-10">
+            <p className="px-3.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+              Team &amp; Organization
+            </p>
+            {orgItems.map(renderButton)}
+          </div>
+        )}
 
         {adminItems.length > 0 && (
           <div className="mt-5 pt-4 border-t border-[#166534]/10 space-y-1 z-10">
@@ -174,23 +221,25 @@ const SidebarPanel = ({
         )}
       </nav>
 
-      {/* Smoked Deep-Green Storage Footer */}
-      <div className="glass-smoked p-4 m-3 rounded-2xl text-white shrink-0">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#DCFCE7]">
-            <HardDrive className="w-3.5 h-3.5 text-[#22C55E]" aria-hidden="true" />
-            <span>Vault Quota</span>
+      {/* Smoked Deep-Green Storage Footer (omitted for invitation-only External users with 0 personal quota) */}
+      {!isExternalRole(user) && (
+        <div className="glass-smoked p-4 m-3 rounded-2xl text-white shrink-0">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#DCFCE7]">
+              <HardDrive className="w-3.5 h-3.5 text-[#22C55E]" aria-hidden="true" />
+              <span>{workspaceMode === 'organization' ? 'Org Quota' : 'Vault Quota'}</span>
+            </div>
+            <span className="font-mono text-[10px] text-[#DCFCE7]/80">
+              {(storageStats?.used_percentage || 0).toFixed(1)}%
+            </span>
           </div>
-          <span className="font-mono text-[10px] text-[#DCFCE7]/80">
-            {(storageStats?.used_percentage || 0).toFixed(1)}%
-          </span>
+          <ProgressBar progress={storageStats?.used_percentage || 0} />
+          <div className="flex justify-between items-center text-[11px] text-[#DCFCE7]/75 mt-2 font-mono">
+            <span>{formatBytes(storageStats?.used_bytes)}</span>
+            <span>{formatBytes(storageStats?.quota_bytes || 1073741824)}</span>
+          </div>
         </div>
-        <ProgressBar progress={storageStats?.used_percentage || 0} />
-        <div className="flex justify-between items-center text-[11px] text-[#DCFCE7]/75 mt-2 font-mono">
-          <span>{formatBytes(storageStats?.used_bytes)}</span>
-          <span>{formatBytes(storageStats?.quota_bytes || 1073741824)}</span>
-        </div>
-      </div>
+      )}
     </div>
   );
 };
@@ -201,40 +250,75 @@ export const Sidebar = ({
   storageStats,
   unreadNotifications = 0,
   userRole = 'User',
+  user,
+  workspaceMode = 'personal',
+  onSwitchWorkspace = () => {},
   mobileOpen = false,
   onCloseMobile = () => {},
 }) => {
-  const workspaceItems = [
-    { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
-    { id: 'files', label: 'My Files', icon: FolderKanban },
-    { id: 'folders', label: 'Folders', icon: FolderLock },
-    {
-      id: 'shared-with-me',
-      label: 'Shared With Me',
-      icon: Users,
-      badge: storageStats?.shared_with_me_count || 0,
-    },
-    { id: 'shared-by-me', label: 'Shared By Me', icon: ShieldCheck },
-    { id: 'starred', label: 'Starred', icon: Star },
-    { id: 'trash', label: 'Trash', icon: Trash2 },
-    { id: 'activities', label: 'Activity', icon: Activity },
-    {
-      id: 'notifications',
-      label: 'Notifications',
-      icon: Bell,
-      badge: unreadNotifications || 0,
-    },
-    { id: 'settings', label: 'Settings', icon: Settings },
-  ];
+  const isExternal = isExternalRole(user || { role: userRole });
+  const isOrgMode = workspaceMode === 'organization' && Boolean(user?.organization);
+  const orgRole = user?.organization?.member_role || 'member';
+
+  const workspaceItems = isExternal
+    ? [
+        { id: 'dashboard', label: 'External Overview', icon: LayoutDashboard },
+        {
+          id: 'shared-with-me',
+          label: 'Shared With Me',
+          icon: Users,
+          badge: storageStats?.shared_with_me_count || 0,
+        },
+        { id: 'activities', label: 'Activity', icon: Activity },
+        {
+          id: 'notifications',
+          label: 'Notifications',
+          icon: Bell,
+          badge: unreadNotifications || 0,
+        },
+        { id: 'settings', label: 'Settings', icon: Settings },
+      ]
+    : [
+        { id: 'dashboard', label: isOrgMode ? 'Org Overview' : 'Overview', icon: LayoutDashboard },
+        { id: 'files', label: isOrgMode ? 'Org Files' : 'My Files', icon: FolderKanban },
+        { id: 'folders', label: isOrgMode ? 'Org Folders' : 'Folders', icon: FolderLock },
+        {
+          id: 'shared-with-me',
+          label: 'Shared With Me',
+          icon: Users,
+          badge: storageStats?.shared_with_me_count || 0,
+        },
+        { id: 'shared-by-me', label: isOrgMode ? 'Org Shares' : 'Shared By Me', icon: ShieldCheck },
+        { id: 'starred', label: 'Starred', icon: Star },
+        { id: 'trash', label: 'Trash', icon: Trash2 },
+        { id: 'activities', label: 'My Activity', icon: Activity },
+        {
+          id: 'notifications',
+          label: 'Notifications',
+          icon: Bell,
+          badge: unreadNotifications || 0,
+        },
+        { id: 'settings', label: 'Account Settings', icon: Settings },
+      ];
+
+  const orgItems = isOrgMode
+    ? [
+        { id: 'org-members', label: 'Team Members', icon: Users },
+        ...(orgRole === 'owner' || orgRole === 'manager'
+          ? [{ id: 'org-activity', label: 'Org Activity', icon: ClipboardList }]
+          : []),
+        { id: 'org-settings', label: 'Organization', icon: Building2 },
+      ]
+    : [];
 
   const adminItems =
     userRole === 'Admin'
       ? [
+          { id: 'admin', label: 'Platform Governance', icon: ShieldCheck },
           { id: 'audit-logs', label: 'Audit Logs', icon: ClipboardList },
           { id: 'reports', label: 'Reports', icon: FileBarChart2 },
           { id: 'storage-analytics', label: 'Analytics', icon: PieChart },
           { id: 'security-monitoring', label: 'Security Center', icon: ShieldAlert },
-          { id: 'admin', label: 'User Governance', icon: ShieldCheck },
         ]
       : [];
 
@@ -258,8 +342,12 @@ export const Sidebar = ({
         <SidebarPanel
           currentTab={currentTab}
           workspaceItems={workspaceItems}
+          orgItems={orgItems}
           adminItems={adminItems}
           storageStats={storageStats}
+          user={user}
+          workspaceMode={workspaceMode}
+          onSwitchWorkspace={onSwitchWorkspace}
           onSelect={handleSelect}
           onCloseMobile={onCloseMobile}
         />
@@ -275,8 +363,12 @@ export const Sidebar = ({
             <SidebarPanel
               currentTab={currentTab}
               workspaceItems={workspaceItems}
+              orgItems={orgItems}
               adminItems={adminItems}
               storageStats={storageStats}
+              user={user}
+              workspaceMode={workspaceMode}
+              onSwitchWorkspace={onSwitchWorkspace}
               onSelect={handleSelect}
               onCloseMobile={onCloseMobile}
               isMobileDrawer

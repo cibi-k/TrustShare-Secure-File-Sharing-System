@@ -9,6 +9,7 @@ class File(Base):
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     owner_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     folder_id = Column(String(36), ForeignKey("folders.id", ondelete="SET NULL"), nullable=True)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="SET NULL"), index=True, nullable=True)
     
     filename = Column(String(255), nullable=False)          # Unique physical filename on disk
     original_name = Column(String(255), nullable=False)     # Original uploaded file name

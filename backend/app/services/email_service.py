@@ -556,3 +556,43 @@ def send_security_alert_email(
         html_body=html_body,
         text_body=text_body,
     )
+
+
+def send_org_invitation_email(
+    db: Session,
+    *,
+    recipient_email: str,
+    recipient_user: Optional[User],
+    organization_name: str,
+    inviter_name: str,
+    member_role: str,
+    invite_token: str,
+    expires_at: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    if recipient_user is not None and not recipient_user.email_notifications_enabled:
+        return {"sent": False, "status": "OPTED_OUT", "provider": "resend"}
+
+    invite_url = f"{settings.resolved_app_url}/?org_invite={quote(invite_token, safe='')}"
+    expiry_text = _to_utc(expires_at).strftime("%Y-%m-%d %H:%M UTC") if expires_at else "7 days"
+    html_body, text_body = _render_trustshare_layout(
+        badge_text="Organization Workspace Invite",
+        heading=f"Join {organization_name} on TrustShare",
+        intro=f"{inviter_name} invited you to collaborate in the '{organization_name}' organization workspace with {member_role} access.",
+        cta_label="Accept Organization Invitation",
+        cta_url=invite_url,
+        meta_rows=[
+            ("Organization", organization_name),
+            ("Access Level", member_role.capitalize()),
+            ("Invited by", inviter_name),
+            ("Expires", expiry_text),
+        ],
+    )
+    return send_transactional_email(
+        db,
+        recipient_email=recipient_email,
+        recipient_user_id=recipient_user.id if recipient_user else None,
+        email_type="ORGANIZATION_INVITATION",
+        subject=f"TrustShare: Invitation to join {organization_name}",
+        html_body=html_body,
+        text_body=text_body,
+    )

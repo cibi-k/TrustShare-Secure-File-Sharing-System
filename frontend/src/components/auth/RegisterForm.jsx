@@ -1,15 +1,33 @@
 import React, { useState, useRef } from 'react';
-import { Mail, Lock, User, ArrowLeft, FolderLock, Eye, EyeOff } from 'lucide-react';
+import {
+  Mail,
+  Lock,
+  User,
+  Building2,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+} from 'lucide-react';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 
-export const RegisterForm = ({ onRegister, onSwitchToLogin, onBackToLanding }) => {
+export const RegisterForm = ({
+  mode = 'individual', // 'individual' | 'organization'
+  onRegister,
+  onSwitchToLogin,
+  onSwitchMode,
+  onBackToPortalSelect,
+}) => {
+  const isOrg = mode === 'organization';
+
   const [fullName, setFullName] = useState('');
+  const [organizationName, setOrganizationName] = useState('');
+  const [businessEmail, setBusinessEmail] = useState('');
+  const [orgDescription, setOrgDescription] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState('User');
   const [touched, setTouched] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -28,8 +46,13 @@ export const RegisterForm = ({ onRegister, onSwitchToLogin, onBackToLanding }) =
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setTouched({ fullName: true, email: true, password: true, confirmPassword: true });
+    setTouched({ fullName: true, organizationName: true, email: true, password: true, confirmPassword: true });
 
+    if (isOrg && organizationName.trim().length < 2) {
+      setError('Organization name must be at least 2 characters.');
+      setTimeout(() => errorBannerRef.current?.focus(), 20);
+      return;
+    }
     if (!fullName.trim() || !email.trim()) {
       setError('Full name and email address are required.');
       setTimeout(() => errorBannerRef.current?.focus(), 20);
@@ -48,7 +71,15 @@ export const RegisterForm = ({ onRegister, onSwitchToLogin, onBackToLanding }) =
 
     setLoading(true);
     try {
-      await onRegister(fullName.trim(), email.trim(), password, role);
+      await onRegister({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        password,
+        accountType: isOrg ? 'organization' : 'individual',
+        organizationName: isOrg ? organizationName.trim() : undefined,
+        businessEmail: isOrg ? (businessEmail.trim() || email.trim()) : undefined,
+        organizationDescription: isOrg ? orgDescription.trim() || undefined : undefined,
+      });
     } catch (err) {
       setError(err.response?.data?.detail || 'Registration failed. Please check your details.');
       setTimeout(() => errorBannerRef.current?.focus(), 20);
@@ -57,36 +88,64 @@ export const RegisterForm = ({ onRegister, onSwitchToLogin, onBackToLanding }) =
     }
   };
 
-  const roles = [
-    { id: 'User', label: 'User', desc: 'Upload, manage, preview, and share encrypted files' },
-    { id: 'Guest', label: 'Guest', desc: 'Read-only access to shared workspace files' },
-  ];
-
   return (
     <div className="w-full bg-white rounded-2xl p-6 sm:p-8 border border-[#E5E7EB]/90 shadow-[0_14px_40px_-16px_rgba(11,36,24,0.12)]">
-      {onBackToLanding && (
+      {onBackToPortalSelect && (
         <button
           type="button"
-          onClick={onBackToLanding}
+          onClick={onBackToPortalSelect}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-[#344256] hover:text-[#166534] mb-5 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          Back to overview
+          Back to account options
         </button>
       )}
 
-      <div className="mb-6">
-        <div className="lg:hidden inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-[11px] font-semibold mb-3">
-          <FolderLock className="w-3.5 h-3.5" aria-hidden="true" />
-          TrustShare Workspace
+      <div className="mb-5">
+        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-[11px] font-semibold mb-3">
+          {isOrg ? (
+            <>
+              <Building2 className="w-3.5 h-3.5" aria-hidden="true" /> Organization Onboarding
+            </>
+          ) : (
+            <>
+              <User className="w-3.5 h-3.5" aria-hidden="true" /> Individual User Registration
+            </>
+          )}
         </div>
         <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#101722]">
-          Create your account
+          {isOrg ? 'Register Organization' : 'Create Individual Account'}
         </h1>
         <p className="text-sm text-[#344256] mt-1.5">
-          Provision a role-scoped TrustShare workspace
+          {isOrg
+            ? 'Provision a company workspace with shared folders, member roles, and external sharing.'
+            : 'Provision your personal encrypted TrustShare file vault.'}
         </p>
       </div>
+
+      {/* Mode toggle between Individual and Organization */}
+      {onSwitchMode && (
+        <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#F7F8FA] border border-[#E5E7EB] mb-5">
+          <button
+            type="button"
+            onClick={() => onSwitchMode('individual')}
+            className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
+              !isOrg ? 'bg-white text-[#166534] shadow-sm border border-[#15803D]/25' : 'text-[#344256] hover:text-[#101722]'
+            }`}
+          >
+            Individual User
+          </button>
+          <button
+            type="button"
+            onClick={() => onSwitchMode('organization')}
+            className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
+              isOrg ? 'bg-white text-[#166534] shadow-sm border border-[#15803D]/25' : 'text-[#344256] hover:text-[#101722]'
+            }`}
+          >
+            Organization
+          </button>
+        </div>
+      )}
 
       {error && (
         <div
@@ -100,8 +159,32 @@ export const RegisterForm = ({ onRegister, onSwitchToLogin, onBackToLanding }) =
       )}
 
       <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+        {isOrg && (
+          <>
+            <Input
+              label="Organization name"
+              type="text"
+              name="organizationName"
+              icon={Building2}
+              placeholder="Acme Security Pvt Ltd"
+              value={organizationName}
+              onChange={(e) => setOrganizationName(e.target.value)}
+              required
+            />
+            <Input
+              label="Business email"
+              type="email"
+              name="businessEmail"
+              icon={Mail}
+              placeholder="security@acme.com"
+              value={businessEmail}
+              onChange={(e) => setBusinessEmail(e.target.value)}
+            />
+          </>
+        )}
+
         <Input
-          label="Full name"
+          label={isOrg ? 'Owner full name' : 'Full name'}
           type="text"
           name="fullName"
           icon={User}
@@ -114,11 +197,11 @@ export const RegisterForm = ({ onRegister, onSwitchToLogin, onBackToLanding }) =
         />
 
         <Input
-          label="Work email"
+          label={isOrg ? 'Owner login email' : 'Email address'}
           type="email"
           name="email"
           icon={Mail}
-          placeholder="name@company.com"
+          placeholder={isOrg ? 'owner@acme.com' : 'alex@example.com'}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           autoComplete="username"
@@ -127,6 +210,17 @@ export const RegisterForm = ({ onRegister, onSwitchToLogin, onBackToLanding }) =
           enterKeyHint="next"
           required
         />
+
+        {isOrg && (
+          <Input
+            label="Workspace description (optional)"
+            type="text"
+            name="orgDescription"
+            placeholder="Engineering and compliance file hub"
+            value={orgDescription}
+            onChange={(e) => setOrgDescription(e.target.value)}
+          />
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="relative">
@@ -170,32 +264,6 @@ export const RegisterForm = ({ onRegister, onSwitchToLogin, onBackToLanding }) =
           />
         </div>
 
-        <fieldset className="pt-1">
-          <legend className="block text-xs font-semibold text-[#172235] mb-1.5">
-            Account role
-          </legend>
-          <div className="grid grid-cols-2 gap-2">
-            {roles.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                aria-pressed={role === r.id}
-                onClick={() => setRole(r.id)}
-                className={`py-2.5 px-2 text-xs font-medium rounded-xl border transition-all duration-150 ${
-                  role === r.id
-                    ? 'bg-[#DCFCE7] text-[#166534] border-[#15803D] font-semibold'
-                    : 'bg-white/80 text-[#344256] border-[#E5E7EB] hover:bg-[#DCFCE7]/40'
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-          <p className="text-[11px] text-[#344256]/80 mt-1.5">
-            {roles.find((r) => r.id === role)?.desc}
-          </p>
-        </fieldset>
-
         <Button
           type="submit"
           variant="primary"
@@ -203,7 +271,7 @@ export const RegisterForm = ({ onRegister, onSwitchToLogin, onBackToLanding }) =
           isLoading={loading}
           className="w-full mt-2"
         >
-          Create Account
+          {isOrg ? 'Create Organization Workspace' : 'Create Individual Account'}
         </Button>
       </form>
 

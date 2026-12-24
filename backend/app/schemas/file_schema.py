@@ -7,6 +7,7 @@ class FileResponse(BaseModel):
     id: str
     owner_id: str
     folder_id: Optional[str] = None
+    organization_id: Optional[str] = None
     filename: str
     original_name: str
     mime_type: str
@@ -35,6 +36,7 @@ class FileShareRequest(BaseModel):
     access_level: str = "viewer"  # "viewer" | "editor"
     expires_in_hours: Optional[int] = Field(default=72, ge=1, le=8760)
     shared_with_email: Optional[EmailStr] = None
+    share_scope: Optional[str] = Field(default=None, max_length=20)  # internal | external | link
 
 
 class FilePermissionUpdate(BaseModel):
@@ -57,6 +59,8 @@ class FilePermissionSummary(BaseModel):
     id: str
     file_id: str
     access_level: str
+    share_scope: str = "external"
+    invitation_status: str = "accepted"
     share_token: str
     share_url: str
     shared_with_email: Optional[str] = None
@@ -69,9 +73,15 @@ class SharedWithMeItem(BaseModel):
     permission_id: str
     share_token: str
     access_level: str
+    share_scope: str = "external"
+    invitation_status: str = "accepted"
+    status_label: str = "active"
+    is_revoked: bool = False
+    is_expired: bool = False
     expires_at: Optional[datetime] = None
     shared_by_name: str
     shared_by_email: str
+    organization_name: Optional[str] = None
     file: FileResponse
 
 
@@ -80,6 +90,8 @@ class SharedByMeItem(BaseModel):
     share_token: str
     share_url: str
     access_level: str
+    share_scope: str = "external"
+    invitation_status: str = "accepted"
     shared_with_email: Optional[str] = None
     expires_at: Optional[datetime] = None
     is_revoked: bool
