@@ -6,7 +6,14 @@ import { Button } from '../ui/Button';
 import { Badge } from '../ui/ProgressBar';
 import { SkeletonCard } from '../ui/SkeletonCard';
 
-export const SharedByMeView = ({ onToast, onOpenDetails, isReadOnly = false, headingId }) => {
+export const SharedByMeView = ({
+  onToast,
+  onOpenDetails,
+  isReadOnly = false,
+  workspaceMode = 'personal',
+  organizationId = null,
+  headingId,
+}) => {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -18,7 +25,11 @@ export const SharedByMeView = ({ onToast, onOpenDetails, isReadOnly = false, hea
     setLoading(true);
     try {
       const res = await api.get('/files/shared-by-me', {
-        params: { include_inactive: !onlyActive },
+        params: {
+          include_inactive: !onlyActive,
+          workspace: workspaceMode,
+          organization_id: workspaceMode === 'organization' ? organizationId || undefined : undefined,
+        },
       });
       setItems(res.data || []);
     } catch (err) {
@@ -30,7 +41,7 @@ export const SharedByMeView = ({ onToast, onOpenDetails, isReadOnly = false, hea
 
   useEffect(() => {
     loadShares();
-  }, [onlyActive]);
+  }, [onlyActive, workspaceMode, organizationId]);
 
   const copyShareUrl = (item) => {
     const publicUrl = `${window.location.origin}/?share=${item.share_token}`;

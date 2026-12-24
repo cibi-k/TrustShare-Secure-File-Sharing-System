@@ -9,6 +9,9 @@ export const TAB_TO_PATH = {
   activities: '/activity',
   notifications: '/notifications',
   settings: '/settings',
+  'org-members': '/organization/members',
+  'org-activity': '/organization/activity',
+  'org-settings': '/organization/settings',
   'audit-logs': '/audit-logs',
   reports: '/reports',
   'storage-analytics': '/analytics',
@@ -19,7 +22,11 @@ export const TAB_TO_PATH = {
 export const AUTH_TO_PATH = {
   landing: '/overview',
   login: '/',
-  register: '/register',
+  'login-admin': '/login/admin',
+  'register-select': '/register',
+  register: '/register/individual',
+  'register-organization': '/register/organization',
+  'google-onboarding': '/google-onboarding',
   'forgot-password': '/forgot-password',
   'reset-password': '/reset-password',
   'verify-email': '/verify-email',
@@ -33,10 +40,43 @@ export const ADMIN_ONLY_TABS = new Set([
   'admin',
 ]);
 
+export const ORG_ONLY_TABS = new Set([
+  'org-members',
+  'org-activity',
+  'org-settings',
+]);
+
+export function getAccountCategory(user) {
+  if (!user) return 'individual';
+  const r = (user.role || '').toLowerCase();
+  if (r === 'admin') return 'admin';
+  if (r === 'guest' || r === 'external') return 'external';
+  if (r === 'organization' || user.account_type === 'organization') return 'organization';
+  return 'individual';
+}
+
+export function isExternalRole(user) {
+  if (!user) return false;
+  const r = (user.role || '').toLowerCase();
+  return r === 'guest' || r === 'external' || user.account_type === 'external';
+}
+
 export function parseUrlPath(pathname = '/') {
   const clean = pathname.replace(/\/+$/, '') || '/';
-  if (clean === '/' || clean === '/login') return { authView: 'login', tab: 'dashboard' };
-  if (clean === '/register') return { authView: 'register', tab: 'dashboard' };
+  if (
+    clean === '/' ||
+    clean === '/login' ||
+    clean === '/login/individual' ||
+    clean === '/login/organization' ||
+    clean === '/login/external'
+  ) {
+    return { authView: 'login', tab: 'dashboard' };
+  }
+  if (clean === '/login/admin') return { authView: 'login-admin', tab: 'dashboard' };
+  if (clean === '/register') return { authView: 'register-select', tab: 'dashboard' };
+  if (clean === '/register/individual') return { authView: 'register', tab: 'dashboard' };
+  if (clean === '/register/organization') return { authView: 'register-organization', tab: 'dashboard' };
+  if (clean === '/google-onboarding') return { authView: 'google-onboarding', tab: 'dashboard' };
   if (clean === '/forgot-password') return { authView: 'forgot-password', tab: 'dashboard' };
   if (clean === '/reset-password') return { authView: 'reset-password', tab: 'dashboard' };
   if (clean === '/verify-email') return { authView: 'verify-email', tab: 'dashboard' };
@@ -44,7 +84,6 @@ export function parseUrlPath(pathname = '/') {
 
   for (const [tabId, path] of Object.entries(TAB_TO_PATH)) {
     if (path === clean) {
-      // Unauthenticated protected workspace URLs present Login immediately and restore target tab post-login
       return { authView: 'login', tab: tabId, isUnknown: false };
     }
   }
@@ -99,6 +138,61 @@ export const TAB_METADATA = {
     title: 'Sign In | TrustShare',
     description: 'Authenticate to your encrypted TrustShare workspace.',
     isPrivate: false,
+  },
+  'portal-select': {
+    title: 'TrustShare | Select Workspace Portal',
+    description: 'Choose Individual User, Organization, External User, or Admin access for TrustShare.',
+    isPrivate: false,
+  },
+  'login-individual': {
+    title: 'Individual User Login | TrustShare',
+    description: 'Sign in to your personal encrypted TrustShare file vault.',
+    isPrivate: false,
+  },
+  'login-organization': {
+    title: 'Organization Login | TrustShare',
+    description: 'Sign in to your company workspace and team collaboration hub.',
+    isPrivate: false,
+  },
+  'login-external': {
+    title: 'External User Login | TrustShare',
+    description: 'Access files shared with you through verified invitations.',
+    isPrivate: false,
+  },
+  'login-admin': {
+    title: 'Administrator Console Login | TrustShare',
+    description: 'Restricted TrustShare platform governance authentication.',
+    isPrivate: true,
+  },
+  'register-select': {
+    title: 'Sign Up | TrustShare',
+    description: 'Choose Individual User or Organization workspace setup on TrustShare.',
+    isPrivate: false,
+  },
+  'register-organization': {
+    title: 'Register Organization | TrustShare',
+    description: 'Create an enterprise Organization workspace on TrustShare.',
+    isPrivate: false,
+  },
+  'google-onboarding': {
+    title: 'Complete Google Setup | TrustShare',
+    description: 'Select Individual User or Organization onboarding for your Google account.',
+    isPrivate: true,
+  },
+  'org-members': {
+    title: 'Team Members | TrustShare Organization',
+    description: 'Manage organization collaborators, invitations, and access levels.',
+    isPrivate: true,
+  },
+  'org-activity': {
+    title: 'Organization Activity | TrustShare Organization',
+    description: 'Inspect scoped organization workspace events and file sharing activity.',
+    isPrivate: true,
+  },
+  'org-settings': {
+    title: 'Organization Settings | TrustShare Organization',
+    description: 'Manage organization profile, business email, and storage quota.',
+    isPrivate: true,
   },
   register: {
     title: 'Create Account | TrustShare',

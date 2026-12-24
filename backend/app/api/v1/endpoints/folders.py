@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.core.database import get_db
@@ -8,6 +8,7 @@ from app.models.user import User
 from app.schemas.folder_schema import FolderCreate, FolderResponse, FolderUpdate
 from app.services.audit_service import record_event
 from app.services.auth_service import get_current_user, require_not_guest
+from app.services.organization_service import require_org_membership
 
 router = APIRouter()
 
@@ -16,10 +17,11 @@ def _validate_folder_parent(
     db: Session,
     parent_id: Optional[str],
     owner_id: str,
+    organization_id: Optional[str] = None,
     request: Optional[Request] = None,
     self_folder_id: Optional[str] = None,
 ) -> Optional[str]:
-    """Validate parent folder existence, owner isolation, and non-circular ancestry."""
+    """Validate parent folder existence, owner/organization isolation, and non-circular ancestry."""
     clean_parent_id = (parent_id or "").strip() or None
     if clean_parent_id is None:
         return None
@@ -29,12 +31,17 @@ def _validate_folder_parent(
     parent = db.query(Folder).filter(Folder.id == clean_parent_id).first()
     if not parent:
         raise HTTPException(status_code=404, detail="Parent folder not found.")
-    if parent.owner_id != owner_id:
+    if organization_id:
+        same_scope = parent.organization_id == organization_id
+    else:
+        same_scope = (parent.organization_id is None) and (parent.owner_id == owner_id)
+    if not same_scope:
         record_event(
             db,
             action="UNAUTHORIZED_ACCESS",
             details=f"Blocked cross-user parent folder reference '{clean_parent_id}'",
             user_id=owner_id,
+            organization_id=organization_id,
             resource=f"folder:{clean_parent_id}",
             status="DENIED",
             activity_category="SECURITY",
@@ -52,17 +59,36 @@ def _validate_folder_parent(
             visited.add(curr.id)
             if not curr.parent_id:
                 break
-            curr = db.query(Folder).filter(Folder.id == curr.parent_id, Folder.owner_id == owner_id).first()
+            if organization_id:
+                curr = db.query(Folder).filter(Folder.id == curr.parent_id, Folder.organization_id == organization_id).first()
+            else:
+                curr = db.query(Folder).filter(Folder.id == curr.parent_id, Folder.owner_id == owner_id, Folder.organization_id.is_(None)).first()
 
     return clean_parent_id
 
 @router.get("/", response_model=List[FolderResponse])
 def get_user_folders(
+    request: Request,
+    workspace: str = Query("personal", pattern="^(personal|organization)$"),
+    organization_id: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Retrieve all folders owned by the authenticated user."""
-    folders = db.query(Folder).filter(Folder.owner_id == current_user.id).all()
+    """Retrieve personal or organization-scoped folders."""
+    if workspace == "organization" or organization_id:
+        org, _member = require_org_membership(
+            db,
+            user=current_user,
+            organization_id=organization_id,
+            request=request,
+        )
+        folders = db.query(Folder).filter(Folder.organization_id == org.id).all()
+    else:
+        folders = (
+            db.query(Folder)
+            .filter(Folder.owner_id == current_user.id, Folder.organization_id.is_(None))
+            .all()
+        )
     results = []
     for f in folders:
         count = db.query(File).filter(File.folder_id == f.id, File.is_trashed == False).count()
@@ -70,6 +96,7 @@ def get_user_folders(
             id=f.id,
             owner_id=f.owner_id,
             parent_id=f.parent_id,
+            organization_id=f.organization_id,
             name=f.name,
             color_code=f.color_code,
             created_at=f.created_at,
@@ -82,23 +109,42 @@ def get_user_folders(
 def create_folder(
     folder_in: FolderCreate,
     request: Request,
+    workspace: str = Query("personal", pattern="^(personal|organization)$"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_not_guest)
 ):
-    """Create a new folder (Restricted for Guests)."""
+    """Create a new personal or organization folder (Restricted for External/Guest & org viewers)."""
+    resolved_org_id = None
+    if workspace == "organization" or folder_in.organization_id:
+        org, _member = require_org_membership(
+            db,
+            user=current_user,
+            organization_id=folder_in.organization_id,
+            allowed_roles=("owner", "manager", "member"),
+            request=request,
+        )
+        resolved_org_id = org.id
+
     validated_parent_id = _validate_folder_parent(
-        db, folder_in.parent_id, current_user.id, request=request
+        db,
+        folder_in.parent_id,
+        current_user.id,
+        organization_id=resolved_org_id,
+        request=request,
     )
     cleaned_name = folder_in.name.strip()
     if not cleaned_name:
         raise HTTPException(status_code=400, detail="Folder name cannot be empty.")
 
-    existing = db.query(Folder).filter(
-        Folder.owner_id == current_user.id,
+    dup_q = db.query(Folder).filter(
         Folder.parent_id == validated_parent_id,
-        Folder.name == cleaned_name
-    ).first()
-    if existing:
+        Folder.name == cleaned_name,
+    )
+    if resolved_org_id:
+        dup_q = dup_q.filter(Folder.organization_id == resolved_org_id)
+    else:
+        dup_q = dup_q.filter(Folder.owner_id == current_user.id, Folder.organization_id.is_(None))
+    if dup_q.first():
         raise HTTPException(
             status_code=400,
             detail="A folder with this name already exists at this location."
@@ -107,6 +153,7 @@ def create_folder(
     new_folder = Folder(
         owner_id=current_user.id,
         parent_id=validated_parent_id,
+        organization_id=resolved_org_id,
         name=cleaned_name,
         color_code=folder_in.color_code or "#15803D"
     )
@@ -119,6 +166,7 @@ def create_folder(
         action="FOLDER_CREATED",
         details=f"Created folder '{new_folder.name}'",
         user=current_user,
+        organization_id=resolved_org_id,
         resource=new_folder.name,
         status="SUCCESS",
         activity_category="FILE",
@@ -129,6 +177,7 @@ def create_folder(
         id=new_folder.id,
         owner_id=new_folder.owner_id,
         parent_id=new_folder.parent_id,
+        organization_id=new_folder.organization_id,
         name=new_folder.name,
         color_code=new_folder.color_code,
         created_at=new_folder.created_at,
@@ -145,9 +194,19 @@ def update_folder(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_not_guest),
 ):
-    """Rename or update tag color of a folder owned by the authenticated user."""
-    folder = db.query(Folder).filter(Folder.id == folder_id, Folder.owner_id == current_user.id).first()
+    """Rename or update tag color of a personal or organization folder."""
+    folder = db.query(Folder).filter(Folder.id == folder_id).first()
     if not folder:
+        raise HTTPException(status_code=404, detail="Folder not found")
+    if folder.organization_id:
+        require_org_membership(
+            db,
+            user=current_user,
+            organization_id=folder.organization_id,
+            allowed_roles=("owner", "manager", "member"),
+            request=request,
+        )
+    elif folder.owner_id != current_user.id:
         raise HTTPException(status_code=404, detail="Folder not found")
 
     changes = []
@@ -156,17 +215,16 @@ def update_folder(
         if not cleaned_name:
             raise HTTPException(status_code=400, detail="Folder name cannot be empty.")
         if cleaned_name != folder.name:
-            duplicate = (
-                db.query(Folder)
-                .filter(
-                    Folder.owner_id == current_user.id,
-                    Folder.parent_id == folder.parent_id,
-                    Folder.name == cleaned_name,
-                    Folder.id != folder.id,
-                )
-                .first()
+            dup_q = db.query(Folder).filter(
+                Folder.parent_id == folder.parent_id,
+                Folder.name == cleaned_name,
+                Folder.id != folder.id,
             )
-            if duplicate:
+            if folder.organization_id:
+                dup_q = dup_q.filter(Folder.organization_id == folder.organization_id)
+            else:
+                dup_q = dup_q.filter(Folder.owner_id == current_user.id, Folder.organization_id.is_(None))
+            if dup_q.first():
                 raise HTTPException(
                     status_code=400,
                     detail="A folder with this name already exists at this location.",
@@ -185,21 +243,21 @@ def update_folder(
             db,
             folder_in.parent_id,
             current_user.id,
+            organization_id=folder.organization_id,
             request=request,
             self_folder_id=folder.id,
         )
         if new_parent_id != folder.parent_id:
-            dup_move = (
-                db.query(Folder)
-                .filter(
-                    Folder.owner_id == current_user.id,
-                    Folder.parent_id == new_parent_id,
-                    Folder.name == folder.name,
-                    Folder.id != folder.id,
-                )
-                .first()
+            dup_move_q = db.query(Folder).filter(
+                Folder.parent_id == new_parent_id,
+                Folder.name == folder.name,
+                Folder.id != folder.id,
             )
-            if dup_move:
+            if folder.organization_id:
+                dup_move_q = dup_move_q.filter(Folder.organization_id == folder.organization_id)
+            else:
+                dup_move_q = dup_move_q.filter(Folder.owner_id == current_user.id, Folder.organization_id.is_(None))
+            if dup_move_q.first():
                 raise HTTPException(
                     status_code=400,
                     detail="A folder with this name already exists at the destination location.",
@@ -213,6 +271,7 @@ def update_folder(
         action="FOLDER_UPDATED",
         details=f"Updated folder '{folder.name}' ({', '.join(changes) if changes else 'no changes'})",
         user=current_user,
+        organization_id=folder.organization_id,
         resource=folder.name,
         status="SUCCESS",
         activity_category="FILE",
@@ -227,6 +286,7 @@ def update_folder(
         id=folder.id,
         owner_id=folder.owner_id,
         parent_id=folder.parent_id,
+        organization_id=folder.organization_id,
         name=folder.name,
         color_code=folder.color_code,
         created_at=folder.created_at,
@@ -242,11 +302,23 @@ def delete_folder(
     current_user: User = Depends(require_not_guest)
 ):
     """Delete a folder. Files inside are safely moved to root."""
-    folder = db.query(Folder).filter(Folder.id == folder_id, Folder.owner_id == current_user.id).first()
+    folder = db.query(Folder).filter(Folder.id == folder_id).first()
     if not folder:
+        raise HTTPException(status_code=404, detail="Folder not found")
+    if folder.organization_id:
+        allowed = ("owner", "manager") if folder.owner_id != current_user.id else ("owner", "manager", "member")
+        require_org_membership(
+            db,
+            user=current_user,
+            organization_id=folder.organization_id,
+            allowed_roles=allowed,
+            request=request,
+        )
+    elif folder.owner_id != current_user.id:
         raise HTTPException(status_code=404, detail="Folder not found")
 
     folder_name = folder.name
+    folder_org_id = folder.organization_id
     # Unlink files inside folder so they are not deleted
     db.query(File).filter(File.folder_id == folder_id).update({"folder_id": None})
     db.delete(folder)
@@ -257,6 +329,7 @@ def delete_folder(
         action="FOLDER_DELETED",
         details=f"Deleted folder '{folder_name}'",
         user=current_user,
+        organization_id=folder_org_id,
         resource=folder_name,
         status="SUCCESS",
         activity_category="FILE",

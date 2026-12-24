@@ -11,8 +11,11 @@ class FilePermission(Base):
     shared_with_user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
     shared_with_email = Column(String(255), index=True, nullable=True)
     created_by_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="SET NULL"), index=True, nullable=True)
     
     access_level = Column(String(20), default="viewer", nullable=False)  # "viewer" | "editor"
+    share_scope = Column(String(20), default="external", server_default="external", nullable=False)  # "internal" | "external" | "link"
+    invitation_status = Column(String(20), default="pending", server_default="pending", nullable=False)  # "pending" | "accepted" | "revoked"
     share_token = Column(String(64), unique=True, index=True, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=True)
     is_revoked = Column(Boolean, default=False, nullable=False)

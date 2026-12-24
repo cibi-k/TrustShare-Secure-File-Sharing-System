@@ -140,6 +140,7 @@ def record_event(
     details: str,
     user: Optional[User] = None,
     user_id: Optional[str] = None,
+    organization_id: Optional[str] = None,
     username: Optional[str] = None,
     file_id: Optional[str] = None,
     resource: Optional[str] = None,
@@ -183,6 +184,7 @@ def record_event(
 
     log_row = AuditLog(
         user_id=resolved_user_id,
+        organization_id=organization_id,
         username=resolved_username,
         file_id=file_id,
         action=normalized_action,
@@ -269,11 +271,14 @@ def _parse_date_bound(raw: Optional[str], end_of_day: bool = False) -> Optional[
 def compute_summary_stats(
     db: Session,
     scoped_user_id: Optional[str] = None,
+    scoped_organization_id: Optional[str] = None,
 ) -> ActivitySummaryStats:
     """Computes concise activity/audit breakdown counts directly in PostgreSQL."""
     base_q = db.query(AuditLog.action, AuditLog.status, func.count(AuditLog.id))
     if scoped_user_id is not None:
         base_q = base_q.filter(AuditLog.user_id == scoped_user_id)
+    if scoped_organization_id is not None:
+        base_q = base_q.filter(AuditLog.organization_id == scoped_organization_id)
     grouped = base_q.group_by(AuditLog.action, AuditLog.status).all()
 
     summary = ActivitySummaryStats()
@@ -313,6 +318,7 @@ def query_activity_audit_logs(
     db: Session,
     *,
     scoped_user_id: Optional[str] = None,
+    scoped_organization_id: Optional[str] = None,
     scope_label: str = "mine",
     search: Optional[str] = None,
     action: Optional[str] = None,
@@ -328,6 +334,8 @@ def query_activity_audit_logs(
 
     if scoped_user_id is not None:
         query = query.filter(AuditLog.user_id == scoped_user_id)
+    if scoped_organization_id is not None:
+        query = query.filter(AuditLog.organization_id == scoped_organization_id)
 
     expanded_actions = expand_action_filter(action)
     if expanded_actions:
@@ -391,7 +399,11 @@ def query_activity_audit_logs(
         for log, usr in rows
     ]
 
-    summary = compute_summary_stats(db, scoped_user_id=scoped_user_id)
+    summary = compute_summary_stats(
+        db,
+        scoped_user_id=scoped_user_id,
+        scoped_organization_id=scoped_organization_id,
+    )
     return PaginatedActivityAuditResponse(
         items=items,
         total=total,

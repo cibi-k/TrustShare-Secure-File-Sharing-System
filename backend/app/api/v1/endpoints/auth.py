@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import List, Optional, Union
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
@@ -24,6 +24,8 @@ from app.schemas.auth_schema import (
     ForgotPasswordRequest,
     GoogleAuthRequest,
     GoogleChallengeResponse,
+    GoogleOnboardingCompleteRequest,
+    GoogleOnboardingRequiredResponse,
     LoginRequest,
     LogoutRequest,
     RefreshTokenRequest,
@@ -31,13 +33,21 @@ from app.schemas.auth_schema import (
     Token,
     VerifyEmailRequest,
 )
-from app.schemas.user_schema import AdminUserUpdate, PasswordChangeRequest, UserCreate, UserProfileUpdate, UserResponse
+from app.schemas.user_schema import (
+    AdminUserUpdate,
+    ExternalInviteRegisterRequest,
+    PasswordChangeRequest,
+    UserCreate,
+    UserProfileUpdate,
+    UserResponse,
+)
 from app.models.audit import AuditLog
 from app.models.user import User
 from app.services.audit_service import expand_action_filter, record_event
 from app.services.auth_service import (
     authenticate_or_provision_google_user,
     authenticate_user,
+    complete_google_onboarding,
     create_user,
     get_user_by_email,
     get_user_by_id,
@@ -45,13 +55,16 @@ from app.services.auth_service import (
     issue_refresh_token,
     link_google_identity_to_user,
     oauth2_scheme,
+    register_external_from_invite,
     require_admin,
     require_not_guest,
     revoke_all_user_refresh_tokens,
     revoke_refresh_token,
     revoke_token,
     rotate_refresh_token,
+    serialize_user_response,
     unlink_google_identity_from_user,
+    validate_login_portal,
 )
 from app.services.email_service import (
     consume_email_token,
@@ -61,7 +74,9 @@ from app.services.email_service import (
 )
 from app.services.google_oauth_service import (
     issue_google_oauth_challenge,
+    issue_google_onboarding_token,
     verify_google_id_token,
+    verify_google_onboarding_token,
 )
 
 router = APIRouter()
@@ -189,14 +204,42 @@ def _clear_login_failures(client_key: str) -> None:
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(user_in: UserCreate, request: Request, db: Session = Depends(get_db)):
-    """Register a new non-privileged TrustShare user account (User or Guest only)."""
+    """Register a new non-privileged TrustShare account (Individual, Organization, or External)."""
     existing_user = get_user_by_email(db, user_in.email)
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="An account with this email address already exists."
         )
-    return create_user(db, user_in, request=request, allow_privileged_role=False)
+    user = create_user(db, user_in, request=request, allow_privileged_role=False)
+    return serialize_user_response(db, user)
+
+
+@router.post("/register-external-invite", response_model=Token, status_code=status.HTTP_201_CREATED)
+def register_external_via_invitation(
+    invite_in: ExternalInviteRegisterRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Complete External User account setup directly from an active email share invitation."""
+    user, _perm = register_external_from_invite(
+        db,
+        share_token=invite_in.share_token,
+        full_name=invite_in.full_name,
+        password=invite_in.password,
+        request=request,
+    )
+    access_token = create_access_token(subject=user.id)
+    refresh_token, _ = issue_refresh_token(db, user_id=user.id)
+    _set_refresh_cookie(response, refresh_token)
+    set_cache(f"user_session:{user.id}", user.email, expire_seconds=86400)
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        "user": serialize_user_response(db, user),
+    }
 
 
 @router.post("/login", response_model=Token)
@@ -244,6 +287,12 @@ def login(login_data: LoginRequest, request: Request, response: Response, db: Se
         )
 
     _clear_login_failures(client_key)
+    validate_login_portal(
+        db,
+        user=user,
+        login_portal=login_data.login_portal,
+        request=request,
+    )
 
     record_event(
         db,
@@ -265,7 +314,7 @@ def login(login_data: LoginRequest, request: Request, response: Response, db: Se
         "access_token": access_token,
         "token_type": "bearer",
         "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        "user": user
+        "user": serialize_user_response(db, user),
     }
 
 
@@ -327,7 +376,7 @@ def login_form(
         "access_token": access_token,
         "token_type": "bearer",
         "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        "user": user
+        "user": serialize_user_response(db, user),
     }
 
 
@@ -367,7 +416,7 @@ def refresh_session(
         "access_token": access_token,
         "token_type": "bearer",
         "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        "user": user,
+        "user": serialize_user_response(db, user),
     }
 
 
@@ -377,14 +426,14 @@ def get_google_oauth_challenge():
     return issue_google_oauth_challenge()
 
 
-@router.post("/google", response_model=Token)
+@router.post("/google", response_model=Union[Token, GoogleOnboardingRequiredResponse])
 def google_login(
     google_in: GoogleAuthRequest,
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
 ):
-    """Verify Google ID token (signature, iss, aud, exp, sub, email_verified, nonce) and issue TrustShare session."""
+    """Verify Google ID token and either sign in existing user or issue an onboarding token for new users."""
     verify_cookie_csrf_origin(request)
     google_claims = verify_google_id_token(
         credential=google_in.credential,
@@ -396,6 +445,23 @@ def google_login(
         db,
         google_claims=google_claims,
         request=request,
+        provision_if_missing=not google_in.require_onboarding,
+        login_portal=google_in.login_portal,
+    )
+    if user is None:
+        onboarding_token = issue_google_onboarding_token(google_claims=google_claims)
+        return {
+            "onboarding_required": True,
+            "onboarding_token": onboarding_token,
+            "email": google_claims["email"],
+            "name": google_claims["name"],
+        }
+
+    validate_login_portal(
+        db,
+        user=user,
+        login_portal=google_in.login_portal,
+        request=request,
     )
     access_token = create_access_token(subject=user.id)
     refresh_token, _ = issue_refresh_token(db, user_id=user.id)
@@ -405,7 +471,42 @@ def google_login(
         "access_token": access_token,
         "token_type": "bearer",
         "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        "user": user,
+        "user": serialize_user_response(db, user),
+    }
+
+
+@router.post("/google/complete-onboarding", response_model=Token, status_code=status.HTTP_201_CREATED)
+def complete_google_account_onboarding(
+    body: GoogleOnboardingCompleteRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Finalize account type selection (Individual or Organization) for a first-time Google Sign-In user."""
+    verify_cookie_csrf_origin(request)
+    onboarding_claims = verify_google_onboarding_token(
+        db=db,
+        onboarding_token=body.onboarding_token,
+    )
+    user = complete_google_onboarding(
+        db,
+        google_claims=onboarding_claims,
+        account_type=body.account_type,
+        full_name=body.full_name,
+        organization_name=body.organization_name,
+        business_email=body.business_email,
+        organization_description=body.organization_description,
+        request=request,
+    )
+    access_token = create_access_token(subject=user.id)
+    refresh_token, _ = issue_refresh_token(db, user_id=user.id)
+    _set_refresh_cookie(response, refresh_token)
+    set_cache(f"user_session:{user.id}", user.email, expire_seconds=86400)
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        "user": serialize_user_response(db, user),
     }
 
 
@@ -424,12 +525,13 @@ def link_google_account(
         state=google_in.state,
         challenge_token=google_in.challenge_token,
     )
-    return link_google_identity_to_user(
+    linked = link_google_identity_to_user(
         db,
         current_user=current_user,
         google_claims=google_claims,
         request=request,
     )
+    return serialize_user_response(db, linked)
 
 
 @router.post("/google/unlink", response_model=UserResponse)
@@ -440,7 +542,8 @@ def unlink_google_account(
 ):
     """Unlink Google identity cleanly when a local password exists."""
     verify_cookie_csrf_origin(request)
-    return unlink_google_identity_from_user(db, current_user=current_user, request=request)
+    unlinked = unlink_google_identity_from_user(db, current_user=current_user, request=request)
+    return serialize_user_response(db, unlinked)
 
 
 @router.post("/verify-email")
@@ -636,7 +739,7 @@ def update_email_preferences(
     pref_in: EmailPreferencesUpdate,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_not_guest),
+    current_user: User = Depends(get_current_user),
 ):
     """Toggle optional notification emails (sharing invitations & non-mandatory security alerts)."""
     current_user.email_notifications_enabled = bool(pref_in.email_notifications_enabled)
@@ -654,13 +757,13 @@ def update_email_preferences(
     )
     db.commit()
     db.refresh(current_user)
-    return current_user
+    return serialize_user_response(db, current_user)
 
 
 @router.get("/me", response_model=UserResponse)
-def read_current_user(current_user: User = Depends(get_current_user)):
+def read_current_user(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Retrieve profile and storage metrics of the currently authenticated user."""
-    return current_user
+    return serialize_user_response(db, current_user)
 
 
 @router.patch("/me", response_model=UserResponse)
@@ -668,7 +771,7 @@ def update_my_profile(
     profile_in: UserProfileUpdate,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_not_guest),
+    current_user: User = Depends(get_current_user),
 ):
     """Update authenticated user's display name and record an audit trail event."""
     cleaned_name = profile_in.full_name.strip()
@@ -690,7 +793,7 @@ def update_my_profile(
     )
     db.commit()
     db.refresh(current_user)
-    return current_user
+    return serialize_user_response(db, current_user)
 
 
 @router.post("/change-password")
@@ -816,7 +919,8 @@ def list_all_users_admin(
     admin_user: User = Depends(require_admin)
 ):
     """Admin-only endpoint: Retrieve all system users for governance and auditing."""
-    return db.query(User).order_by(User.created_at.desc()).all()
+    users = db.query(User).order_by(User.created_at.desc()).all()
+    return [serialize_user_response(db, u) for u in users]
 
 
 @router.patch("/users/{user_id}/status", response_model=UserResponse)
@@ -886,7 +990,7 @@ def update_user_status_admin(
         resource=target_user.email,
         bypass_opt_out=True,
     )
-    return target_user
+    return serialize_user_response(db, target_user)
 
 
 @router.patch("/users/{user_id}", response_model=UserResponse)
@@ -906,8 +1010,11 @@ def update_user_governance_admin(
 
     if user_in.role is not None:
         normalized_role = user_in.role.strip().capitalize()
-        if normalized_role not in ("Admin", "User", "Guest"):
-            raise HTTPException(status_code=400, detail="Role must be Admin, User, or Guest.")
+        if normalized_role not in ("Admin", "Organization", "User", "External", "Guest"):
+            raise HTTPException(
+                status_code=400,
+                detail="Role must be Admin, Organization, User, External, or Guest.",
+            )
         if user_id == admin_user.id and normalized_role != "Admin":
             raise HTTPException(
                 status_code=400,
@@ -916,6 +1023,15 @@ def update_user_governance_admin(
         if target_user.role != normalized_role:
             changes.append(f"role {target_user.role}->{normalized_role}")
             target_user.role = normalized_role
+            target_user.account_type = (
+                "admin"
+                if normalized_role == "Admin"
+                else "organization"
+                if normalized_role == "Organization"
+                else "external"
+                if normalized_role in ("External", "Guest")
+                else "individual"
+            )
 
     if user_in.storage_quota_bytes is not None:
         if user_in.storage_quota_bytes < target_user.storage_used_bytes:
@@ -985,7 +1101,7 @@ def update_user_governance_admin(
             resource=target_user.email,
             bypass_opt_out=True,
         )
-    return target_user
+    return serialize_user_response(db, target_user)
 
 
 @router.get("/audit-logs")

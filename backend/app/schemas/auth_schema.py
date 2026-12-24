@@ -6,6 +6,7 @@ from app.schemas.user_schema import UserResponse
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+    login_portal: Optional[str] = Field(default=None, max_length=32)  # individual | organization | external | admin
 
 
 class RefreshTokenRequest(BaseModel):
@@ -28,6 +29,24 @@ class GoogleAuthRequest(BaseModel):
     credential: str = Field(..., min_length=20, max_length=8192)
     state: Optional[str] = Field(default=None, max_length=256)
     challenge_token: Optional[str] = Field(default=None, max_length=2048)
+    login_portal: Optional[str] = Field(default=None, max_length=32)
+    require_onboarding: bool = False
+
+
+class GoogleOnboardingRequiredResponse(BaseModel):
+    onboarding_required: bool = True
+    onboarding_token: str
+    email: EmailStr
+    name: str
+
+
+class GoogleOnboardingCompleteRequest(BaseModel):
+    onboarding_token: str = Field(..., min_length=20, max_length=4096)
+    account_type: str = Field(..., min_length=4, max_length=32)
+    full_name: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    organization_name: Optional[str] = Field(default=None, min_length=2, max_length=150)
+    business_email: Optional[EmailStr] = None
+    organization_description: Optional[str] = Field(default=None, max_length=500)
 
 
 class GoogleChallengeResponse(BaseModel):

@@ -5,9 +5,12 @@ import api, { getAccessToken } from './services/api';
 import {
   ADMIN_ONLY_TABS,
   AUTH_TO_PATH,
+  ORG_ONLY_TABS,
   TAB_METADATA,
   TAB_TO_PATH,
   applyRouteMetadata,
+  getAccountCategory,
+  isExternalRole,
   parseUrlPath,
 } from './utils/seo';
 
@@ -16,9 +19,13 @@ import { Sidebar } from './components/layout/Sidebar';
 import { Navbar } from './components/layout/Navbar';
 import { LandingPage } from './components/landing/LandingPage';
 import { LoginPage } from './components/auth/LoginPage';
+import { RegisterSelectorView } from './components/auth/RegisterSelectorView';
+import { GoogleOnboardingView } from './components/auth/GoogleOnboardingView';
 import { LoginForm } from './components/auth/LoginForm';
 import { RegisterForm } from './components/auth/RegisterForm';
 import { EmailActionView } from './components/auth/EmailActionView';
+import { OrgInviteLanding } from './components/files/OrgInviteLanding';
+import { Building2 } from 'lucide-react';
 
 // Dashboard & Core Workspace
 import { StorageStatsWidget } from './components/dashboard/StorageStatsWidget';
@@ -65,18 +72,45 @@ const AdminGovernanceView = lazy(() =>
 const SettingsView = lazy(() =>
   import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView }))
 );
+const OrganizationMembersView = lazy(() =>
+  import('./components/organization/OrganizationMembersView').then((m) => ({ default: m.OrganizationMembersView }))
+);
+const OrganizationActivityView = lazy(() =>
+  import('./components/organization/OrganizationActivityView').then((m) => ({ default: m.OrganizationActivityView }))
+);
+const OrganizationSettingsView = lazy(() =>
+  import('./components/organization/OrganizationSettingsView').then((m) => ({ default: m.OrganizationSettingsView }))
+);
 
 export default function App() {
-  const { user, loading: authLoading, login, loginWithGoogle, register, logout, refreshUser } = useAuth();
+  const {
+    user,
+    loading: authLoading,
+    login,
+    loginWithGoogle,
+    completeGoogleOnboarding,
+    register,
+    registerExternalFromInvite,
+    acceptOrgInviteByToken,
+    logout,
+    refreshUser,
+  } = useAuth();
 
-  // Public auth flow state ('landing' | 'login' | 'register') initialized from URL path
+  // Public auth flow state initialized from URL path
   const [authView, setAuthView] = useState(() => parseUrlPath(window.location.pathname).authView);
+  const [prefillEmail, setPrefillEmail] = useState('');
+  const [googleOnboarding, setGoogleOnboarding] = useState(null);
 
   // Navigation & filters
   const [sharedTokenParam, setSharedTokenParam] = useState(() =>
     new URLSearchParams(window.location.search).get('share')
   );
+  const [orgInviteTokenParam, setOrgInviteTokenParam] = useState(() =>
+    new URLSearchParams(window.location.search).get('org_invite')
+  );
   const [currentTab, setCurrentTab] = useState(() => parseUrlPath(window.location.pathname).tab);
+  const [workspaceMode, setWorkspaceMode] = useState('personal');
+  const [pendingOrgInvites, setPendingOrgInvites] = useState([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [stats, setStats] = useState(null);
   const [files, setFiles] = useState([]);
@@ -125,7 +159,8 @@ export default function App() {
 
   const syncBrowserUrl = (targetPath, replace = false) => {
     if (typeof window === 'undefined') return;
-    if (new URLSearchParams(window.location.search).get('share')) return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('share') || sp.get('org_invite')) return;
     if (window.location.pathname === targetPath) return;
     const method = replace ? 'replaceState' : 'pushState';
     window.history[method]({}, '', targetPath);
@@ -133,28 +168,37 @@ export default function App() {
 
   useEffect(() => {
     const handlePopState = () => {
-      const nextShare = new URLSearchParams(window.location.search).get('share');
+      const sp = new URLSearchParams(window.location.search);
+      const nextShare = sp.get('share');
+      const nextOrgInv = sp.get('org_invite');
       setSharedTokenParam(nextShare);
-      if (nextShare) return;
+      setOrgInviteTokenParam(nextOrgInv);
+      if (nextShare || nextOrgInv) return;
       const parsed = parseUrlPath(window.location.pathname);
       setAuthView(parsed.authView);
       const safeTab =
         user && ADMIN_ONLY_TABS.has(parsed.tab) && user.role !== 'Admin'
           ? 'access-denied'
-          : parsed.tab;
+          : user && ORG_ONLY_TABS.has(parsed.tab) && !user.organization
+            ? 'access-denied'
+            : parsed.tab;
       setCurrentTab(safeTab);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [user?.role]);
+  }, [user?.role, user?.organization?.id]);
 
-  const navigateAuth = (nextAuth) => {
+  const navigateAuth = (nextAuth, emailHint = '') => {
+    if (emailHint !== undefined) setPrefillEmail(emailHint || '');
     setAuthView(nextAuth);
     syncBrowserUrl(AUTH_TO_PATH[nextAuth] || '/', false);
   };
 
   const handleLogout = async () => {
     await logout();
+    setWorkspaceMode('personal');
+    setPendingOrgInvites([]);
+    setGoogleOnboarding(null);
     setAuthView('login');
     setCurrentTab('dashboard');
     syncBrowserUrl('/', false);
@@ -162,6 +206,7 @@ export default function App() {
 
   const navigateWithTransition = (nextTab) => {
     if (ADMIN_ONLY_TABS.has(nextTab) && user?.role !== 'Admin') return;
+    if (ORG_ONLY_TABS.has(nextTab) && !user?.organization) return;
 
     const update = () => {
       setCurrentTab(nextTab);
@@ -182,13 +227,27 @@ export default function App() {
     });
   };
 
-  const isReadOnly = user?.role === 'Guest';
+  const isExternal = isExternalRole(user);
+  const isReadOnly =
+    isExternal ||
+    (workspaceMode === 'organization' && user?.organization?.member_role === 'viewer');
+
+  const getWorkspaceParams = () =>
+    workspaceMode === 'organization' && user?.organization?.id
+      ? { workspace: 'organization', organization_id: user.organization.id }
+      : { workspace: 'personal' };
 
   // Fetch Dashboard Stats
-  const fetchStats = async () => {
+  const fetchStats = async (modeOverride = null) => {
     if (!getAccessToken()) return;
+    const mode = modeOverride || workspaceMode;
     try {
-      const res = await api.get('/dashboard/stats');
+      const res = await api.get('/dashboard/stats', {
+        params:
+          mode === 'organization' && user?.organization?.id
+            ? { workspace: 'organization', organization_id: user.organization.id }
+            : { workspace: 'personal' },
+      });
       setStats(res.data);
     } catch (err) {
       if (err.response?.status !== 401) {
@@ -207,10 +266,26 @@ export default function App() {
     } catch {}
   };
 
-  // Fetch Folders
-  const fetchFolders = async () => {
+  const fetchPendingOrgInvites = async () => {
+    if (!getAccessToken() || user?.role === 'Admin') return;
     try {
-      const res = await api.get('/folders');
+      const res = await api.get('/organizations/invitations/mine');
+      setPendingOrgInvites((res.data || []).filter((i) => i.status === 'pending'));
+    } catch {
+      setPendingOrgInvites([]);
+    }
+  };
+
+  // Fetch Folders
+  const fetchFolders = async (modeOverride = null) => {
+    const mode = modeOverride || workspaceMode;
+    try {
+      const res = await api.get('/folders', {
+        params:
+          mode === 'organization' && user?.organization?.id
+            ? { workspace: 'organization', organization_id: user.organization.id }
+            : { workspace: 'personal' },
+      });
       setFolders(res.data);
     } catch (err) {
       console.error('Failed to load folders:', err);
@@ -218,10 +293,14 @@ export default function App() {
   };
 
   // Fetch Files
-  const fetchFiles = async () => {
+  const fetchFiles = async (modeOverride = null) => {
+    const mode = modeOverride || workspaceMode;
     setLoadingData(true);
     try {
-      const params = {};
+      const params =
+        mode === 'organization' && user?.organization?.id
+          ? { workspace: 'organization', organization_id: user.organization.id }
+          : { workspace: 'personal' };
       if (currentTab === 'starred') {
         params.is_starred = true;
       } else if (currentTab === 'trash') {
@@ -254,7 +333,8 @@ export default function App() {
     fetchFolders();
     fetchFiles();
     fetchNotificationsSummary();
-    if (currentTab === 'shared-with-me') {
+    fetchPendingOrgInvites();
+    if (currentTab === 'shared-with-me' || isExternal) {
       fetchSharedWithMe();
     }
     refreshUser();
@@ -263,7 +343,9 @@ export default function App() {
   const fetchSharedWithMe = async () => {
     setLoadingData(true);
     try {
-      const res = await api.get('/files/shared-with-me');
+      const res = await api.get('/files/shared-with-me', {
+        params: { include_unavailable: true },
+      });
       setSharedWithMe(res.data);
     } catch (err) {
       console.error('Failed to load shared files:', err);
@@ -282,32 +364,61 @@ export default function App() {
       setFiles([]);
       setSharedWithMe([]);
       setFolders([]);
+      setPendingOrgInvites([]);
       setUnreadNotifCount(0);
       setRecentNotifs([]);
+      setWorkspaceMode('personal');
       return;
     }
 
-    if (ADMIN_ONLY_TABS.has(currentTab) && user.role !== 'Admin') {
-      setCurrentTab('access-denied');
-    } else if (
-      window.location.pathname === '/login' ||
-      window.location.pathname === '/register' ||
-      window.location.pathname === '/forgot-password' ||
-      window.location.pathname === '/reset-password'
-    ) {
-      syncBrowserUrl(TAB_TO_PATH[currentTab] || '/', true);
+    const category = getAccountCategory(user);
+    const preferredMode =
+      category === 'organization'
+        ? 'organization'
+        : workspaceMode === 'organization' && user.organization
+          ? 'organization'
+          : 'personal';
+    if (preferredMode !== workspaceMode) {
+      setWorkspaceMode(preferredMode);
     }
 
-    fetchStats();
-    fetchFolders();
+    const onAuthPath =
+      window.location.pathname === '/' ||
+      window.location.pathname.startsWith('/login') ||
+      window.location.pathname.startsWith('/register') ||
+      window.location.pathname === '/google-onboarding' ||
+      window.location.pathname === '/forgot-password' ||
+      window.location.pathname === '/reset-password';
+
+    if (ADMIN_ONLY_TABS.has(currentTab) && user.role !== 'Admin') {
+      setCurrentTab('access-denied');
+    } else if (ORG_ONLY_TABS.has(currentTab) && !user.organization) {
+      setCurrentTab('access-denied');
+    } else if (onAuthPath) {
+      const landingTab =
+        category === 'admin'
+          ? 'admin'
+          : category === 'external'
+            ? 'shared-with-me'
+            : currentTab;
+      if (landingTab !== currentTab) setCurrentTab(landingTab);
+      syncBrowserUrl(TAB_TO_PATH[landingTab] || '/', true);
+    }
+
+    fetchStats(preferredMode);
+    fetchFolders(preferredMode);
     fetchNotificationsSummary();
+    fetchPendingOrgInvites();
+    if (isExternal) {
+      fetchSharedWithMe();
+    }
     const timer = setInterval(fetchNotificationsSummary, 30000);
     return () => clearInterval(timer);
-  }, [user?.id, authLoading]);
+  }, [user?.id, user?.organization?.id, authLoading]);
 
   useEffect(() => {
     if (!user) return;
-    if (currentTab === 'shared-with-me') {
+    if (currentTab === 'shared-with-me' || isExternal) {
       fetchSharedWithMe();
     } else if (
       ![
@@ -321,13 +432,31 @@ export default function App() {
         'storage-analytics',
         'security-monitoring',
         'settings',
+        'org-members',
+        'org-activity',
+        'org-settings',
         'access-denied',
         'not-found',
       ].includes(currentTab)
     ) {
       fetchFiles();
     }
-  }, [user?.id, currentTab, activeFolderId, selectedCategory, searchQuery]);
+  }, [user?.id, workspaceMode, currentTab, activeFolderId, selectedCategory, searchQuery]);
+
+  const handleSwitchWorkspace = (nextMode) => {
+    if (nextMode === 'organization' && !user?.organization) return;
+    setWorkspaceMode(nextMode);
+    setActiveFolderId(null);
+    setSelectedCategory(null);
+    setSearchQuery('');
+    if (ORG_ONLY_TABS.has(currentTab) && nextMode === 'personal') {
+      setCurrentTab('dashboard');
+      syncBrowserUrl('/', false);
+    }
+    fetchStats(nextMode);
+    fetchFolders(nextMode);
+    fetchFiles(nextMode);
+  };
 
   // Handler: File Upload (Single & Multi-File Batch)
   const handleUploadSuccess = async (formData, onProgress, options = {}) => {
@@ -343,7 +472,12 @@ export default function App() {
       return null;
     }
 
+    if (workspaceMode === 'organization' && user?.organization?.id && !formData.get('organization_id')) {
+      formData.append('organization_id', user.organization.id);
+    }
+
     const res = await api.post('/files/upload', formData, {
+      params: getWorkspaceParams(),
       headers: { 'Content-Type': 'multipart/form-data' },
       onUploadProgress: (progressEvent) => {
         if (onProgress && progressEvent.total) {
@@ -363,13 +497,45 @@ export default function App() {
 
   // Handler: Create Folder
   const handleCreateFolder = async (name, color_code) => {
-    await api.post('/folders', {
-      name,
-      color_code,
-      parent_id: activeFolderId,
-    });
+    await api.post(
+      '/folders',
+      {
+        name,
+        color_code,
+        parent_id: activeFolderId,
+        organization_id: workspaceMode === 'organization' ? user?.organization?.id : null,
+      },
+      { params: getWorkspaceParams() }
+    );
     fetchFolders();
     showToast(`Folder "${name}" created`);
+  };
+
+  const handleAcceptShareInvitation = async (shareToken) => {
+    try {
+      await api.post(`/files/invitations/${shareToken}/accept`);
+      showToast('Invitation accepted cleanly');
+      fetchSharedWithMe();
+      fetchStats();
+      refreshUser();
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Failed to accept invitation.', 'error');
+    }
+  };
+
+  const handleAcceptPendingOrgInvite = async (memberId) => {
+    try {
+      await api.post(`/organizations/invitations/${memberId}/accept-authenticated`);
+      await refreshUser();
+      setWorkspaceMode('organization');
+      fetchPendingOrgInvites();
+      fetchStats('organization');
+      fetchFolders('organization');
+      fetchFiles('organization');
+      showToast('Joined organization workspace cleanly');
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Failed to accept organization invitation.', 'error');
+    }
   };
 
   // Handler: Rename / Update Folder
@@ -482,9 +648,65 @@ export default function App() {
     return (
       <SharedLinkLanding
         shareToken={sharedTokenParam}
-        onBackToApp={() => {
-          window.history.replaceState({}, '', '/login');
+        currentUser={user}
+        onRegisterExternalInvite={async (payload) => {
+          await registerExternalFromInvite(payload);
+          window.history.replaceState({}, '', '/shared');
           setSharedTokenParam(null);
+          setCurrentTab('shared-with-me');
+          showToast('External account created and invitation accepted!');
+        }}
+        onAcceptedAuthenticated={() => {
+          window.history.replaceState({}, '', '/shared');
+          setSharedTokenParam(null);
+          setCurrentTab('shared-with-me');
+          fetchSharedWithMe();
+          showToast('Invitation accepted into Shared With Me');
+        }}
+        onGoExternalSignIn={(emailHint) => {
+          window.history.replaceState({}, '', '/');
+          setSharedTokenParam(null);
+          navigateAuth('login', emailHint || '');
+        }}
+        onBackToApp={() => {
+          window.history.replaceState({}, '', '/');
+          setSharedTokenParam(null);
+          setAuthView('login');
+        }}
+      />
+    );
+  }
+
+  // Public organization invitation view (?org_invite=<token>)
+  if (orgInviteTokenParam) {
+    return (
+      <OrgInviteLanding
+        inviteToken={orgInviteTokenParam}
+        currentUser={user}
+        onAcceptTokenNewUser={async (payload) => {
+          await acceptOrgInviteByToken(payload);
+          window.history.replaceState({}, '', '/');
+          setOrgInviteTokenParam(null);
+          setWorkspaceMode('organization');
+          setCurrentTab('dashboard');
+          showToast('Joined Organization workspace cleanly');
+        }}
+        onAuthenticatedAccepted={async () => {
+          await refreshUser();
+          window.history.replaceState({}, '', '/');
+          setOrgInviteTokenParam(null);
+          setWorkspaceMode('organization');
+          setCurrentTab('dashboard');
+          showToast('Joined Organization workspace cleanly');
+        }}
+        onGoSignIn={(emailHint) => {
+          window.history.replaceState({}, '', '/');
+          setOrgInviteTokenParam(null);
+          navigateAuth('login', emailHint || '');
+        }}
+        onBackToApp={() => {
+          window.history.replaceState({}, '', '/');
+          setOrgInviteTokenParam(null);
           setAuthView('login');
         }}
       />
@@ -525,8 +747,32 @@ export default function App() {
     );
   }
 
-  // Unauthenticated Routes: Immediate Split-Screen Login, Register, Password Reset, Legacy Overview, or 404
+  const routeAuthenticatedUser = (loggedInUser) => {
+    const cat = getAccountCategory(loggedInUser);
+    if (cat === 'admin') {
+      setCurrentTab('admin');
+      syncBrowserUrl(TAB_TO_PATH.admin, true);
+    } else if (cat === 'external') {
+      setCurrentTab('shared-with-me');
+      syncBrowserUrl(TAB_TO_PATH['shared-with-me'], true);
+    } else if (cat === 'organization') {
+      setWorkspaceMode('organization');
+      setCurrentTab('dashboard');
+      syncBrowserUrl('/', true);
+    } else {
+      setWorkspaceMode('personal');
+      setCurrentTab('dashboard');
+      syncBrowserUrl('/', true);
+    }
+  };
+
+  // Unauthenticated Routes: Unified Login Landing (/), Restricted Admin Login, Sign-Up Chooser, Google Onboarding, Reset, or 404
   if (!user) {
+    const handleOpenShareToken = (tokenVal) => {
+      window.history.replaceState({}, '', `/?share=${encodeURIComponent(tokenVal)}`);
+      setSharedTokenParam(tokenVal);
+    };
+
     if (authView === 'not-found') {
       return (
         <div className="min-h-screen editorial-backdrop flex items-center justify-center p-4 sm:p-6">
@@ -542,7 +788,7 @@ export default function App() {
       return (
         <LandingPage
           onGoLogin={() => navigateAuth('login')}
-          onGoRegister={() => navigateAuth('register')}
+          onGoRegister={() => navigateAuth('register-select')}
         />
       );
     }
@@ -559,21 +805,100 @@ export default function App() {
       );
     }
 
-    return (
-      <LoginPage key={authView}>
-        {authView === 'register' ? (
+    if (authView === 'google-onboarding' && googleOnboarding) {
+      return (
+        <LoginPage key="google-onboarding">
+          <GoogleOnboardingView
+            onboarding={googleOnboarding}
+            onComplete={async (payload) => {
+              const completedUser = await completeGoogleOnboarding(payload);
+              setGoogleOnboarding(null);
+              routeAuthenticatedUser(completedUser);
+              return completedUser;
+            }}
+            onOpenShareToken={handleOpenShareToken}
+            onCancel={() => {
+              setGoogleOnboarding(null);
+              navigateAuth('login');
+            }}
+          />
+        </LoginPage>
+      );
+    }
+
+    if (authView === 'register-select') {
+      return (
+        <LoginPage key="register-select">
+          <RegisterSelectorView
+            onSelectIndividual={() => navigateAuth('register')}
+            onSelectOrganization={() => navigateAuth('register-organization')}
+            onOpenShareToken={handleOpenShareToken}
+            onBackToLogin={() => navigateAuth('login')}
+          />
+        </LoginPage>
+      );
+    }
+
+    if (authView === 'register' || authView === 'register-organization') {
+      const regMode = authView === 'register-organization' ? 'organization' : 'individual';
+      return (
+        <LoginPage key={authView}>
           <RegisterForm
-            onRegister={register}
+            mode={regMode}
+            onRegister={async (payload) => {
+              const registered = await register(payload);
+              routeAuthenticatedUser(registered);
+              return registered;
+            }}
+            onSwitchMode={(nextMode) =>
+              navigateAuth(nextMode === 'organization' ? 'register-organization' : 'register')
+            }
             onSwitchToLogin={() => navigateAuth('login')}
+            onBackToPortalSelect={() => navigateAuth('register-select')}
           />
-        ) : (
-          <LoginForm
-            onLogin={login}
-            onGoogleLogin={loginWithGoogle}
-            onForgotPassword={() => navigateAuth('forgot-password')}
-            onSwitchToRegister={() => navigateAuth('register')}
-          />
-        )}
+        </LoginPage>
+      );
+    }
+
+    const activePortal = authView === 'login-admin' ? 'admin' : 'default';
+    return (
+      <LoginPage key={activePortal}>
+        <LoginForm
+          portal={activePortal}
+          initialEmail={prefillEmail}
+          onLogin={async (emailVal, pwVal, portalName) => {
+            const loggedIn = await login(emailVal, pwVal, portalName);
+            routeAuthenticatedUser(loggedIn);
+            return loggedIn;
+          }}
+          onGoogleLogin={
+            activePortal === 'default'
+              ? async (payload) => {
+                  const res = await loginWithGoogle({
+                    ...payload,
+                    loginPortal: null,
+                    requireOnboarding: true,
+                  });
+                  if (res?.onboarding_required) {
+                    setGoogleOnboarding(res);
+                    navigateAuth('google-onboarding');
+                    return res;
+                  }
+                  routeAuthenticatedUser(res);
+                  return res;
+                }
+              : undefined
+          }
+          onForgotPassword={() => navigateAuth('forgot-password')}
+          onSwitchToRegister={
+            activePortal === 'default' ? () => navigateAuth('register-select') : undefined
+          }
+          onGoAdminLogin={
+            activePortal === 'default' ? () => navigateAuth('login-admin') : undefined
+          }
+          onOpenShareToken={activePortal === 'default' ? handleOpenShareToken : undefined}
+          onBackToPortalSelect={activePortal === 'admin' ? () => navigateAuth('login') : undefined}
+        />
       </LoginPage>
     );
   }
@@ -591,6 +916,9 @@ export default function App() {
         storageStats={stats?.storage}
         unreadNotifications={unreadNotifCount}
         userRole={user.role}
+        user={user}
+        workspaceMode={workspaceMode}
+        onSwitchWorkspace={handleSwitchWorkspace}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -612,15 +940,35 @@ export default function App() {
 
         <main
           id="workspace-main"
-          key={`${currentTab}-${activeFolderId || 'root'}`}
+          key={`${workspaceMode}-${currentTab}-${activeFolderId || 'root'}`}
           className="p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 flex-1 animate-slide-up"
         >
+          {pendingOrgInvites.length > 0 && (
+            <div className="glass-panel rounded-2xl p-4 border border-[#15803D]/30 bg-[#DCFCE7]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 text-xs text-[#101722]">
+                <Building2 className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+                <span>
+                  You have a pending organization invitation for <strong>{pendingOrgInvites[0].organization_name}</strong> ({pendingOrgInvites[0].member_role} access).
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleAcceptPendingOrgInvite(pendingOrgInvites[0].member_id)}
+                className="px-3 py-1.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold shrink-0 transition-colors"
+              >
+                Accept &amp; Join Organization
+              </button>
+            </div>
+          )}
+
           {currentTab === 'dashboard' ? (
             <>
               <StorageStatsWidget
                 stats={stats}
+                user={user}
                 userName={user.full_name}
                 userRole={user.role}
+                workspaceMode={workspaceMode}
                 unreadNotifications={unreadNotifCount}
                 onOpenUpload={() => setIsUploadOpen(true)}
                 onOpenNewFolder={() => setIsNewFolderOpen(true)}
@@ -628,57 +976,73 @@ export default function App() {
                 headingId="workspace-view-heading"
               />
 
-              <CategoryGrid
-                categories={stats?.categories}
-                selectedCategory={selectedCategory}
-                onSelectCategory={setSelectedCategory}
-              />
-
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-                <div className="lg:col-span-2 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h2 className="font-serif text-lg font-semibold text-[#101722]">
-                      {selectedCategory
-                        ? `${selectedCategory.charAt(0).toUpperCase() + selectedCategory.slice(1)} Files`
-                        : 'Recent Vault Files'}
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => navigateWithTransition('files')}
-                      className="text-xs text-[#15803D] hover:text-[#166534] font-semibold inline-flex items-center gap-1 transition-colors"
-                    >
-                      Open My Files <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  {loadingData && files.length === 0 ? (
-                    <SkeletonCard rows={4} label="Loading recent files..." />
-                  ) : (
-                    <RecentFilesTable
-                      files={files}
-                      onDownload={handleDownload}
-                      onPreview={(f) => setPreviewFileTarget(f)}
-                      onShare={(f) => setShareFileTarget(f)}
-                      onDelete={handleDelete}
-                      onToggleStar={handleToggleStar}
-                      onViewDetails={(f) => setDetailFileTarget(f)}
-                      onOpenUpload={() => setIsUploadOpen(true)}
-                      isReadOnly={isReadOnly}
-                    />
-                  )}
-                </div>
-
-                <div className="lg:col-span-1">
-                  <RecentActivityList
-                    activities={stats?.recent_activities}
-                    notifications={recentNotifs}
-                    userRole={user.role}
-                    onOpenNotifications={() => navigateWithTransition('notifications')}
-                    onOpenActivities={() => navigateWithTransition('activities')}
-                    onOpenSecurityCenter={() => navigateWithTransition('security-monitoring')}
+              {isExternal ? (
+                <SharedWithMeView
+                  items={sharedWithMe}
+                  loading={loadingData}
+                  isExternal={true}
+                  onDownload={handleDownload}
+                  onPreview={(f) => setPreviewFileTarget(f)}
+                  onViewDetails={(f) => setDetailFileTarget(f)}
+                  onAcceptInvitation={handleAcceptShareInvitation}
+                />
+              ) : (
+                <>
+                  <CategoryGrid
+                    categories={stats?.categories}
+                    selectedCategory={selectedCategory}
+                    onSelectCategory={setSelectedCategory}
                   />
-                </div>
-              </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                    <div className="lg:col-span-2 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h2 className="font-serif text-lg font-semibold text-[#101722]">
+                          {selectedCategory
+                            ? `${selectedCategory.charAt(0).toUpperCase() + selectedCategory.slice(1)} Files`
+                            : workspaceMode === 'organization'
+                              ? 'Recent Organization Files'
+                              : 'Recent Vault Files'}
+                        </h2>
+                        <button
+                          type="button"
+                          onClick={() => navigateWithTransition('files')}
+                          className="text-xs text-[#15803D] hover:text-[#166534] font-semibold inline-flex items-center gap-1 transition-colors"
+                        >
+                          Open Files <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      {loadingData && files.length === 0 ? (
+                        <SkeletonCard rows={4} label="Loading recent files..." />
+                      ) : (
+                        <RecentFilesTable
+                          files={files}
+                          onDownload={handleDownload}
+                          onPreview={(f) => setPreviewFileTarget(f)}
+                          onShare={(f) => setShareFileTarget(f)}
+                          onDelete={handleDelete}
+                          onToggleStar={handleToggleStar}
+                          onViewDetails={(f) => setDetailFileTarget(f)}
+                          onOpenUpload={() => setIsUploadOpen(true)}
+                          isReadOnly={isReadOnly}
+                        />
+                      )}
+                    </div>
+
+                    <div className="lg:col-span-1">
+                      <RecentActivityList
+                        activities={stats?.recent_activities}
+                        notifications={recentNotifs}
+                        userRole={user.role}
+                        onOpenNotifications={() => navigateWithTransition('notifications')}
+                        onOpenActivities={() => navigateWithTransition('activities')}
+                        onOpenSecurityCenter={() => navigateWithTransition('security-monitoring')}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
             </>
           ) : currentTab === 'folders' ? (
             <FoldersView
@@ -704,9 +1068,11 @@ export default function App() {
             <SharedWithMeView
               items={sharedWithMe}
               loading={loadingData}
+              isExternal={isExternal}
               onDownload={handleDownload}
               onPreview={(f) => setPreviewFileTarget(f)}
               onViewDetails={(f) => setDetailFileTarget(f)}
+              onAcceptInvitation={handleAcceptShareInvitation}
               headingId="workspace-view-heading"
             />
           ) : currentTab === 'shared-by-me' ? (
@@ -714,8 +1080,22 @@ export default function App() {
               onToast={showToast}
               onOpenDetails={(f) => setDetailFileTarget(f)}
               isReadOnly={isReadOnly}
+              workspaceMode={workspaceMode}
+              organizationId={user?.organization?.id}
               headingId="workspace-view-heading"
             />
+          ) : currentTab === 'org-members' && user?.organization ? (
+            <Suspense fallback={<SkeletonCard rows={5} label="Loading organization members..." />}>
+              <OrganizationMembersView user={user} onToast={showToast} headingId="workspace-view-heading" />
+            </Suspense>
+          ) : currentTab === 'org-activity' && user?.organization && ['owner', 'manager'].includes(user.organization.member_role) ? (
+            <Suspense fallback={<SkeletonCard rows={5} label="Loading organization activity..." />}>
+              <OrganizationActivityView user={user} headingId="workspace-view-heading" />
+            </Suspense>
+          ) : currentTab === 'org-settings' && user?.organization ? (
+            <Suspense fallback={<SkeletonCard rows={5} label="Loading organization settings..." />}>
+              <OrganizationSettingsView user={user} onUserUpdated={refreshUser} onToast={showToast} headingId="workspace-view-heading" />
+            </Suspense>
           ) : currentTab === 'activities' ? (
             <Suspense fallback={<SkeletonCard rows={5} label="Loading activity monitor..." />}>
               <ActivityMonitoringView currentUser={user} />
@@ -757,9 +1137,9 @@ export default function App() {
             <Suspense fallback={<SkeletonCard rows={5} label="Loading user governance..." />}>
               <AdminGovernanceView currentUser={user} onToast={showToast} />
             </Suspense>
-          ) : currentTab === 'access-denied' || ADMIN_ONLY_TABS.has(currentTab) ? (
+          ) : currentTab === 'access-denied' || ADMIN_ONLY_TABS.has(currentTab) || ORG_ONLY_TABS.has(currentTab) ? (
             <AccessDeniedView
-              requiredRole="Administrator"
+              requiredRole={ORG_ONLY_TABS.has(currentTab) ? 'Organization Owner/Manager' : 'Administrator'}
               onReturn={() => navigateWithTransition('dashboard')}
             />
           ) : currentTab === 'not-found' ? (
@@ -825,6 +1205,7 @@ export default function App() {
         isOpen={!!shareFileTarget}
         onClose={() => setShareFileTarget(null)}
         file={shareFileTarget}
+        isOrganization={workspaceMode === 'organization'}
       />
 
       {/* Safe Decrypted File Preview Modal */}

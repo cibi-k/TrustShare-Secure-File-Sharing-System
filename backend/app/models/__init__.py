@@ -10,6 +10,7 @@ from app.models.notification import Notification
 from app.models.security_event import SecurityEvent
 from app.models.email_token import EmailToken
 from app.models.email_log import EmailDeliveryLog
+from app.models.organization import Organization, OrganizationMember
 
 __all__ = [
     "Base",
@@ -24,4 +25,6 @@ __all__ = [
     "SecurityEvent",
     "EmailToken",
     "EmailDeliveryLog",
+    "Organization",
+    "OrganizationMember",
 ]

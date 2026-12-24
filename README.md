@@ -17,11 +17,11 @@
 - **Milestone 2 – Authentication and core file management (Completed)**
 - **Milestone 3 – Advanced security and integrations (Completed)**
 - **Stage 4 – Transactional email integration (Completed — Resend API verified locally within sandbox scope)**
-- **Final Stage – Production deployment and verification (Configured for Vercel & Render; awaiting manual platform authorization)**
+- **Stage 5 – Four-Role Collaboration Architecture & Deployment Readiness (Implemented locally — awaiting cloud deployment approval)**
 
 <div align="center">
 
-**An enterprise-ready encrypted file-sharing platform featuring React 18 + Vite, FastAPI, PostgreSQL + Alembic, AES-256-GCM encryption on AWS S3, SHA-256 integrity checks, HttpOnly refresh-cookie JWT + Google OAuth 2.0, Resend transactional email workflows, immutable audit logs, and real-time suspicious activity monitoring.**
+**An enterprise-ready encrypted file-sharing platform featuring a Four-Role Access Architecture (Individual User, Organization, External User, Admin), React 18 + Vite, FastAPI, PostgreSQL + Alembic, AES-256-GCM encryption on AWS S3, SHA-256 integrity checks, HttpOnly refresh-cookie JWT + Google OAuth 2.0, Resend transactional email workflows, immutable audit logs, and real-time suspicious activity monitoring.**
 
 [![Branch](https://img.shields.io/badge/Branch-Cibi--K-166534?style=flat-square)](https://github.com/springboardmentor3010s/TrustShare-Secure-File-Sharing-System/tree/Cibi-K)
 [![React](https://img.shields.io/badge/React-18.3-15803D?style=flat-square&logo=react&logoColor=white)](https://react.dev)
@@ -31,7 +31,7 @@
 [![Resend](https://img.shields.io/badge/Email-Resend-166534?style=flat-square)](./docs/EMAIL_INTEGRATION.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-DCFCE7?style=flat-square&labelColor=166534)](./LICENSE)
 
-[Overview](#project-overview) · [Timeline](#milestone-progress-timeline) · [Architecture](#system-architecture) · [Features](#main-features) · [Security](#security-implementation) · [Setup & Config](#how-to-run-the-project) · [Deployment](#production-deployment) · [Testing](#testing-instructions)
+[Overview](#project-overview) · [Four-Role System](#four-role-system) · [Timeline](#milestone-progress-timeline) · [Architecture](#system-architecture) · [Features](#main-features) · [Security](#security-implementation) · [Setup & Demo](#how-to-run-the-project) · [Deployment](#production-deployment) · [Testing](#testing-instructions)
 
 </div>
 
@@ -40,10 +40,34 @@
 <a id="project-overview"></a>
 ## 1. Project Overview
 
-**TrustShare – Secure File-Sharing System** is a full-stack secure collaboration platform built under the **Infosys Springboard Internship Program** on branch `Cibi-K`. It enables authenticated users and teams to upload, encrypt, organize, share, verify, and audit files inside a green-and-white (`#166534`, `#15803D`, `#DCFCE7`) workspace.
+**TrustShare – Secure File-Sharing System** is a full-stack secure collaboration platform built under the **Infosys Springboard Internship Program** on branch `Cibi-K`. It supports four distinct account categories inside a cohesive green-and-white (`#166534`, `#15803D`, `#DCFCE7`) enterprise interface.
 
-- **Problem Solved:** Traditional ad-hoc file sharing exposes unencrypted files, lacks download accountability, allows lingering access links, and provides weak visibility into unauthorized probing or compromised credentials.
-- **Solution Architecture:** Files pass extension, size, and atomic storage-quota validation, get checksummed (`SHA-256`), wrapped in per-file HKDF-derived `AES-256-GCM` (`TSENC1`) envelopes, and stored on private AWS S3 (`trustshare-cibi-k-2026-files`) alongside PostgreSQL access policies, HttpOnly session management, Google OAuth, and Resend email alerts.
+- **Problem Solved:** Traditional ad-hoc file sharing mixes personal files, team workspaces, and external contractors in one privilege model, exposes unencrypted files, and provides weak accountability over lingering shares or unauthorized probing.
+- **Solution Architecture:** TrustShare separates **Individual Users**, **Organizations** (dedicated company workspaces with `owner`/`manager`/`member`/`viewer` controls), **External Users** (invitation-scoped collaborator access), and **Administrators** (platform governance without public registration). Every file undergoes extension/size/atomic quota checks, `SHA-256` hashing, and per-file HKDF `AES-256-GCM` (`TSENC1`) encryption.
+
+---
+
+<a id="four-role-system"></a>
+## 2. Four-Role Access Architecture & Account Flows
+
+| Account Category | Login Portal | Registration / Onboarding | Primary Dashboard & Capabilities | Security Boundary |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Individual User** (`account_type: individual`, `role: User`) | `/login/individual` (card #1 on `/`) | Public registration (`/register`) + optional Google Sign-In | Personal Vault overview, upload/download/preview, folders, search, Favorites/Starred, Trash, Shared By Me, Shared With Me, Activity, Notifications | Cannot view another user's private files, org internal vaults, or Admin routes |
+| **2. Organization** (`account_type: organization`, `role: Organization` or active `OrganizationMember`) | `/login/organization` (card #2 on `/`) | Dedicated Organization signup (`/register/organization`: Org Name, Business Email, Owner) or teammate org invite (`/?org_invite=<token>`) | Shared company files & folders (`organization_id`), Member invites & access levels (`owner`/`manager`/`member`/`viewer`), Internal & External sharing, Org storage quota, Scoped Org Activity | Org Owner/Manager governs org workspace only — blocked (`403`) from platform-wide Admin routes |
+| **3. External User** (`account_type: external`, `role: External` / legacy `Guest`) | `/login/external` (card #3 on `/`) | Emailed file-share invitation setup (`/?share=<token>` → Complete External Setup) | Invitation-scoped Shared With Me dashboard (`Pending`, `Active`, `Expired/Revoked`), decrypted view/download, expiry visibility, access notifications | Strictly isolated from org internal workspaces and personal uploads/folders (`403`) |
+| **4. Admin** (`account_type: admin`, `role: Admin`) | Dedicated **Admin Login** link (`/login/admin`) | Internally provisioned only (**public registration returns `403`**) | Platform Governance console: Users across all roles, Organization activate/suspend/quota, Files & Share Oversight + Force Revoke, Resend Email Logs, Audit Logs, Reports, Analytics, Security Center | Cannot be accessed via Individual/Org/External login portals (`403` portal guard) |
+
+### Portal & Non-Destructive Database Migration
+- **Portal Isolation (`login_portal`):** Selecting an account portal NEVER grants privileges; backend `validate_login_portal()` validates credentials against actual DB roles & active organization memberships and rejects mismatched portals (`403` + `UNAUTHORIZED_ACCESS` audit event).
+- **Non-Destructive Account Mapping (Alembic `e8a4b2c9d103`):**
+  - Existing `User` accounts -> `account_type = 'individual'` (`role` preserved as `User`)
+  - Existing `Guest` accounts -> `account_type = 'external'` (`role` preserved as `Guest`, sharing external collaborator protections cleanly)
+  - Existing `Admin` accounts -> `account_type = 'admin'` (`role` preserved as `Admin`)
+  - New **Organization** owners -> `role = 'Organization'`, `account_type = 'organization'` + `organizations` + `organization_members` records.
+
+### Organization & External Collaboration Workflows
+1. **Individual / Organization Share -> External Onboarding:** Uploader shares a file targeting `partner@external.com` (setting `share_scope="external"`, permission `viewer`/`editor`, and expiration hours). TrustShare dispatches a Resend invitation link (`/?share=<token>`). Recipient opens the link, sets their name + password via `POST /api/v1/auth/register-external-invite`, receives an `External` account bound cleanly to `FilePermission`, and lands in **Shared With Me**. Revoking or letting an invite expire blocks downloads (`410 Gone` / `404`) and displays an explicit **Revoked** or **Expired** badge.
+2. **Organization Workspace & Team Collaboration:** Organization registration provisions a separate `Organization` entity (default 5 GB shared quota). Owners and Managers invite teammates (`POST /api/v1/organizations/members/invite`) as `manager`, `member`, or `viewer` (read-only within org), collaborate inside scoped folders/files, send internal team shares (`share_scope="internal"`) or external partner invitations (`share_scope="external"`), and monitor `GET /api/v1/organizations/activities`.
 
 ---
 
@@ -81,22 +105,22 @@
 
 ```mermaid
 flowchart LR
-    FE["React 18 + Vite SPA\n(Vercel)"] -->|"HTTPS + Bearer JWT\n+ HttpOnly Refresh Cookie"| API["FastAPI Backend\n(Render / Uvicorn Trusted Proxy)"]
+    P["Account Portal Selection (/)\nIndividual · Organization · External · Admin"] --> FE["React 18 + Vite SPA\n(Vercel)"]
+    FE -->|"HTTPS + Bearer JWT\n+ HttpOnly Refresh Cookie"| API["FastAPI Backend\n(Render / Uvicorn Trusted Proxy)"]
 
-    API --> AUTH["Auth, RBAC, Google OAuth\n& Email Token Engine"]
+    API --> AUTH["4-Role Portal Auth, RBAC,\nGoogle OAuth & Hashed Email Tokens"]
+    API --> ORGS["Organization Workspaces\n(Members, Access Levels, Org Quotas)"]
     API --> CRYPTO["AES-256-GCM + HKDF\n+ SHA-256 Integrity Engine"]
-    API --> PG[("PostgreSQL + Alembic\n(Users, Files, Shares, Audits, Tokens)")]
+    API --> PG[("PostgreSQL + Alembic (e8a4b2c9d103)\n(Users, Orgs, Files, Shares, Audits, Tokens)")]
     CRYPTO --> S3[("Private AWS S3 Bucket\n(Encrypted TSENC1 Objects)")]
-    AUTH --> RESEND["Resend Email API\n(Verification, Reset, Shares, Alerts)"]
-    AUTH -.-> AUX[("Optional Redis & MongoDB\n(Safe Memory/PG Fallback Offline)")]
+    AUTH --> RESEND["Resend Email API\n(Verify, Reset, Share & Org Invites, Alerts)"]
+    ORGS --> PG
 
     classDef primary fill:#15803D,stroke:#166534,color:#FFFFFF,stroke-width:1.5px;
     classDef soft fill:#DCFCE7,stroke:#15803D,color:#166534,stroke-width:1.5px;
-    classDef neutral fill:#F8FAFC,stroke:#CBD5E1,color:#334155,stroke-width:1.5px;
 
     class FE,API primary;
-    class AUTH,CRYPTO,PG,S3,RESEND soft;
-    class AUX neutral;
+    class P,AUTH,ORGS,CRYPTO,PG,S3,RESEND soft;
 ```
 
 ---
@@ -231,16 +255,31 @@ npm run dev
 
 ---
 
-<a id="production-deployment"></a>
-## 9. Production Deployment (Vercel + Render + Integrations)
+### Four-Role Demo Walkthrough (Localhost)
+1. **Portal Selection (`http://localhost:5173`):** Open `/` to see the 3 account portal cards (**Individual User**, **Organization**, **External User**) and separate **Admin Login** footer link.
+2. **Journey 1 — Individual User:** Click **Individual User** -> **Create Individual Account** -> sign in -> upload a file -> create folder -> share with an external partner's email (`viewer`, 72h).
+3. **Journey 2 — Organization:** Sign out -> click **Organization** -> **Register Organization** (Org Name + Business Email + Owner) -> navigate to **Team Members** (`org-members`) -> invite a member (`member` or `viewer`), upload a file inside **Org Files**, create both internal & external shares, and inspect **Org Activity**.
+4. **Journey 3 — External User:** Open the generated share URL (`/?share=<token>`) -> click **Accept Invitation & Set Up External Account** -> set password -> land on External **Shared With Me** workspace (`Pending`, `Active`, `Expired / Revoked`) -> verify & download -> revoke link as Organization and confirm **Revoked** state & download lockout.
+5. **Journey 4 — Admin:** Sign out -> click **Admin Login** at the bottom of `/` -> manage **Accounts**, **Organizations** (suspend/activate), **Files & Sharing Oversight** (force revoke), and **Email Delivery & Audit**.
 
-1. **PostgreSQL & Alembic:** Provision managed PostgreSQL, take a snapshot before modifying any populated database, and run `python -m alembic upgrade head` from `backend/`.
+### Environment Variable Names Required for Deployment
+*(Names only — never commit secret values)*
+- **Backend (`Render`):** `ENVIRONMENT`, `STORAGE_TYPE`, `ENCRYPTION_ENABLED`, `DATABASE_URL`, `SECRET_KEY`, `FILE_ENCRYPTION_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`, `AWS_S3_PREFIX`, `GOOGLE_CLIENT_ID`, `RESEND_API_KEY`, `EMAIL_ENABLED`, `EMAIL_FROM`, `FRONTEND_URL`, `PUBLIC_APP_URL`, `CORS_ORIGIN_REGEX`, `TRUSTED_PROXY_IPS`, `FORWARDED_ALLOW_IPS`, *(optional)* `REDIS_URL`, *(optional)* `MONGODB_URL`.
+- **Frontend (`Vercel`):** `VITE_API_URL`, `VITE_GOOGLE_CLIENT_ID`, `VITE_ENABLE_DEMO_ACCOUNTS`.
+
+---
+
+<a id="production-deployment"></a>
+## 9. Production Deployment (Vercel + Render + Neon + S3 + Resend)
+
+1. **Neon PostgreSQL & Alembic:** Provision the Neon PostgreSQL database (`DATABASE_URL` with `sslmode=require`), take a snapshot before modifying any populated DB, and run `python -m alembic upgrade head` from `backend/` to apply up to revision `e8a4b2c9d103`.
 2. **Backend (Render via [`render.yaml`](./render.yaml) & [`backend/Dockerfile`](./backend/Dockerfile)):**
-   - Deploy branch `Cibi-K`; Render reads `render.yaml` (`ENVIRONMENT=production`, `STORAGE_TYPE=s3`, trusted private proxy CIDRs, `--proxy-headers`, health check `/api/v1/health/databases`).
-   - Supply secrets cleanly via Render Environment dashboard: `DATABASE_URL`, `SECRET_KEY`, `FILE_ENCRYPTION_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET_NAME`, `GOOGLE_CLIENT_ID`, `RESEND_API_KEY`, `EMAIL_FROM`, `FRONTEND_URL`, and `PUBLIC_APP_URL`.
+   - Deploy branch `Cibi-K`; Render builds `backend/Dockerfile` and polls `GET /api/v1/health/databases`.
+   - Supply all backend environment secrets in Render Environment settings (**preserve** the existing `FILE_ENCRYPTION_KEY` used for existing S3 objects).
+   - **Hosting Diagnostic Note:** Previous deployments on Render returned `x-render-routing: no-server` even when the deployment UI displayed `Live`. Treat this as a Render edge-routing / service-binding issue on the hosting control plane rather than a confirmed FastAPI application code fault (the container binds `0.0.0.0:${PORT:-8000}` and serves `/api/v1/health/databases`). Verify service logs & public Render hostname health before wiring `VITE_API_URL`.
 3. **Frontend (Vercel via [`frontend/vercel.json`](./frontend/vercel.json)):**
    - Import branch `Cibi-K` with root directory `frontend/`, build command `npm run build`, output directory `dist`.
-   - Set `VITE_API_URL=https://<your-render-backend>.onrender.com/api/v1` and `VITE_GOOGLE_CLIENT_ID=<client-id>.apps.googleusercontent.com`.
+   - Set `VITE_API_URL=https://<your-render-backend>.onrender.com/api/v1`, `VITE_GOOGLE_CLIENT_ID=<client-id>.apps.googleusercontent.com`, and `VITE_ENABLE_DEMO_ACCOUNTS=false`.
 4. **Google OAuth Console (`trustshare-517804`):** Add the live Vercel URL (`https://<your-app>.vercel.app`) to **Authorized JavaScript origins** (see [`docs/GOOGLE_OAUTH_SETUP.md`](./docs/GOOGLE_OAUTH_SETUP.md)).
 5. **Resend Domain Verification:** Initially `EMAIL_FROM=TrustShare <onboarding@resend.dev>` only sends to your verified Resend owner email; verify a custom sending domain (`SPF` + `DKIM` DNS records in Resend) and update `EMAIL_FROM` + `PUBLIC_APP_URL` before opening email verification/sharing to arbitrary external users (see [`docs/EMAIL_INTEGRATION.md`](./docs/EMAIL_INTEGRATION.md)).
 
@@ -250,8 +289,10 @@ npm run dev
 ## 10. Testing Instructions
 
 ```bash
-# Run with uvicorn active on 127.0.0.1:8000 (set EMAIL_ENABLED=false for legacy M1-S3 runs so fake test addresses do not hit Resend)
+# Run with uvicorn active on 127.0.0.1:8000
+# Note: use STORAGE_TYPE=local if running on a host whose system clock is skewed from AWS SigV4 time
 cd backend
+python test_four_role_system.py             # 4-role journeys, portal guards, org RBAC, external invite lifecycle & Alembic parity
 python test_e2e.py
 python test_milestone2.py
 python test_milestone3_task1_task2.py
@@ -270,12 +311,12 @@ npm run build
 
 ## 11. Current Deployment Status & Known Limitations
 
-- **Current Status:** All Milestones `1–3` and Stage `4` (Resend email integration + trusted proxy-header hardening + Google OAuth) are **verified locally** across PostgreSQL 17 (`d7f3c9e1a204`), private AWS S3 (`trustshare-cibi-k-2026-files`), Vite production build, and live Resend API acceptance (`onboarding@resend.dev` → verified owner address). **Live public Vercel/Render hosting is configured in code and awaiting manual cloud account authentication/deployment.**
+- **Current Status:** Milestones `1–3`, Stage `4` (Resend email integration), and the **Four-Role System** (Individual User, Organization, External User, Admin + Alembic `e8a4b2c9d103`) are implemented on `Cibi-K` and tested against live PostgreSQL 17 and the Vite production bundle. **Live production deployment to Vercel / Render / Neon awaits explicit deployment approval and resolving the Render `x-render-routing: no-server` routing issue on the hosting dashboard.**
 - **Known Limitations:**
-  1. **Resend Sandbox Restriction:** `onboarding@resend.dev` can only deliver to your verified Resend account email until a custom domain with verified `SPF`/`DKIM` DNS records is configured.
-  2. **MongoDB & Redis Offline Locally:** Both integrations degrade cleanly to PostgreSQL and single-process memory fallbacks locally; enable a shared Redis instance (`REDIS_URL`) before scaling the Render backend to multiple workers so login/email rate limiting shares state across instances.
-  3. **Live Inbox Confirmation Scope:** Send-only `RESEND_API_KEY` confirms Resend API acceptance (`message_id`) rather than downstream Gmail inbox delivery via API.
-  4. **Unverified Registration Login Policy:** Newly registered unverified accounts retain login access (`email_verified: false` surfaced in UI) to preserve Milestone 1–3 compatibility unless strict login gating is later enabled.
+  1. **Local Windows Clock Skew vs Live AWS S3:** When running on a Windows machine whose system clock is skewed relative to UTC (`RequestTimeTooSkewed` on AWS SigV4 requests), live AWS S3 calls (`PutObject` / `HeadBucket`) return HTTP `403/502` from AWS until the Windows RTC clock matches UTC; local regression suites verify storage/crypto end-to-end with `STORAGE_TYPE=local` alongside `boto3` Stubber checks. On standard UTC Linux containers (Render), AWS S3 SigV4 time stays synchronized.
+  2. **Resend Sandbox Restriction:** `onboarding@resend.dev` can only deliver to your verified Resend account email until a custom domain with verified `SPF`/`DKIM` DNS records is configured.
+  3. **MongoDB & Redis Offline Locally:** Both integrations degrade cleanly to PostgreSQL and single-process memory fallbacks locally; enable a shared Redis instance (`REDIS_URL`) before scaling the Render backend to multiple workers so login/email rate limiting shares state across instances.
+  4. **Previous Render Routing Error:** `x-render-routing: no-server` on the prior Render deployment must be checked in Render service settings/routing logs when re-deploying.
 
 ---
 

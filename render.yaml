@@ -9,6 +9,10 @@ services:
     envVars:
       - key: ENVIRONMENT
         value: production
+      - key: MONGODB_ENABLED
+        value: "false"
+      - key: REDIS_ENABLED
+        value: "false"
       - key: STORAGE_TYPE
         value: s3
       - key: ENCRYPTION_ENABLED

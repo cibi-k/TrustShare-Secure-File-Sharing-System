@@ -17,6 +17,8 @@ from app.core.database import SessionLocal
 from app.core.security import get_password_hash
 from app.main import app
 from app.models.audit import AuditLog
+from app.models.notification import Notification
+from app.models.organization import Organization, OrganizationMember
 from app.models.refresh_token import RefreshToken
 from app.models.revoked_token import RevokedToken
 from app.models.security_event import SecurityEvent
@@ -314,17 +316,128 @@ def run_stage3_google_oauth_suite():
             )
             assert_true(r_csrf_unlink.status_code == 403, f"[16] Expected 403 on untrusted Origin for /google/unlink, got {r_csrf_unlink.status_code}")
 
+            # ------------------------------------------------------------------
+            # 18-21. First-Time Google Onboarding (Individual, Organization, Replay, Guards)
+            # ------------------------------------------------------------------
+            ob_ind_email = f"s3_ob_ind_{uid}@gmail.com"
+            ob_ind_sub = f"sub_ob_ind_{uid}"
+            tracked_emails.append(ob_ind_email)
             client.cookies.clear()
-        print("ALL 17 STAGE 3 GOOGLE OAUTH SECURITY & WORKFLOW TESTS (MOCKED VERIFIER) PASSED!", flush=True)
+
+            ch_ob1 = issue_challenge(client, tracked_revoked_jtis)
+            with patch(PATCH_VERIFY, return_value=make_claims(ch_ob1, sub=ob_ind_sub, email=ob_ind_email)):
+                r_ob1 = client.post(
+                    "/api/v1/auth/google",
+                    json={
+                        "credential": mock_cred("ob_ind"),
+                        "state": ch_ob1["state"],
+                        "challenge_token": ch_ob1["challenge_token"],
+                        "require_onboarding": True,
+                    },
+                    headers=CSRF_HEADERS,
+                )
+            assert_true(r_ob1.status_code == 200 and r_ob1.json().get("onboarding_required") is True, f"[18] Expected onboarding_required for new user: {r_ob1.text}")
+            assert_true(not r_ob1.cookies.get(settings.REFRESH_COOKIE_NAME), "[18] Must not issue session cookie before onboarding completes")
+            ob1_token = r_ob1.json()["onboarding_token"]
+
+            # Privilege escalation & external bypass during Google onboarding blocked
+            r_ob_admin = client.post(
+                "/api/v1/auth/google/complete-onboarding",
+                json={"onboarding_token": ob1_token, "account_type": "admin"},
+                headers=CSRF_HEADERS,
+            )
+            assert_true(r_ob_admin.status_code == 403, f"[19] Expected 403 on admin onboarding attempt, got {r_ob_admin.status_code}")
+            r_ob_ext = client.post(
+                "/api/v1/auth/google/complete-onboarding",
+                json={"onboarding_token": ob1_token, "account_type": "external"},
+                headers=CSRF_HEADERS,
+            )
+            assert_true(r_ob_ext.status_code == 400, f"[19] Expected 400 on external onboarding attempt, got {r_ob_ext.status_code}")
+
+            # Complete as Individual
+            r_ob1_done = client.post(
+                "/api/v1/auth/google/complete-onboarding",
+                json={"onboarding_token": ob1_token, "account_type": "individual", "full_name": "Ind Google User"},
+                headers=CSRF_HEADERS,
+            )
+            assert_true(r_ob1_done.status_code == 201 and r_ob1_done.json()["user"]["role"] == "User", f"[18] Individual onboarding failed: {r_ob1_done.text}")
+            assert_true(bool(r_ob1_done.cookies.get(settings.REFRESH_COOKIE_NAME)), "[18] Missing refresh cookie after individual onboarding")
+
+            # Single-use replay on onboarding_token rejected
+            r_ob_replay = client.post(
+                "/api/v1/auth/google/complete-onboarding",
+                json={"onboarding_token": ob1_token, "account_type": "individual"},
+                headers=CSRF_HEADERS,
+            )
+            assert_true(r_ob_replay.status_code in (401, 409), f"[20] Expected replay rejection on onboarding_token, got {r_ob_replay.status_code}")
+
+            # Existing Google-linked user bypasses onboarding even with require_onboarding=True
+            ch_existing_ob = issue_challenge(client, tracked_revoked_jtis)
+            with patch(PATCH_VERIFY, return_value=make_claims(ch_existing_ob, sub=ob_ind_sub, email=ob_ind_email)):
+                r_existing_ob = client.post(
+                    "/api/v1/auth/google",
+                    json={
+                        "credential": mock_cred("ob_ind_login"),
+                        "state": ch_existing_ob["state"],
+                        "challenge_token": ch_existing_ob["challenge_token"],
+                        "require_onboarding": True,
+                    },
+                    headers=CSRF_HEADERS,
+                )
+            assert_true(r_existing_ob.status_code == 200 and r_existing_ob.json().get("access_token") and "onboarding_required" not in r_existing_ob.json(), f"[21] Existing Google user should bypass onboarding: {r_existing_ob.text}")
+
+            # New Google Organization onboarding
+            ob_org_email = f"s3_ob_org_{uid}@company.com"
+            ob_org_sub = f"sub_ob_org_{uid}"
+            tracked_emails.append(ob_org_email)
+            client.cookies.clear()
+            ch_ob2 = issue_challenge(client, tracked_revoked_jtis)
+            with patch(PATCH_VERIFY, return_value=make_claims(ch_ob2, sub=ob_org_sub, email=ob_org_email)):
+                r_ob2 = client.post(
+                    "/api/v1/auth/google",
+                    json={
+                        "credential": mock_cred("ob_org"),
+                        "state": ch_ob2["state"],
+                        "challenge_token": ch_ob2["challenge_token"],
+                        "require_onboarding": True,
+                    },
+                    headers=CSRF_HEADERS,
+                )
+            assert_true(r_ob2.status_code == 200 and r_ob2.json().get("onboarding_required") is True, f"[21] Expected org onboarding token: {r_ob2.text}")
+            ob2_token = r_ob2.json()["onboarding_token"]
+
+            r_ob2_done = client.post(
+                "/api/v1/auth/google/complete-onboarding",
+                json={
+                    "onboarding_token": ob2_token,
+                    "account_type": "organization",
+                    "full_name": "Org Owner Google",
+                    "organization_name": f"Google Org {uid}",
+                    "business_email": ob_org_email,
+                },
+                headers=CSRF_HEADERS,
+            )
+            assert_true(r_ob2_done.status_code == 201 and r_ob2_done.json()["user"]["role"] == "Organization" and r_ob2_done.json()["user"]["organization"]["name"] == f"Google Org {uid}", f"[21] Org Google onboarding failed: {r_ob2_done.text}")
+
+            client.cookies.clear()
+        print("ALL 21 STAGE 3 GOOGLE OAUTH & ONBOARDING TESTS (MOCKED VERIFIER) PASSED!", flush=True)
     finally:
         with SessionLocal() as db:
             rows = db.query(User).filter(User.email.in_(tracked_emails)).all()
             ids = [u.id for u in rows]
             if ids:
+                org_ids = [o.id for o in db.query(Organization).filter(Organization.owner_user_id.in_(ids)).all()]
+                db.query(Notification).filter(Notification.recipient_user_id.in_(ids)).delete(synchronize_session=False)
                 db.query(RefreshToken).filter(RefreshToken.user_id.in_(ids)).delete(synchronize_session=False)
                 db.query(AuditLog).filter(AuditLog.user_id.in_(ids)).delete(synchronize_session=False)
                 db.query(SecurityEvent).filter(SecurityEvent.user_id.in_(ids)).delete(synchronize_session=False)
                 db.query(RevokedToken).filter(RevokedToken.user_id.in_(ids)).delete(synchronize_session=False)
+                if org_ids:
+                    db.query(OrganizationMember).filter(OrganizationMember.organization_id.in_(org_ids)).delete(synchronize_session=False)
+                db.query(OrganizationMember).filter(OrganizationMember.user_id.in_(ids)).delete(synchronize_session=False)
+                if org_ids:
+                    db.query(AuditLog).filter(AuditLog.organization_id.in_(org_ids)).delete(synchronize_session=False)
+                    db.query(Organization).filter(Organization.id.in_(org_ids)).delete(synchronize_session=False)
             db.query(User).filter(User.email.in_(tracked_emails)).delete(synchronize_session=False)
             if tracked_revoked_jtis:
                 db.query(RevokedToken).filter(RevokedToken.jti.in_(tracked_revoked_jtis)).delete(synchronize_session=False)

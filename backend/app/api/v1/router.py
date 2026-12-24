@@ -3,6 +3,7 @@ from app.api.v1.endpoints import (
     auth,
     files,
     folders,
+    organizations,
     dashboard,
     health,
     activities,
@@ -16,6 +17,7 @@ from app.api.v1.endpoints import (
 api_router = APIRouter()
 
 api_router.include_router(auth.router, prefix="/auth", tags=["Authentication & Access"])
+api_router.include_router(organizations.router, prefix="/organizations", tags=["Organizations & Team Collaboration"])
 api_router.include_router(folders.router, prefix="/folders", tags=["Folder Hierarchy"])
 api_router.include_router(files.router, prefix="/files", tags=["Secure Files Management"])
 api_router.include_router(dashboard.router, prefix="/dashboard", tags=["Analytics & Dashboard"])

@@ -5,8 +5,9 @@ import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import api from '../../services/api';
 
-export const FileShareModal = ({ isOpen, onClose, file }) => {
+export const FileShareModal = ({ isOpen, onClose, file, isOrganization = false }) => {
   const [accessLevel, setAccessLevel] = useState('viewer');
+  const [shareScope, setShareScope] = useState(isOrganization ? 'internal' : 'external');
   const [expiresInHours, setExpiresInHours] = useState(72);
   const [recipientEmail, setRecipientEmail] = useState('');
   const [shareData, setShareData] = useState(null);
@@ -31,9 +32,10 @@ export const FileShareModal = ({ isOpen, onClose, file }) => {
 
   useEffect(() => {
     if (isOpen && file) {
+      setShareScope(file.organization_id || isOrganization ? 'internal' : 'external');
       fetchShares();
     }
-  }, [isOpen, file]);
+  }, [isOpen, file, isOrganization]);
 
   const handleGenerateLink = async () => {
     if (!file) return;
@@ -44,6 +46,9 @@ export const FileShareModal = ({ isOpen, onClose, file }) => {
         access_level: accessLevel,
         expires_in_hours: expiresInHours,
       };
+      if (file.organization_id || isOrganization) {
+        payload.share_scope = shareScope;
+      }
       if (recipientEmail.trim()) {
         payload.shared_with_email = recipientEmail.trim();
       }
@@ -119,12 +124,44 @@ export const FileShareModal = ({ isOpen, onClose, file }) => {
 
         {!shareData ? (
           <div className="space-y-4">
+            {(file?.organization_id || isOrganization) && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Sharing Scope
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: 'internal', label: 'Internal Team', desc: 'Share with org colleagues' },
+                    { id: 'external', label: 'External Invitation', desc: 'Email external partner' },
+                  ].map((sc) => (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      onClick={() => setShareScope(sc.id)}
+                      className={`p-2.5 rounded-xl border text-left transition-all ${
+                        shareScope === sc.id
+                          ? 'bg-[#DCFCE7]/70 border-[#15803D] text-[#166534]'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold">{sc.label}</div>
+                      <div className="text-[10px] text-slate-500 mt-0.5">{sc.desc}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <Input
-              label="Share with user email (optional)"
+              label={
+                (file?.organization_id || isOrganization) && shareScope === 'internal'
+                  ? 'Teammate email (optional for org link)'
+                  : 'Recipient email (optional — sends invitation)'
+              }
               type="email"
               name="recipientEmail"
               icon={Mail}
-              placeholder="teammate@trustshare.io"
+              placeholder={shareScope === 'external' ? 'partner@external.com' : 'teammate@company.com'}
               value={recipientEmail}
               onChange={(e) => setRecipientEmail(e.target.value)}
             />
