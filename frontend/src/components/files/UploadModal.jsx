@@ -1,47 +1,115 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { UploadCloud, CheckCircle, AlertCircle, File as FileIcon, X } from 'lucide-react';
+import {
+  UploadCloud,
+  CheckCircle2,
+  AlertCircle,
+  File as FileIcon,
+  X,
+  Loader2,
+  ShieldCheck,
+  Plus,
+} from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { ProgressBar } from '../ui/ProgressBar';
+
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatFileType(file) {
+  const name = file?.name || '';
+  const ext = name.includes('.') ? name.split('.').pop().trim().toUpperCase() : '';
+  const mime = (file?.type || '').toLowerCase();
+  if (mime === 'application/pdf' || ext === 'PDF') return 'PDF Document';
+  if (mime.startsWith('image/') || ['PNG', 'JPG', 'JPEG', 'WEBP', 'GIF', 'SVG'].includes(ext)) {
+    return `${ext || 'Image'} Image`;
+  }
+  if (mime.startsWith('video/') || ['MP4', 'MOV', 'MKV'].includes(ext)) {
+    return `${ext || 'Video'} Video`;
+  }
+  if (mime.startsWith('audio/') || ['MP3', 'WAV'].includes(ext)) {
+    return `${ext || 'Audio'} Audio`;
+  }
+  if (['ZIP', 'TAR', 'GZ', '7Z', 'RAR'].includes(ext)) return `${ext} Archive`;
+  if (['DOC', 'DOCX', 'TXT', 'MD'].includes(ext)) return `${ext} Document`;
+  if (['XLS', 'XLSX', 'CSV'].includes(ext)) return `${ext} Spreadsheet`;
+  if (['PPT', 'PPTX'].includes(ext)) return `${ext} Presentation`;
+  if (ext) return `${ext} File`;
+  return mime || 'Binary File';
+}
+
+const STATUS_META = {
+  pending: {
+    label: 'Ready',
+    badgeClass: 'bg-[#DCFCE7] text-[#166534] border-[#15803D]/25',
+  },
+  uploading: {
+    label: 'Uploading',
+    badgeClass: 'bg-[#DCFCE7] text-[#15803D] border-[#15803D]/35',
+  },
+  done: {
+    label: 'Successful',
+    badgeClass: 'bg-[#166534] text-white border-[#166534]',
+  },
+  error: {
+    label: 'Failed',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+  },
+};
 
 export const UploadModal = ({
   isOpen,
   onClose,
   onUploadSuccess,
   folders,
-  defaultFolderId = ''
+  defaultFolderId = '',
 }) => {
   const [queue, setQueue] = useState([]);
   const [folderId, setFolderId] = useState(defaultFolderId || '');
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
+  const [summaryMessage, setSummaryMessage] = useState('');
   const fileInputRef = useRef(null);
+  const submittingRef = useRef(false);
+  const dragDepthRef = useRef(0);
 
   useEffect(() => {
     if (isOpen) {
       setFolderId(defaultFolderId || '');
       setError('');
+      setSummaryMessage('');
+      dragDepthRef.current = 0;
+      setIsDragging(false);
     }
   }, [isOpen, defaultFolderId]);
 
   const appendFiles = (fileList) => {
+    if (submittingRef.current || uploading) return;
     const incoming = Array.from(fileList || []);
     if (incoming.length === 0) return;
+
     setQueue((prev) => {
-      const existingKeys = new Set(prev.map((q) => `${q.file.name}:${q.file.size}:${q.file.lastModified}`));
+      const existingKeys = new Set(
+        prev.map((q) => `${q.file.name}:${q.file.size}:${q.file.lastModified}`)
+      );
       const additions = incoming
         .filter((f) => !existingKeys.has(`${f.name}:${f.size}:${f.lastModified}`))
         .map((f, idx) => ({
           id: `${f.name}-${f.size}-${Date.now()}-${idx}`,
           file: f,
-          status: 'pending',
+          status: 'pending', // 'pending' | 'uploading' | 'done' | 'error'
           progress: 0,
           error: '',
         }));
       return [...prev, ...additions];
     });
     setError('');
+    setSummaryMessage('');
   };
 
   const handleFileChange = (e) => {
@@ -51,29 +119,49 @@ export const UploadModal = ({
 
   const handleDrop = (e) => {
     e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = 0;
     setIsDragging(false);
-    appendFiles(e.dataTransfer.files);
+    if (!uploading) {
+      appendFiles(e.dataTransfer?.files);
+    }
+  };
+
+  const handleDragEnter = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (uploading) return;
+    dragDepthRef.current += 1;
+    setIsDragging(true);
   };
 
   const handleDragOver = (e) => {
     e.preventDefault();
-    if (!isDragging) setIsDragging(true);
+    e.stopPropagation();
+    if (!uploading && !isDragging) setIsDragging(true);
   };
 
   const handleDragLeave = (e) => {
     e.preventDefault();
-    setIsDragging(false);
+    e.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDragging(false);
+    }
+  };
+
+  const handleDropZoneKeyDown = (e) => {
+    if (uploading) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fileInputRef.current?.click();
+    }
   };
 
   const removeItem = (id) => {
-    if (uploading) return;
+    if (uploading || submittingRef.current) return;
     setQueue((prev) => prev.filter((item) => item.id !== id));
-  };
-
-  const formatSize = (bytes) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    setError('');
   };
 
   const updateItem = (id, patch) => {
@@ -81,172 +169,289 @@ export const UploadModal = ({
   };
 
   const handleUpload = async () => {
+    if (submittingRef.current || uploading) return;
+
     const pendingItems = queue.filter((q) => q.status === 'pending' || q.status === 'error');
     if (pendingItems.length === 0) {
-      setError('Please select at least one file to upload.');
+      setError('Please select at least one file to encrypt and upload.');
       return;
     }
 
+    submittingRef.current = true;
     setUploading(true);
     setError('');
+    setSummaryMessage('');
 
     let successCount = 0;
     let failureCount = 0;
 
-    for (const item of pendingItems) {
-      updateItem(item.id, { status: 'uploading', progress: 12, error: '' });
-      const formData = new FormData();
-      formData.append('file', item.file);
-      if (folderId) {
-        formData.append('folder_id', folderId);
+    try {
+      for (const item of pendingItems) {
+        updateItem(item.id, { status: 'uploading', progress: 12, error: '' });
+        const formData = new FormData();
+        formData.append('file', item.file);
+        if (folderId) {
+          formData.append('folder_id', folderId);
+        }
+
+        try {
+          await onUploadSuccess(
+            formData,
+            (pct) => {
+              updateItem(item.id, { progress: Math.max(15, Math.min(95, pct)) });
+            },
+            { skipReload: true, silent: true }
+          );
+          updateItem(item.id, { status: 'done', progress: 100, error: '' });
+          successCount += 1;
+        } catch (err) {
+          const msg = err?.response?.data?.detail || 'Upload failed. Please check file type or quota.';
+          updateItem(item.id, { status: 'error', progress: 0, error: msg });
+          failureCount += 1;
+        }
       }
 
-      try {
-        await onUploadSuccess(
-          formData,
-          (pct) => {
-            updateItem(item.id, { progress: Math.max(15, Math.min(95, pct)) });
-          },
-          { skipReload: true, silent: true }
+      await onUploadSuccess(null, null, { finalizeBatch: true, successCount, failureCount });
+
+      if (failureCount === 0) {
+        setSummaryMessage(
+          successCount === 1
+            ? 'Encrypted and uploaded 1 file cleanly.'
+            : `Encrypted and uploaded ${successCount} files cleanly.`
         );
-        updateItem(item.id, { status: 'done', progress: 100 });
-        successCount += 1;
-      } catch (err) {
-        const msg = err.response?.data?.detail || 'Upload failed.';
-        updateItem(item.id, { status: 'error', progress: 0, error: msg });
-        failureCount += 1;
+        setTimeout(() => {
+          submittingRef.current = false;
+          setUploading(false);
+          setQueue([]);
+          setSummaryMessage('');
+          onClose();
+        }, 650);
+        return;
       }
-    }
 
-    await onUploadSuccess(null, null, { finalizeBatch: true, successCount, failureCount });
-
-    setUploading(false);
-    if (failureCount === 0) {
-      setTimeout(() => {
-        setQueue([]);
-        onClose();
-      }, 450);
-    } else {
-      setError(`${successCount} uploaded, ${failureCount} failed. Fix or remove failed items before retrying.`);
+      setError(
+        `${successCount} succeeded, ${failureCount} failed. Fix or remove failed files before retrying.`
+      );
+    } finally {
+      submittingRef.current = false;
+      setUploading(false);
     }
   };
 
   const handleClose = () => {
-    if (uploading) return;
+    if (uploading || submittingRef.current) return;
     setQueue([]);
     setError('');
+    setSummaryMessage('');
     onClose();
   };
 
   const pendingCount = queue.filter((q) => q.status !== 'done').length;
+  const hasQueuedFiles = queue.length > 0;
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="Upload Files">
+    <Modal isOpen={isOpen} onClose={handleClose} title="Upload Encrypted Files" maxWidth="max-w-lg">
       <div className="space-y-4">
         {error && (
-          <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium flex items-center gap-2 animate-fade-in">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div
+            role="alert"
+            className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium flex items-center gap-2 animate-fade-in"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
-        {/* Drag & Drop Zone */}
-        <div
-          onDrop={handleDrop}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onClick={() => !uploading && fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-2xl p-6 text-center transition-all duration-200 ${
-            uploading ? 'cursor-default opacity-80' : 'cursor-pointer'
-          } ${
-            isDragging
-              ? 'border-[#15803D] bg-[#DCFCE7]/50 scale-[1.01]'
-              : queue.length > 0
-              ? 'border-[#15803D]/50 bg-[#F0FDF4]/60'
-              : 'border-slate-200 hover:border-[#15803D]/60 bg-slate-50/50 hover:bg-[#F0FDF4]/50'
-          }`}
-        >
-          <input
-            type="file"
-            multiple
-            ref={fileInputRef}
-            onChange={handleFileChange}
-            className="hidden"
-            disabled={uploading}
-          />
-          <div className="space-y-1.5">
-            <div className="w-10 h-10 rounded-xl bg-[#DCFCE7]/80 text-[#15803D] flex items-center justify-center mx-auto">
-              <UploadCloud className="w-5 h-5" />
+        {summaryMessage && !error && (
+          <div
+            role="status"
+            className="p-3 bg-[#DCFCE7] border border-[#15803D]/25 rounded-xl text-xs text-[#166534] font-semibold flex items-center gap-2 animate-fade-in"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-[#15803D]" aria-hidden="true" />
+            <span>{summaryMessage}</span>
+          </div>
+        )}
+
+        {/* Centered Square / Near-Square Drop Zone */}
+        <div className="flex justify-center">
+          <div
+            role="button"
+            tabIndex={uploading ? -1 : 0}
+            aria-disabled={uploading}
+            aria-label="Upload drop zone. Press Enter or Space to select files, or drag and drop files here."
+            onDrop={handleDrop}
+            onDragEnter={handleDragEnter}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onKeyDown={handleDropZoneKeyDown}
+            onClick={() => !uploading && fileInputRef.current?.click()}
+            className={`group relative flex flex-col items-center justify-center text-center rounded-2xl border-2 border-dashed transition-all duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#DCFCE7] ${
+              hasQueuedFiles
+                ? 'w-full max-w-[244px] aspect-[5/4] p-4'
+                : 'w-full max-w-[264px] sm:max-w-[276px] aspect-square p-5'
+            } ${uploading ? 'cursor-default opacity-80' : 'cursor-pointer'} ${
+              isDragging
+                ? 'border-[#15803D] bg-[#DCFCE7]/75 scale-[1.02] shadow-[0_12px_30px_-10px_rgba(21,128,61,0.32)]'
+                : hasQueuedFiles
+                  ? 'border-[#15803D]/45 bg-[#DCFCE7]/25 hover:border-[#15803D] hover:bg-[#DCFCE7]/45'
+                  : 'border-[#166534]/25 bg-gradient-to-b from-[#DCFCE7]/35 via-white to-[#DCFCE7]/20 hover:border-[#15803D] hover:bg-[#DCFCE7]/40 hover:shadow-[0_10px_28px_-14px_rgba(22,101,52,0.24)]'
+            }`}
+          >
+            <input
+              type="file"
+              multiple
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              className="hidden"
+              disabled={uploading}
+            />
+
+            <div
+              className={`rounded-2xl flex items-center justify-center border transition-all duration-200 ${
+                hasQueuedFiles ? 'w-11 h-11 mb-2.5' : 'w-14 h-14 mb-3.5'
+              } ${
+                isDragging
+                  ? 'bg-[#15803D] text-white border-[#166534] scale-110 shadow-md'
+                  : 'bg-[#DCFCE7] text-[#166534] border-[#15803D]/20 group-hover:scale-105 group-hover:bg-[#15803D] group-hover:text-white'
+              }`}
+            >
+              {hasQueuedFiles && !isDragging ? (
+                <Plus className="w-5 h-5" aria-hidden="true" />
+              ) : (
+                <UploadCloud
+                  className={`${hasQueuedFiles ? 'w-5 h-5' : 'w-7 h-7'} ${
+                    isDragging ? 'animate-bounce' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
             </div>
-            <p className="text-sm font-medium text-slate-700">
-              Drop one or multiple files here or <span className="text-[#15803D] font-semibold">browse</span>
+
+            <p className="text-sm font-semibold text-[#101722] leading-snug">
+              {isDragging
+                ? 'Release to stage files'
+                : hasQueuedFiles
+                  ? 'Add more files'
+                  : 'Drop files here'}
             </p>
-            <p className="text-xs text-slate-400">
-              Each file is hashed (SHA-256) and AES-256-GCM encrypted up to 50 MB
+            <p className="text-xs text-[#344256] mt-1">
+              or{' '}
+              <span className="font-semibold text-[#15803D] group-hover:text-[#166534] underline underline-offset-2">
+                browse device
+              </span>
             </p>
+            <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-[#166534]/15 text-[10px] font-medium text-[#166534]">
+              <ShieldCheck className="w-3 h-3 text-[#15803D] shrink-0" aria-hidden="true" />
+              <span>SHA-256 · AES-256-GCM · Max 50 MB</span>
+            </div>
           </div>
         </div>
 
         {/* Selected Files Queue */}
         {queue.length > 0 && (
-          <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
-            {queue.map((item) => (
-              <div
-                key={item.id}
-                className="p-3 rounded-xl border border-slate-200/80 bg-white/90 space-y-1.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-[#DCFCE7]/70 text-[#166534] flex items-center justify-center shrink-0">
-                      {item.status === 'done' ? (
-                        <CheckCircle className="w-4 h-4 text-[#15803D]" />
-                      ) : item.status === 'error' ? (
-                        <AlertCircle className="w-4 h-4 text-rose-600" />
-                      ) : (
-                        <FileIcon className="w-4 h-4 text-[#15803D]" />
-                      )}
+          <div
+            className="max-h-56 overflow-y-auto space-y-2.5 pr-1"
+            aria-label="Queued files for upload"
+          >
+            {queue.map((item) => {
+              const meta = STATUS_META[item.status] || STATUS_META.pending;
+              const fileType = formatFileType(item.file);
+              const pct = item.status === 'done' ? 100 : item.progress;
+              return (
+                <div
+                  key={item.id}
+                  className={`p-3 rounded-xl border transition-colors space-y-2 ${
+                    item.status === 'error'
+                      ? 'border-rose-200 bg-rose-50/40'
+                      : item.status === 'done'
+                        ? 'border-[#15803D]/30 bg-[#DCFCE7]/30'
+                        : item.status === 'uploading'
+                          ? 'border-[#15803D]/40 bg-white shadow-sm'
+                          : 'border-[#E5E7EB] bg-white'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          item.status === 'error'
+                            ? 'bg-rose-100 text-rose-700'
+                            : item.status === 'done'
+                              ? 'bg-[#166534] text-white'
+                              : 'bg-[#DCFCE7] text-[#166534]'
+                        }`}
+                      >
+                        {item.status === 'done' ? (
+                          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                        ) : item.status === 'uploading' ? (
+                          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        ) : item.status === 'error' ? (
+                          <AlertCircle className="w-4 h-4" aria-hidden="true" />
+                        ) : (
+                          <FileIcon className="w-4 h-4" aria-hidden="true" />
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-xs font-semibold text-[#101722] truncate max-w-[230px] sm:max-w-[260px]">
+                            {item.file.name}
+                          </p>
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${meta.badgeClass}`}
+                          >
+                            {item.status === 'uploading' ? `${meta.label} · ${pct}%` : meta.label}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#344256] mt-0.5">
+                          {fileType} · {formatFileSize(item.file.size)}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-900 truncate">{item.file.name}</p>
-                      <p className="text-[11px] text-slate-500">
-                        {formatSize(item.file.size)}
-                        {item.status === 'done' && ' · Encrypted & Stored'}
-                      </p>
-                    </div>
+
+                    {!uploading && item.status !== 'done' && (
+                      <button
+                        type="button"
+                        onClick={() => removeItem(item.id)}
+                        aria-label={`Remove ${item.file.name}`}
+                        className="p-1 text-[#344256]/60 hover:text-rose-600 rounded-lg transition-colors shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
-                  {!uploading && item.status !== 'done' && (
-                    <button
-                      type="button"
-                      onClick={() => removeItem(item.id)}
-                      aria-label={`Remove ${item.file.name}`}
-                      className="p-1 text-slate-400 hover:text-rose-600 rounded-lg"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+
+                  {(item.status === 'uploading' || item.status === 'done') && (
+                    <ProgressBar
+                      variant="upload"
+                      progress={pct}
+                      animated={item.status === 'uploading'}
+                    />
+                  )}
+
+                  {item.status === 'error' && item.error && (
+                    <p className="text-[11px] text-rose-700 font-medium">{item.error}</p>
                   )}
                 </div>
-
-                {item.status === 'uploading' && (
-                  <ProgressBar progress={item.progress} animated={item.progress < 100} />
-                )}
-                {item.status === 'error' && item.error && (
-                  <p className="text-[11px] text-rose-700 font-medium">{item.error}</p>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
         {/* Folder Selector */}
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1.5">
+          <label
+            htmlFor="upload-destination-folder"
+            className="block text-xs font-semibold text-[#172235] mb-1.5"
+          >
             Destination Folder
           </label>
           <select
+            id="upload-destination-folder"
             value={folderId}
             onChange={(e) => setFolderId(e.target.value)}
             disabled={uploading}
-            className="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white text-slate-800 focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-[#DCFCE7] transition-all"
+            className="w-full text-sm border border-[#E5E7EB] rounded-xl px-3.5 py-2.5 bg-white text-[#101722] focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-[#DCFCE7] transition-all"
           >
             <option value="">All Folders (Root)</option>
             {folders &&
@@ -259,7 +464,7 @@ export const UploadModal = ({
         </div>
 
         {/* Actions */}
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E5E7EB]">
           <Button variant="secondary" onClick={handleClose} disabled={uploading}>
             Cancel
           </Button>
@@ -267,9 +472,13 @@ export const UploadModal = ({
             variant="primary"
             onClick={handleUpload}
             isLoading={uploading}
-            disabled={pendingCount === 0}
+            disabled={uploading || pendingCount === 0}
           >
-            {pendingCount > 1 ? `Upload ${pendingCount} Files` : 'Upload'}
+            {uploading
+              ? 'Encrypting & Uploading...'
+              : pendingCount > 1
+                ? `Upload ${pendingCount} Files`
+                : 'Encrypt & Upload'}
           </Button>
         </div>
       </div>

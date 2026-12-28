@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     EMAIL_RATE_LIMIT_MAX_ATTEMPTS: int = 5
     EMAIL_RATE_LIMIT_WINDOW_SECONDS: int = 300
     PUBLIC_APP_URL: Optional[str] = None
+    PRODUCTION_APP_URL: str = "https://trustshare-cibik.vercel.app"
 
     @property
     def is_email_configured(self) -> bool:
@@ -68,9 +69,21 @@ class Settings(BaseSettings):
 
     @property
     def resolved_app_url(self) -> str:
-        for candidate in (self.PUBLIC_APP_URL, self.FRONTEND_URL):
-            if candidate and candidate.strip():
-                return candidate.strip().rstrip("/")
+        from urllib.parse import urlparse
+
+        for raw in (self.PUBLIC_APP_URL, self.FRONTEND_URL):
+            candidate = (raw or "").strip().strip("\"'").rstrip("/")
+            if not candidate:
+                continue
+            if self.is_production:
+                host = (urlparse(candidate).hostname or "").lower()
+                if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1"):
+                    continue
+            return candidate
+
+        if self.is_production:
+            prod_default = (self.PRODUCTION_APP_URL or "").strip().strip("\"'").rstrip("/")
+            return prod_default or "https://trustshare-cibik.vercel.app"
         return "http://localhost:5173"
 
     # Suspicious Activity Detection Thresholds (Milestone 3 - Task VI)

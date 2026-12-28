@@ -14,6 +14,7 @@ import {
 import api from '../../services/api';
 import { Badge } from '../ui/ProgressBar';
 import { Button } from '../ui/Button';
+import { isAdminRole } from '../../utils/seo';
 
 const ACTIVITY_TYPE_OPTIONS = [
   { value: '', label: 'All Activity Types' },
@@ -37,7 +38,7 @@ const ACTIVITY_TYPE_OPTIONS = [
 ];
 
 export const ActivityMonitoringView = ({ currentUser }) => {
-  const isAdmin = currentUser?.role === 'Admin';
+  const isAdmin = isAdminRole(currentUser);
   const [scope, setScope] = useState(isAdmin ? 'all' : 'mine');
   const [search, setSearch] = useState('');
   const [activityType, setActivityType] = useState('');

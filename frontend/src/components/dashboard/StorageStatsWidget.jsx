@@ -12,7 +12,7 @@ import {
 import { ProgressBar } from '../ui/ProgressBar';
 import { Button } from '../ui/Button';
 import { EditorialHeading } from '../ui/EditorialHeading';
-import { isExternalRole } from '../../utils/seo';
+import { isAdminRole, isExternalRole } from '../../utils/seo';
 
 export const StorageStatsWidget = ({
   stats,
@@ -43,6 +43,7 @@ export const StorageStatsWidget = ({
   const sharedWithMe = stats?.storage?.shared_with_me_count || 0;
   const encryptionEnabled = stats?.storage?.encryption_enabled ?? true;
   const isExternal = isExternalRole(user || { role: userRole });
+  const isAdmin = isAdminRole(user || { role: userRole });
   const isOrgMode = workspaceMode === 'organization' && Boolean(user?.organization);
   const canWrite = !isExternal && (!isOrgMode || user?.organization?.member_role !== 'viewer');
 
@@ -50,7 +51,7 @@ export const StorageStatsWidget = ({
     ? 'External Collaborator Workspace'
     : isOrgMode
       ? `${user.organization.name} · ${user.organization.member_role?.toUpperCase()}`
-      : userRole === 'Admin'
+      : isAdmin
         ? 'Platform Administrator Workspace'
         : 'Individual Vault Overview';
 
@@ -168,7 +169,7 @@ export const StorageStatsWidget = ({
           </div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="font-serif text-xl sm:text-2xl font-semibold text-[#101722] truncate">
-              {isExternal ? 'External' : isOrgMode ? 'Organization' : userRole === 'Admin' ? 'Admin' : 'Individual'}
+              {isExternal ? 'External' : isOrgMode ? 'Organization' : isAdmin ? 'Admin' : 'Individual'}
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#166534]">
               <Bell className="w-3 h-3" aria-hidden="true" />
@@ -180,11 +181,11 @@ export const StorageStatsWidget = ({
             {onNavigate && (
               <button
                 type="button"
-                onClick={() => onNavigate(userRole === 'Admin' ? 'security-monitoring' : isOrgMode ? 'org-members' : 'activities')}
+                onClick={() => onNavigate(isAdmin ? 'security-monitoring' : isOrgMode ? 'org-members' : 'activities')}
                 className="inline-flex items-center gap-1 hover:underline"
               >
                 <Activity className="w-3 h-3" aria-hidden="true" />
-                {userRole === 'Admin' ? 'Security' : isOrgMode ? 'Members' : 'Activity'}
+                {isAdmin ? 'Security' : isOrgMode ? 'Members' : 'Activity'}
               </button>
             )}
           </div>

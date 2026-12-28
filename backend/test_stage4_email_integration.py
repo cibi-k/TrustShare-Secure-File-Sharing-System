@@ -453,6 +453,62 @@ def run_stage4_email_suite():
             )
             assert_true(get_trusted_client_ip(proxied_req) == "198.51.100.42", "[11] Right-to-left trusted proxy hop check failed!")
 
+        # ------------------------------------------------------------------
+        # 12. Production vs Local Email URL Resolution & Reset Token Log Safety
+        # ------------------------------------------------------------------
+        with patch.object(settings, "ENVIRONMENT", "development"), \
+             patch.object(settings, "PUBLIC_APP_URL", ""), \
+             patch.object(settings, "FRONTEND_URL", ""):
+            assert_true(
+                settings.resolved_app_url == "http://localhost:5173",
+                f"[12] Expected dev fallback http://localhost:5173, got {settings.resolved_app_url}",
+            )
+
+        with auth_ep._rate_lock:
+            auth_ep._email_action_attempts.clear()
+
+        with patch.object(settings, "ENVIRONMENT", "production"), \
+             patch.object(settings, "PUBLIC_APP_URL", "http://localhost:5173"), \
+             patch.object(settings, "FRONTEND_URL", ""):
+            assert_true(
+                settings.resolved_app_url == "https://trustshare-cibik.vercel.app",
+                f"[12] Production must never emit localhost even if env has localhost, got {settings.resolved_app_url}",
+            )
+
+        with auth_ep._rate_lock:
+            auth_ep._email_action_attempts.clear()
+
+        with patch.object(settings, "ENVIRONMENT", "production"), \
+             patch.object(settings, "PUBLIC_APP_URL", "https://trustshare-cibik.vercel.app"), \
+             patch.object(settings, "FRONTEND_URL", ""), \
+             patch.object(settings, "EMAIL_ENABLED", True), \
+             patch.object(settings, "RESEND_API_KEY", "re_test_mock_key"), \
+             patch.object(settings, "EMAIL_FROM", "TrustShare <onboarding@resend.dev>"), \
+             patch("app.services.email_service.resend.Emails.send", return_value={"id": "msg_prod_reset_01"}) as mock_prod_send:
+            prod_emails = []
+            mock_prod_send.side_effect = lambda params: (prod_emails.append(params) or {"id": "msg_prod_reset_01"})
+            r_prod_reset = client.post("/api/v1/auth/forgot-password", json={"email": u1_email})
+            assert_true(r_prod_reset.status_code == 200, f"[12] Prod forgot-password failed: {r_prod_reset.text}")
+            assert_true(len(prod_emails) == 1, "[12] Expected 1 production reset email")
+            reset_html = prod_emails[0]["html"]
+            reset_text = prod_emails[0]["text"]
+            assert_true(
+                "https://trustshare-cibik.vercel.app/reset-password?token=" in reset_html
+                and "https://trustshare-cibik.vercel.app/reset-password?token=" in reset_text,
+                f"[12] Production reset link missing https://trustshare-cibik.vercel.app/reset-password?token=: {reset_text}",
+            )
+            assert_true(
+                "localhost" not in reset_html and "localhost" not in reset_text,
+                "[12] Production reset email still contains localhost!",
+            )
+            with SessionLocal() as db:
+                recent_audits = db.query(AuditLog).filter(AuditLog.user_id == u1_id).all()
+                recent_logs = db.query(EmailDeliveryLog).filter(EmailDeliveryLog.recipient_user_id == u1_id).all()
+                for row in recent_audits:
+                    assert_true("token=" not in (row.details or ""), "[12] Reset token leaked into AuditLog details!")
+                for row in recent_logs:
+                    assert_true("token=" not in (row.error_message or "") and "token=" not in (row.subject or ""), "[12] Reset token leaked into EmailDeliveryLog!")
+
         print("ALL STAGE 4 EMAIL INTEGRATION & TOKEN SECURITY TESTS (MOCKED RESEND API) PASSED!", flush=True)
     finally:
         with auth_ep._rate_lock:

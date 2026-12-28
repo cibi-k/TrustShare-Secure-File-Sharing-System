@@ -3,63 +3,22 @@ import {
   Mail,
   Lock,
   ArrowRight,
-  ArrowLeft,
-  FolderLock,
   Eye,
   EyeOff,
-  User,
-  Building2,
-  MailCheck,
-  ShieldCheck,
   KeyRound,
 } from 'lucide-react';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
-const PORTAL_META = {
-  default: {
-    badge: null,
-    heading: 'Welcome back',
-    subtitle: 'Sign in to access your secure encrypted TrustShare workspace.',
-    icon: ShieldCheck,
-    emailPlaceholder: 'you@example.com',
-    ctaLabel: 'Sign In',
-    registerPrompt: "Don't have an account?",
-    registerCta: 'Sign up',
-    allowGoogle: true,
-    allowInviteToken: true,
-  },
-  admin: {
-    badge: 'Restricted Platform Console',
-    heading: 'Admin Console Login',
-    subtitle: 'Sign in with provisioned Administrator credentials for platform oversight.',
-    icon: ShieldCheck,
-    emailPlaceholder: 'admin@trustshare.io',
-    ctaLabel: 'Sign In as Administrator',
-    registerPrompt: null,
-    registerCta: null,
-    allowGoogle: false,
-    allowInviteToken: false,
-  },
-};
-
 export const LoginForm = ({
-  portal = 'default',
   initialEmail = '',
   onLogin,
   onGoogleLogin,
   onForgotPassword,
   onSwitchToRegister,
-  onGoAdminLogin,
   onOpenShareToken,
-  onBackToPortalSelect,
-  onBackToLanding,
 }) => {
-  const cfg = PORTAL_META[portal] || PORTAL_META.default;
-  const PortalIcon = cfg.icon;
-  const isAdminPortal = portal === 'admin';
-
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [inviteTokenInput, setInviteTokenInput] = useState('');
@@ -70,14 +29,8 @@ export const LoginForm = ({
   const [error, setError] = useState('');
   const errorBannerRef = useRef(null);
 
-  const showDevEmailShortcuts =
+  const showDevEmailShortcut =
     import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS === 'true';
-
-  const devEmailByPortal = {
-    default: { label: 'Fill Individual Dev Email', email: 'intern@trustshare.io' },
-    admin: { label: 'Fill Admin Dev Email', email: 'admin@trustshare.io' },
-  };
-  const devShortcut = devEmailByPortal[portal];
 
   const emailError =
     touched.email && email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
@@ -95,7 +48,7 @@ export const LoginForm = ({
     }
     setLoading(true);
     try {
-      await onLogin(email.trim(), password, isAdminPortal ? 'admin' : null);
+      await onLogin(email.trim(), password, null);
     } catch (err) {
       setError(err.response?.data?.detail || 'Invalid email or password. Please try again.');
       setTimeout(() => errorBannerRef.current?.focus(), 20);
@@ -122,28 +75,13 @@ export const LoginForm = ({
 
   return (
     <div className="w-full bg-white rounded-2xl p-6 sm:p-8 border border-[#E5E7EB]/90 shadow-[0_14px_40px_-16px_rgba(11,36,24,0.12)]">
-      {(isAdminPortal && (onBackToPortalSelect || onBackToLanding)) && (
-        <button
-          type="button"
-          onClick={onBackToPortalSelect || onBackToLanding}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#344256] hover:text-[#166534] mb-5 transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          Back to TrustShare Sign In
-        </button>
-      )}
-
       <div className="mb-6">
-        {cfg.badge && (
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-[11px] font-semibold mb-3">
-            <PortalIcon className="w-3.5 h-3.5" aria-hidden="true" />
-            {cfg.badge}
-          </div>
-        )}
         <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#101722]">
-          {cfg.heading}
+          Welcome back
         </h1>
-        <p className="text-sm text-[#344256] mt-1.5">{cfg.subtitle}</p>
+        <p className="text-sm text-[#344256] mt-1.5">
+          Sign in to access your secure encrypted TrustShare workspace.
+        </p>
       </div>
 
       {error && (
@@ -163,7 +101,7 @@ export const LoginForm = ({
           type="email"
           name="email"
           icon={Mail}
-          placeholder={cfg.emailPlaceholder}
+          placeholder="you@example.com"
           value={email}
           error={emailError}
           onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
@@ -226,11 +164,11 @@ export const LoginForm = ({
           isLoading={loading}
           className="w-full mt-2"
         >
-          {cfg.ctaLabel}
+          Sign In
         </Button>
       </form>
 
-      {cfg.allowGoogle && onGoogleLogin && (
+      {onGoogleLogin && (
         <div className="mt-5">
           <div className="relative flex items-center justify-center mb-4">
             <div className="border-t border-[#E5E7EB] w-full" />
@@ -244,7 +182,7 @@ export const LoginForm = ({
             disabled={loading}
             onCredential={async (payload) => {
               setError('');
-              await onGoogleLogin({ ...payload, loginPortal: isAdminPortal ? 'admin' : null });
+              await onGoogleLogin({ ...payload, loginPortal: null });
             }}
             onError={(msg) => {
               setError(msg);
@@ -254,93 +192,72 @@ export const LoginForm = ({
         </div>
       )}
 
-      {cfg.allowInviteToken && onOpenShareToken && (
+      {onOpenShareToken && showInviteBox && (
         <div className="mt-4">
-          {showInviteBox && (
-            <form onSubmit={handleOpenTokenSubmit} className="space-y-2.5 p-3.5 rounded-xl bg-[#F8FAF8] border border-[#E5E7EB] animate-fade-in">
-              <Input
-                label="Paste Share Link or Invitation Token"
-                type="text"
-                name="inviteTokenInput"
-                placeholder="Paste URL (?share=...) or token"
-                value={inviteTokenInput}
-                onChange={(e) => setInviteTokenInput(e.target.value)}
-              />
-              <div className="flex items-center gap-2">
-                <Button type="submit" variant="secondary" size="sm" className="flex-1">
-                  Open Invitation
-                </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setShowInviteBox(false)}>
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          )}
+          <form onSubmit={handleOpenTokenSubmit} className="space-y-2.5 p-3.5 rounded-xl bg-[#F8FAF8] border border-[#E5E7EB] animate-fade-in">
+            <Input
+              label="Paste Share Link or Invitation Token"
+              type="text"
+              name="inviteTokenInput"
+              placeholder="Paste URL (?share=...) or token"
+              value={inviteTokenInput}
+              onChange={(e) => setInviteTokenInput(e.target.value)}
+            />
+            <div className="flex items-center gap-2">
+              <Button type="submit" variant="secondary" size="sm" className="flex-1">
+                Open Invitation
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setShowInviteBox(false)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
         </div>
       )}
 
-      {showDevEmailShortcuts && devShortcut && (
+      {showDevEmailShortcut && (
         <div className="mt-4 pt-3 border-t border-[#E5E7EB]">
           <button
             type="button"
             onClick={() => {
-              setEmail(devShortcut.email);
+              setEmail('intern@trustshare.io');
               setPassword('');
               setError('');
             }}
             className="w-full py-2 px-3 text-xs font-medium text-[#172235] bg-[#F7F8FA] hover:bg-[#DCFCE7] hover:text-[#166534] rounded-xl border border-[#E5E7EB] transition-colors"
           >
-            {devShortcut.label}
+            Fill Dev Account Email
           </button>
         </div>
       )}
 
-      {isAdminPortal ? (
-        <p className="mt-6 text-center text-[11px] text-[#344256]/80">
-          Public Admin registration is disabled. Administrator credentials are provisioned internally.
-        </p>
-      ) : (
-        <div className="mt-6 space-y-3">
-          {cfg.registerPrompt && onSwitchToRegister && (
-            <p className="text-center text-xs text-[#344256]">
-              {cfg.registerPrompt}{' '}
-              <button
-                type="button"
-                onClick={onSwitchToRegister}
-                className="text-[#15803D] hover:text-[#166534] font-semibold inline-flex items-center gap-1 hover:underline underline-offset-2"
-              >
-                {cfg.registerCta} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </p>
-          )}
+      <div className="mt-6 space-y-3">
+        {onSwitchToRegister && (
+          <p className="text-center text-xs text-[#344256]">
+            Don&apos;t have an account?{' '}
+            <button
+              type="button"
+              onClick={onSwitchToRegister}
+              className="text-[#15803D] hover:text-[#166534] font-semibold inline-flex items-center gap-1 hover:underline underline-offset-2"
+            >
+              Sign up <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </p>
+        )}
 
-          <div className="pt-3 border-t border-[#E5E7EB]/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#344256]/85">
-            {cfg.allowInviteToken && onOpenShareToken ? (
-              <button
-                type="button"
-                onClick={() => setShowInviteBox((prev) => !prev)}
-                className="inline-flex items-center gap-1 hover:text-[#166534] transition-colors"
-              >
-                <KeyRound className="w-3 h-3 text-[#15803D]" aria-hidden="true" />
-                External invitation?
-              </button>
-            ) : (
-              <span />
-            )}
-
-            {onGoAdminLogin && (
-              <button
-                type="button"
-                onClick={onGoAdminLogin}
-                className="inline-flex items-center gap-1 font-medium text-[#344256] hover:text-[#166534] transition-colors"
-              >
-                <ShieldCheck className="w-3 h-3 text-[#15803D]" aria-hidden="true" />
-                Admin Login
-              </button>
-            )}
+        {onOpenShareToken && (
+          <div className="pt-3 border-t border-[#E5E7EB]/80 flex items-center justify-center text-[11px] text-[#344256]/85">
+            <button
+              type="button"
+              onClick={() => setShowInviteBox((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 hover:text-[#166534] transition-colors"
+            >
+              <KeyRound className="w-3 h-3 text-[#15803D]" aria-hidden="true" />
+              Have an external invitation token?
+            </button>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };

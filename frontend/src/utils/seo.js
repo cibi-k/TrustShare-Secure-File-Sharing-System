@@ -22,7 +22,6 @@ export const TAB_TO_PATH = {
 export const AUTH_TO_PATH = {
   landing: '/overview',
   login: '/',
-  'login-admin': '/login/admin',
   'register-select': '/register',
   register: '/register/individual',
   'register-organization': '/register/organization',
@@ -55,6 +54,12 @@ export function getAccountCategory(user) {
   return 'individual';
 }
 
+export function isAdminRole(user) {
+  if (!user) return false;
+  const r = (user.role || '').trim().toLowerCase();
+  return r === 'admin' || (user.account_type || '').trim().toLowerCase() === 'admin';
+}
+
 export function isExternalRole(user) {
   if (!user) return false;
   const r = (user.role || '').toLowerCase();
@@ -68,11 +73,11 @@ export function parseUrlPath(pathname = '/') {
     clean === '/login' ||
     clean === '/login/individual' ||
     clean === '/login/organization' ||
-    clean === '/login/external'
+    clean === '/login/external' ||
+    clean === '/login/admin'
   ) {
     return { authView: 'login', tab: 'dashboard' };
   }
-  if (clean === '/login/admin') return { authView: 'login-admin', tab: 'dashboard' };
   if (clean === '/register') return { authView: 'register-select', tab: 'dashboard' };
   if (clean === '/register/individual') return { authView: 'register', tab: 'dashboard' };
   if (clean === '/register/organization') return { authView: 'register-organization', tab: 'dashboard' };
@@ -155,14 +160,9 @@ export const TAB_METADATA = {
     isPrivate: false,
   },
   'login-external': {
-    title: 'External User Login | TrustShare',
-    description: 'Access files shared with you through verified invitations.',
+    title: 'Sign In | TrustShare',
+    description: 'Sign in to access your encrypted TrustShare workspace.',
     isPrivate: false,
-  },
-  'login-admin': {
-    title: 'Administrator Console Login | TrustShare',
-    description: 'Restricted TrustShare platform governance authentication.',
-    isPrivate: true,
   },
   'register-select': {
     title: 'Sign Up | TrustShare',

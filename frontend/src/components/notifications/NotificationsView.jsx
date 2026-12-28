@@ -13,6 +13,7 @@ import {
 import api from '../../services/api';
 import { Badge } from '../ui/ProgressBar';
 import { Button } from '../ui/Button';
+import { isAdminRole } from '../../utils/seo';
 
 const NOTIFICATION_TYPES = [
   { value: '', label: 'All Notification Types' },
@@ -29,7 +30,7 @@ const NOTIFICATION_TYPES = [
 ];
 
 export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast }) => {
-  const isAdmin = currentUser?.role === 'Admin';
+  const isAdmin = isAdminRole(currentUser);
   const [viewMode, setViewMode] = useState('mine'); // 'mine' | 'admin-security'
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [typeFilter, setTypeFilter] = useState('');
