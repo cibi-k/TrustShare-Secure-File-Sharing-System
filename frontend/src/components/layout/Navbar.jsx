@@ -15,7 +15,7 @@ import {
 import api from '../../services/api';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/ProgressBar';
-import { isExternalRole } from '../../utils/seo';
+import { isAdminRole, isExternalRole } from '../../utils/seo';
 
 export const Navbar = ({
   user,
@@ -104,7 +104,7 @@ export const Navbar = ({
     !isExternal &&
     (user?.organization?.member_role !== 'viewer');
   const displayRoleLabel =
-    user?.role === 'Admin'
+    isAdminRole(user)
       ? 'Administrator'
       : user?.organization && user?.role !== 'User'
         ? `Organization (${user.organization.member_role})`

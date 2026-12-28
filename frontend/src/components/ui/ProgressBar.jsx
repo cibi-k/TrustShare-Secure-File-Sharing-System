@@ -1,11 +1,25 @@
 import React from 'react';
 
-export const ProgressBar = ({ progress = 0, className = '', showLabel = false, animated = false }) => {
+export const ProgressBar = ({
+  progress = 0,
+  className = '',
+  showLabel = false,
+  animated = false,
+  variant = 'quota', // 'quota' | 'upload' | 'success' | 'error'
+}) => {
   const clamped = Math.min(100, Math.max(0, progress));
 
   let color = 'bg-gradient-to-r from-[#166534] to-[#15803D]';
-  if (clamped > 90) color = 'bg-rose-600';
-  else if (clamped > 75) color = 'bg-amber-500';
+  let trackClass = 'bg-[#DCFCE7]/80 border border-[#15803D]/15';
+  if (variant === 'upload' || variant === 'success') {
+    color = 'bg-gradient-to-r from-[#166534] via-[#15803D] to-[#22C55E]';
+  } else if (variant === 'error') {
+    color = 'bg-rose-500';
+    trackClass = 'bg-rose-100 border border-rose-200';
+  } else {
+    if (clamped > 90) color = 'bg-rose-600';
+    else if (clamped > 75) color = 'bg-amber-500';
+  }
 
   return (
     <div className={`w-full ${className}`}>
@@ -14,7 +28,7 @@ export const ProgressBar = ({ progress = 0, className = '', showLabel = false, a
         aria-valuenow={Math.round(clamped)}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="w-full bg-[#DCFCE7]/80 border border-[#15803D]/15 rounded-full h-2 overflow-hidden"
+        className={`w-full ${trackClass} rounded-full h-2 overflow-hidden`}
       >
         <div
           className={`relative h-full rounded-full transition-all duration-300 ease-out overflow-hidden ${color}`}

@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { ProgressBar } from '../ui/ProgressBar';
-import { isExternalRole } from '../../utils/seo';
+import { isAdminRole, isExternalRole } from '../../utils/seo';
 
 const SidebarPanel = ({
   currentTab,
@@ -131,7 +131,7 @@ const SidebarPanel = ({
                 ? user.organization.name
                 : isExternalRole(user)
                   ? 'External Collaborator'
-                  : user?.role === 'Admin'
+                  : isAdminRole(user)
                     ? 'Admin Console'
                     : 'Vault Workspace'}
             </span>
@@ -150,7 +150,7 @@ const SidebarPanel = ({
       </div>
 
       {/* Workspace Mode Switcher when Individual belongs to an Organization */}
-      {user?.organization && user?.role !== 'Organization' && user?.role !== 'Admin' && (
+      {user?.organization && user?.role !== 'Organization' && !isAdminRole(user) && (
         <div className="px-3 pt-3">
           <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F7F8FA] border border-[#E5E7EB]">
             <button
@@ -312,7 +312,7 @@ export const Sidebar = ({
     : [];
 
   const adminItems =
-    userRole === 'Admin'
+    isAdminRole(user || { role: userRole })
       ? [
           { id: 'admin', label: 'Platform Governance', icon: ShieldCheck },
           { id: 'audit-logs', label: 'Audit Logs', icon: ClipboardList },

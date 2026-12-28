@@ -28,7 +28,7 @@ services:
       - key: FILE_ENCRYPTION_KEY
         sync: false
       - key: FRONTEND_URL
-        sync: false
+        value: https://trustshare-cibik.vercel.app
       - key: CORS_ORIGIN_REGEX
         value: https://.*\.vercel\.app
       - key: AWS_ACCESS_KEY_ID
@@ -46,7 +46,7 @@ services:
       - key: EMAIL_ENABLED
         value: "true"
       - key: PUBLIC_APP_URL
-        sync: false
+        value: https://trustshare-cibik.vercel.app
       - key: TRUSTED_PROXY_IPS
         value: "127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
       - key: FORWARDED_ALLOW_IPS

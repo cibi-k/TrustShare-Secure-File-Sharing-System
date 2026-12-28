@@ -10,6 +10,7 @@ import {
   TAB_TO_PATH,
   applyRouteMetadata,
   getAccountCategory,
+  isAdminRole,
   isExternalRole,
   parseUrlPath,
 } from './utils/seo';
@@ -177,7 +178,7 @@ export default function App() {
       const parsed = parseUrlPath(window.location.pathname);
       setAuthView(parsed.authView);
       const safeTab =
-        user && ADMIN_ONLY_TABS.has(parsed.tab) && user.role !== 'Admin'
+        user && ADMIN_ONLY_TABS.has(parsed.tab) && !isAdminRole(user)
           ? 'access-denied'
           : user && ORG_ONLY_TABS.has(parsed.tab) && !user.organization
             ? 'access-denied'
@@ -186,7 +187,7 @@ export default function App() {
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [user?.role, user?.organization?.id]);
+  }, [user?.role, user?.account_type, user?.organization?.id]);
 
   const navigateAuth = (nextAuth, emailHint = '') => {
     if (emailHint !== undefined) setPrefillEmail(emailHint || '');
@@ -205,7 +206,7 @@ export default function App() {
   };
 
   const navigateWithTransition = (nextTab) => {
-    if (ADMIN_ONLY_TABS.has(nextTab) && user?.role !== 'Admin') return;
+    if (ADMIN_ONLY_TABS.has(nextTab) && !isAdminRole(user)) return;
     if (ORG_ONLY_TABS.has(nextTab) && !user?.organization) return;
 
     const update = () => {
@@ -267,7 +268,7 @@ export default function App() {
   };
 
   const fetchPendingOrgInvites = async () => {
-    if (!getAccessToken() || user?.role === 'Admin') return;
+    if (!getAccessToken() || isAdminRole(user)) return;
     try {
       const res = await api.get('/organizations/invitations/mine');
       setPendingOrgInvites((res.data || []).filter((i) => i.status === 'pending'));
@@ -390,7 +391,7 @@ export default function App() {
       window.location.pathname === '/forgot-password' ||
       window.location.pathname === '/reset-password';
 
-    if (ADMIN_ONLY_TABS.has(currentTab) && user.role !== 'Admin') {
+    if (ADMIN_ONLY_TABS.has(currentTab) && !isAdminRole(user)) {
       setCurrentTab('access-denied');
     } else if (ORG_ONLY_TABS.has(currentTab) && !user.organization) {
       setCurrentTab('access-denied');
@@ -860,44 +861,32 @@ export default function App() {
       );
     }
 
-    const activePortal = authView === 'login-admin' ? 'admin' : 'default';
     return (
-      <LoginPage key={activePortal}>
+      <LoginPage key="login">
         <LoginForm
-          portal={activePortal}
           initialEmail={prefillEmail}
           onLogin={async (emailVal, pwVal, portalName) => {
             const loggedIn = await login(emailVal, pwVal, portalName);
             routeAuthenticatedUser(loggedIn);
             return loggedIn;
           }}
-          onGoogleLogin={
-            activePortal === 'default'
-              ? async (payload) => {
-                  const res = await loginWithGoogle({
-                    ...payload,
-                    loginPortal: null,
-                    requireOnboarding: true,
-                  });
-                  if (res?.onboarding_required) {
-                    setGoogleOnboarding(res);
-                    navigateAuth('google-onboarding');
-                    return res;
-                  }
-                  routeAuthenticatedUser(res);
-                  return res;
-                }
-              : undefined
-          }
+          onGoogleLogin={async (payload) => {
+            const res = await loginWithGoogle({
+              ...payload,
+              loginPortal: null,
+              requireOnboarding: true,
+            });
+            if (res?.onboarding_required) {
+              setGoogleOnboarding(res);
+              navigateAuth('google-onboarding');
+              return res;
+            }
+            routeAuthenticatedUser(res);
+            return res;
+          }}
           onForgotPassword={() => navigateAuth('forgot-password')}
-          onSwitchToRegister={
-            activePortal === 'default' ? () => navigateAuth('register-select') : undefined
-          }
-          onGoAdminLogin={
-            activePortal === 'default' ? () => navigateAuth('login-admin') : undefined
-          }
-          onOpenShareToken={activePortal === 'default' ? handleOpenShareToken : undefined}
-          onBackToPortalSelect={activePortal === 'admin' ? () => navigateAuth('login') : undefined}
+          onSwitchToRegister={() => navigateAuth('register-select')}
+          onOpenShareToken={handleOpenShareToken}
         />
       </LoginPage>
     );
@@ -1117,23 +1106,23 @@ export default function App() {
                 headingId="workspace-view-heading"
               />
             </Suspense>
-          ) : currentTab === 'audit-logs' && user.role === 'Admin' ? (
+          ) : currentTab === 'audit-logs' && isAdminRole(user) ? (
             <Suspense fallback={<SkeletonCard rows={5} label="Loading audit logs..." />}>
               <AuditLogsView />
             </Suspense>
-          ) : currentTab === 'reports' && user.role === 'Admin' ? (
+          ) : currentTab === 'reports' && isAdminRole(user) ? (
             <Suspense fallback={<SkeletonCard rows={5} label="Loading reports..." />}>
               <ReportsView onToast={showToast} />
             </Suspense>
-          ) : currentTab === 'storage-analytics' && user.role === 'Admin' ? (
+          ) : currentTab === 'storage-analytics' && isAdminRole(user) ? (
             <Suspense fallback={<SkeletonCard rows={5} label="Loading analytics..." />}>
               <StorageAnalyticsView />
             </Suspense>
-          ) : currentTab === 'security-monitoring' && user.role === 'Admin' ? (
+          ) : currentTab === 'security-monitoring' && isAdminRole(user) ? (
             <Suspense fallback={<SkeletonCard rows={5} label="Loading security center..." />}>
               <SecurityMonitoringView onToast={showToast} />
             </Suspense>
-          ) : currentTab === 'admin' && user.role === 'Admin' ? (
+          ) : currentTab === 'admin' && isAdminRole(user) ? (
             <Suspense fallback={<SkeletonCard rows={5} label="Loading user governance..." />}>
               <AdminGovernanceView currentUser={user} onToast={showToast} />
             </Suspense>

@@ -114,8 +114,21 @@ def run_four_role_suite():
             json={"email": "admin@trustshare.io", "password": "AdminPassword123!", "login_portal": "admin"},
         )
         assert_true(r_adm.status_code == 200 and r_adm.json()["user"]["account_type"] == "admin", "Admin portal login failed")
-        adm_hdr = {"Authorization": f"Bearer {r_adm.json()['access_token']}"}
-        print("[4-ROLE] 1. Admin portal isolation & public Admin block PASSED", flush=True)
+
+        # Unified login form sends no login_portal; Admin must authenticate cleanly & access Admin RBAC routes
+        r_adm_unified = client.post(
+            "/api/v1/auth/login",
+            json={"email": "admin@trustshare.io", "password": "AdminPassword123!"},
+        )
+        assert_true(
+            r_adm_unified.status_code == 200
+            and r_adm_unified.json()["user"]["role"] == "Admin"
+            and r_adm_unified.json()["user"]["account_type"] == "admin",
+            f"Admin unified login failed: {r_adm_unified.text}",
+        )
+        adm_hdr = {"Authorization": f"Bearer {r_adm_unified.json()['access_token']}"}
+        assert_true(client.get("/api/v1/auth/users", headers=adm_hdr).status_code == 200, "Admin RBAC /users failed")
+        print("[4-ROLE] 1. Admin unified & portal isolation + public Admin block PASSED", flush=True)
 
         # 2. Journey 1: Individual User registers, signs in, uploads, and shares
         r_ind_reg = client.post(

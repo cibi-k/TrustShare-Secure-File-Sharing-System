@@ -13,6 +13,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { Badge } from '../ui/ProgressBar';
+import { isAdminRole } from '../../utils/seo';
 
 export const RecentActivityList = ({
   activities,
@@ -148,7 +149,7 @@ export const RecentActivityList = ({
           <p className="text-xs text-[#344256] py-3 text-center">No recent notifications.</p>
         )}
 
-        {userRole === 'Admin' && onOpenSecurityCenter && (
+        {isAdminRole({ role: userRole }) && onOpenSecurityCenter && (
           <button
             type="button"
             onClick={onOpenSecurityCenter}
