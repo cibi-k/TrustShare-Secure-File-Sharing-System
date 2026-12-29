@@ -10,7 +10,7 @@ from app.core.database import get_db
 from app.core.redis_client import set_cache
 from app.core.security import create_access_token, get_password_hash, hash_opaque_token
 from app.models.file import File
-from app.models.organization import Organization, OrganizationMember
+from app.models.organization import FolderPermission, Organization, OrganizationMember, Team, TeamMember
 from app.models.permission import FilePermission
 from app.models.user import User
 from app.schemas.audit_schema import PaginatedActivityAuditResponse
@@ -24,6 +24,11 @@ from app.schemas.organization_schema import (
     OrganizationMemberResponse,
     OrganizationMemberUpdateRequest,
     OrganizationUpdate,
+    TeamCreateRequest,
+    TeamMemberAssignRequest,
+    TeamMemberRoleUpdateRequest,
+    TeamMemberSummary,
+    TeamResponse,
 )
 from app.services.audit_service import query_activity_audit_logs, record_event
 from app.services.auth_service import (
@@ -266,6 +271,44 @@ def accept_org_invite_authenticated(
     )
     db.commit()
     return {"message": f"Joined {org.name} as {member_row.member_role}.", "user": serialize_user_response(db, current_user)}
+
+
+@router.post("/invitations/{member_id}/decline")
+def decline_org_invite_authenticated(
+    member_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Authenticated user declines a pending organization membership invitation addressed to their email."""
+    member_row = (
+        db.query(OrganizationMember)
+        .filter(
+            OrganizationMember.id == member_id,
+            func.lower(OrganizationMember.invited_email) == current_user.email.lower().strip(),
+        )
+        .first()
+    )
+    if not member_row or member_row.status != "pending":
+        raise HTTPException(status_code=404, detail="Pending organization invitation not found.")
+    org = db.query(Organization).filter(Organization.id == member_row.organization_id).first()
+    member_row.status = "revoked"
+    member_row.invite_token_hash = None
+    db.add(member_row)
+    record_event(
+        db,
+        action="ORG_INVITATION_DECLINED",
+        details=f"User '{current_user.email}' declined organization invitation to '{org.name if org else member_row.organization_id}'",
+        user=current_user,
+        organization_id=member_row.organization_id,
+        resource=org.name if org else member_row.organization_id,
+        status="SUCCESS",
+        activity_category="AUTH",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+    return {"message": "Organization invitation declined."}
 
 
 @router.get("/invitations/token/{invite_token}", response_model=OrganizationInvitePreviewResponse)
@@ -700,3 +743,320 @@ def update_organization_admin(
         is_active=bool(org.is_active),
         created_at=org.created_at,
     )
+
+
+def _serialize_team(db: Session, team: Team) -> TeamResponse:
+    rows = (
+        db.query(TeamMember, User)
+        .join(User, TeamMember.user_id == User.id)
+        .filter(TeamMember.team_id == team.id)
+        .order_by(TeamMember.created_at.asc())
+        .all()
+    )
+    members = [
+        TeamMemberSummary(
+            id=tm.id,
+            team_id=tm.team_id,
+            user_id=u.id,
+            email=u.email,
+            full_name=u.full_name,
+            team_role=tm.team_role,
+            created_at=tm.created_at,
+        )
+        for tm, u in rows
+    ]
+    shared_folders_count = (
+        db.query(FolderPermission)
+        .filter(FolderPermission.team_id == team.id, FolderPermission.is_revoked == False)
+        .count()
+    )
+    return TeamResponse(
+        id=team.id,
+        organization_id=team.organization_id,
+        name=team.name,
+        description=team.description,
+        member_count=len(members),
+        shared_folders_count=shared_folders_count,
+        members=members,
+        created_at=team.created_at,
+        updated_at=team.updated_at,
+    )
+
+
+@router.get("/teams", response_model=List[TeamResponse])
+def list_organization_teams(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_not_guest),
+):
+    """List teams and team rosters inside the active organization workspace."""
+    org, _member = require_org_membership(db, user=current_user, request=request)
+    teams = (
+        db.query(Team)
+        .filter(Team.organization_id == org.id, Team.is_active == True)
+        .order_by(Team.created_at.asc())
+        .all()
+    )
+    return [_serialize_team(db, t) for t in teams]
+
+
+@router.post("/teams", response_model=TeamResponse, status_code=status.HTTP_201_CREATED)
+def create_organization_team(
+    team_in: TeamCreateRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_not_guest),
+):
+    """Create a named team within the active organization (Owner or Manager only)."""
+    org, _member = require_org_membership(
+        db,
+        user=current_user,
+        allowed_roles=("owner", "manager"),
+        request=request,
+    )
+    clean_name = team_in.name.strip()
+    if len(clean_name) < 2:
+        raise HTTPException(status_code=400, detail="Team name must be at least 2 characters.")
+    if (
+        db.query(Team)
+        .filter(Team.organization_id == org.id, func.lower(Team.name) == clean_name.lower(), Team.is_active == True)
+        .first()
+    ):
+        raise HTTPException(status_code=400, detail="A team with this name already exists in this organization.")
+
+    team = Team(
+        organization_id=org.id,
+        name=clean_name,
+        description=(team_in.description or "").strip()[:300] or None,
+        created_by_user_id=current_user.id,
+        is_active=True,
+    )
+    db.add(team)
+    db.flush()
+
+    creator_tm = TeamMember(
+        team_id=team.id,
+        organization_id=org.id,
+        user_id=current_user.id,
+        team_role="admin",
+    )
+    db.add(creator_tm)
+    record_event(
+        db,
+        action="TEAM_CREATED",
+        details=f"Created team '{clean_name}' inside organization '{org.name}'",
+        user=current_user,
+        organization_id=org.id,
+        resource=clean_name,
+        status="SUCCESS",
+        activity_category="ADMIN",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+    db.refresh(team)
+    return _serialize_team(db, team)
+
+
+def _require_team_manager(db: Session, *, team_id: str, current_user: User, request: Request) -> tuple[Organization, Team]:
+    org, org_member = require_org_membership(db, user=current_user, request=request)
+    team = db.query(Team).filter(Team.id == team_id, Team.organization_id == org.id, Team.is_active == True).first()
+    if not team:
+        raise HTTPException(status_code=404, detail="Team not found in this organization.")
+    if org_member.member_role in ("owner", "manager"):
+        return org, team
+    caller_tm = (
+        db.query(TeamMember)
+        .filter(TeamMember.team_id == team.id, TeamMember.user_id == current_user.id)
+        .first()
+    )
+    if caller_tm and caller_tm.team_role == "admin":
+        return org, team
+    record_event(
+        db,
+        action="UNAUTHORIZED_ACCESS",
+        details=f"Blocked non-manager team administration attempt on team '{team.name}'",
+        user=current_user,
+        organization_id=org.id,
+        resource=team.name,
+        status="DENIED",
+        activity_category="SECURITY",
+        request=request,
+        isolated=True,
+    )
+    raise HTTPException(status_code=403, detail="Only Organization Owners/Managers or Team Admins can manage team members.")
+
+
+@router.post("/teams/{team_id}/members", response_model=TeamResponse)
+def assign_team_member(
+    team_id: str,
+    assign_in: TeamMemberAssignRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_not_guest),
+):
+    """Assign an active organization member to a team with team_role (admin | member | viewer)."""
+    org, team = _require_team_manager(db, team_id=team_id, current_user=current_user, request=request)
+    normalized_role = (assign_in.team_role or "member").strip().lower()
+    if normalized_role not in ("admin", "member", "viewer"):
+        raise HTTPException(status_code=400, detail="team_role must be 'admin', 'member', or 'viewer'.")
+
+    target_org_member = (
+        db.query(OrganizationMember)
+        .filter(
+            OrganizationMember.organization_id == org.id,
+            OrganizationMember.user_id == assign_in.user_id,
+            OrganizationMember.status == "active",
+        )
+        .first()
+    )
+    if not target_org_member:
+        raise HTTPException(status_code=404, detail="Target user is not an active member of this organization.")
+
+    target_user = db.query(User).filter(User.id == assign_in.user_id).first()
+    existing_tm = (
+        db.query(TeamMember)
+        .filter(TeamMember.team_id == team.id, TeamMember.user_id == assign_in.user_id)
+        .first()
+    )
+    if existing_tm:
+        existing_tm.team_role = normalized_role
+        db.add(existing_tm)
+        detail_msg = f"Updated '{target_user.email if target_user else assign_in.user_id}' role in team '{team.name}' -> {normalized_role}"
+    else:
+        db.add(
+            TeamMember(
+                team_id=team.id,
+                organization_id=org.id,
+                user_id=assign_in.user_id,
+                team_role=normalized_role,
+            )
+        )
+        detail_msg = f"Added '{target_user.email if target_user else assign_in.user_id}' to team '{team.name}' ({normalized_role})"
+
+    record_event(
+        db,
+        action="TEAM_MEMBER_UPDATED",
+        details=detail_msg,
+        user=current_user,
+        organization_id=org.id,
+        resource=team.name,
+        status="SUCCESS",
+        activity_category="ADMIN",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+    if target_user and target_user.id != current_user.id:
+        create_notification(
+            db,
+            recipient_user_id=target_user.id,
+            notification_type="ORG_INVITATION",
+            severity="INFO",
+            title=f"Team Assignment: {team.name}",
+            description=f"You were assigned to team '{team.name}' ({normalized_role}) in '{org.name}'.",
+            resource=team.name,
+        )
+    return _serialize_team(db, team)
+
+
+@router.patch("/teams/{team_id}/members/{team_member_id}", response_model=TeamResponse)
+def update_team_member_role(
+    team_id: str,
+    team_member_id: str,
+    patch: TeamMemberRoleUpdateRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_not_guest),
+):
+    """Update a member's team role inside an organization team."""
+    org, team = _require_team_manager(db, team_id=team_id, current_user=current_user, request=request)
+    normalized_role = (patch.team_role or "").strip().lower()
+    if normalized_role not in ("admin", "member", "viewer"):
+        raise HTTPException(status_code=400, detail="team_role must be 'admin', 'member', or 'viewer'.")
+
+    tm = db.query(TeamMember).filter(TeamMember.id == team_member_id, TeamMember.team_id == team.id).first()
+    if not tm:
+        raise HTTPException(status_code=404, detail="Team member not found.")
+    tm.team_role = normalized_role
+    db.add(tm)
+    record_event(
+        db,
+        action="TEAM_MEMBER_UPDATED",
+        details=f"Changed team member {tm.user_id} role to {normalized_role} in '{team.name}'",
+        user=current_user,
+        organization_id=org.id,
+        resource=team.name,
+        status="SUCCESS",
+        activity_category="ADMIN",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+    return _serialize_team(db, team)
+
+
+@router.delete("/teams/{team_id}/members/{team_member_id}", response_model=TeamResponse)
+def remove_team_member(
+    team_id: str,
+    team_member_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_not_guest),
+):
+    """Remove a member from an organization team."""
+    org, team = _require_team_manager(db, team_id=team_id, current_user=current_user, request=request)
+    tm = db.query(TeamMember).filter(TeamMember.id == team_member_id, TeamMember.team_id == team.id).first()
+    if not tm:
+        raise HTTPException(status_code=404, detail="Team member not found.")
+    removed_uid = tm.user_id
+    db.delete(tm)
+    record_event(
+        db,
+        action="TEAM_MEMBER_REMOVED",
+        details=f"Removed user {removed_uid} from team '{team.name}'",
+        user=current_user,
+        organization_id=org.id,
+        resource=team.name,
+        status="SUCCESS",
+        activity_category="ADMIN",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+    return _serialize_team(db, team)
+
+
+@router.delete("/teams/{team_id}")
+def delete_organization_team(
+    team_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_not_guest),
+):
+    """Delete an organization team and revoke associated team folder shares."""
+    org, _member = require_org_membership(
+        db,
+        user=current_user,
+        allowed_roles=("owner", "manager"),
+        request=request,
+    )
+    team = db.query(Team).filter(Team.id == team_id, Team.organization_id == org.id).first()
+    if not team:
+        raise HTTPException(status_code=404, detail="Team not found.")
+    t_name = team.name
+    db.delete(team)
+    record_event(
+        db,
+        action="TEAM_DELETED",
+        details=f"Deleted team '{t_name}' from organization '{org.name}'",
+        user=current_user,
+        organization_id=org.id,
+        resource=t_name,
+        status="SUCCESS",
+        activity_category="ADMIN",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+    return {"message": f"Team '{t_name}' deleted."}

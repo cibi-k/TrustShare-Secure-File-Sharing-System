@@ -12,6 +12,7 @@ class FilePermission(Base):
     shared_with_email = Column(String(255), index=True, nullable=True)
     created_by_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="SET NULL"), index=True, nullable=True)
+    team_id = Column(String(36), ForeignKey("teams.id", ondelete="CASCADE"), index=True, nullable=True)
     
     access_level = Column(String(20), default="viewer", nullable=False)  # "viewer" | "editor"
     share_scope = Column(String(20), default="external", server_default="external", nullable=False)  # "internal" | "external" | "link"

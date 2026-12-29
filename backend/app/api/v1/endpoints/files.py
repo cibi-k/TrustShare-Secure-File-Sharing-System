@@ -14,7 +14,7 @@ from app.core.database import get_db
 from app.core.redis_client import get_redis_client, delete_cache
 from app.models.file import File
 from app.models.folder import Folder
-from app.models.organization import Organization, OrganizationMember
+from app.models.organization import Organization, OrganizationMember, Team, TeamMember
 from app.models.user import User
 from app.models.permission import FilePermission
 from app.schemas.file_schema import (
@@ -227,15 +227,25 @@ def _get_authorized_file_or_404(
         raise HTTPException(status_code=403, detail="Only the file owner can perform this action")
 
     now = datetime.now(timezone.utc)
+    user_team_ids = [
+        row[0]
+        for row in db.query(TeamMember.team_id)
+        .filter(TeamMember.user_id == current_user.id)
+        .all()
+    ]
+    perm_filters = [
+        FilePermission.shared_with_user_id == current_user.id,
+        func.lower(FilePermission.shared_with_email) == current_user.email.lower(),
+    ]
+    if user_team_ids:
+        perm_filters.append(FilePermission.team_id.in_(user_team_ids))
+
     perms = (
         db.query(FilePermission)
         .filter(
             FilePermission.file_id == file_id,
             FilePermission.is_revoked == False,
-            or_(
-                FilePermission.shared_with_user_id == current_user.id,
-                func.lower(FilePermission.shared_with_email) == current_user.email.lower(),
-            ),
+            or_(*perm_filters),
         )
         .all()
     )
@@ -602,16 +612,26 @@ def list_shared_with_me(
 ):
     """Retrieve files and invitations shared directly with this user."""
     now = datetime.now(timezone.utc)
+    user_team_ids = [
+        row[0]
+        for row in db.query(TeamMember.team_id)
+        .filter(TeamMember.user_id == current_user.id)
+        .all()
+    ]
+    share_match = [
+        FilePermission.shared_with_user_id == current_user.id,
+        func.lower(FilePermission.shared_with_email) == current_user.email.lower(),
+    ]
+    if user_team_ids:
+        share_match.append(FilePermission.team_id.in_(user_team_ids))
+
     q = (
         db.query(FilePermission, File, User)
         .join(File, FilePermission.file_id == File.id)
         .join(User, File.owner_id == User.id)
         .filter(
             File.is_trashed == False,
-            or_(
-                FilePermission.shared_with_user_id == current_user.id,
-                func.lower(FilePermission.shared_with_email) == current_user.email.lower(),
-            ),
+            or_(*share_match),
         )
     )
     if not include_unavailable:
@@ -636,7 +656,9 @@ def list_shared_with_me(
             continue
 
         inv_status = getattr(perm, "invitation_status", None) or "accepted"
-        if is_revoked:
+        if inv_status == "declined":
+            status_label = "declined"
+        elif is_revoked:
             status_label = "revoked"
         elif is_expired:
             status_label = "expired"
@@ -777,6 +799,66 @@ def accept_file_share_invitation(
     return {
         "message": f"Invitation accepted for '{file_obj.original_name}'.",
         "file_id": file_obj.id,
+        "permission_id": permission.id,
+    }
+
+
+@router.post("/invitations/{share_token}/decline")
+def decline_file_share_invitation(
+    share_token: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Decline a file-sharing invitation addressed to the authenticated user and lock access."""
+    permission = db.query(FilePermission).filter(FilePermission.share_token == share_token.strip()).first()
+    if not permission:
+        raise HTTPException(status_code=404, detail="Share invitation link is invalid or unavailable.")
+    if permission.is_revoked:
+        raise HTTPException(status_code=410, detail="This share invitation is already revoked or declined.")
+    if (
+        permission.shared_with_email
+        and permission.shared_with_email.lower().strip() != current_user.email.lower().strip()
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="This invitation is addressed to a different email address.",
+        )
+
+    file_obj = db.query(File).filter(File.id == permission.file_id).first()
+    permission.shared_with_user_id = current_user.id
+    permission.invitation_status = "declined"
+    permission.is_revoked = True
+    db.add(permission)
+    record_event(
+        db,
+        action="SHARE_INVITATION_DECLINED",
+        details=f"Declined share invitation for '{file_obj.original_name if file_obj else permission.file_id}'",
+        user=current_user,
+        organization_id=file_obj.organization_id if file_obj else None,
+        file_id=permission.file_id,
+        resource=file_obj.original_name if file_obj else permission.file_id,
+        status="SUCCESS",
+        activity_category="SHARING",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+
+    if file_obj and file_obj.owner_id != current_user.id:
+        from app.services.notification_service import create_notification
+
+        create_notification(
+            db,
+            recipient_user_id=file_obj.owner_id,
+            notification_type="SHARE_REVOKED",
+            severity="INFO",
+            title=f"Share Invitation Declined: '{file_obj.original_name}'",
+            description=f"{current_user.email} declined your file-sharing invitation.",
+            resource=file_obj.original_name,
+        )
+    return {
+        "message": "Invitation declined.",
         "permission_id": permission.id,
     }
 
@@ -1492,6 +1574,7 @@ def list_file_shares(
             share_token=p.share_token,
             share_url=f"{base_url}/api/v1/files/shared/{p.share_token}",
             shared_with_email=p.shared_with_email,
+            team_id=getattr(p, "team_id", None),
             expires_at=p.expires_at,
             is_revoked=p.is_revoked,
             created_at=p.created_at,
@@ -1620,6 +1703,18 @@ def share_file(
         raise HTTPException(status_code=400, detail="access_level must be 'viewer' or 'editor'")
 
     target_email = share_in.shared_with_email.lower().strip() if share_in.shared_with_email else None
+    target_team = None
+    if getattr(share_in, "team_id", None):
+        if not file.organization_id:
+            raise HTTPException(status_code=400, detail="Team sharing is only available for organization files.")
+        target_team = (
+            db.query(Team)
+            .filter(Team.id == share_in.team_id, Team.organization_id == file.organization_id, Team.is_active == True)
+            .first()
+        )
+        if not target_team:
+            raise HTTPException(status_code=404, detail="Target team not found in this organization.")
+
     target_user_id = None
     if target_email:
         target_user = db.query(User).filter(func.lower(User.email) == target_email).first()
@@ -1627,7 +1722,9 @@ def share_file(
             target_user_id = target_user.id
 
     requested_scope = (getattr(share_in, "share_scope", None) or "").strip().lower()
-    if requested_scope in ("internal", "external", "link"):
+    if target_team is not None:
+        resolved_scope = "internal"
+    elif requested_scope in ("internal", "external", "link"):
         resolved_scope = requested_scope
     elif file.organization_id and target_email:
         org_member_match = (
@@ -1656,16 +1753,17 @@ def share_file(
         shared_with_email=target_email,
         created_by_user_id=current_user.id,
         organization_id=file.organization_id,
+        team_id=target_team.id if target_team else None,
         access_level=normalized_access,
         share_scope=resolved_scope,
-        invitation_status="pending" if target_email else "accepted",
+        invitation_status="pending" if (target_email and not target_team) else "accepted",
         share_token=share_token,
         expires_at=expires_at,
         is_revoked=False,
     )
     db.add(permission)
 
-    target_desc = f" -> {target_email}" if target_email else ""
+    target_desc = f" -> team:{target_team.name}" if target_team else (f" -> {target_email}" if target_email else "")
     record_event(
         db,
         action="FILE_SHARED",
@@ -1688,7 +1786,36 @@ def share_file(
     from app.services.email_service import send_file_share_invitation_email
     from app.services.notification_service import create_notification
 
-    if target_user_id:
+    if target_team is not None:
+        team_members = (
+            db.query(TeamMember)
+            .filter(TeamMember.team_id == target_team.id)
+            .all()
+        )
+        notified_any = False
+        for tm in team_members:
+            if tm.user_id and tm.user_id != current_user.id:
+                create_notification(
+                    db,
+                    recipient_user_id=tm.user_id,
+                    notification_type="FILE_SHARED",
+                    severity="INFO",
+                    title=f"Team File Shared: '{file.original_name}'",
+                    description=f"{current_user.full_name} shared '{file.original_name}' with team '{target_team.name}' ({normalized_access}).",
+                    resource=file.original_name,
+                )
+                notified_any = True
+        if not notified_any:
+            create_notification(
+                db,
+                recipient_user_id=current_user.id,
+                notification_type="FILE_SHARED",
+                severity="INFO",
+                title=f"Shared With Team: '{target_team.name}'",
+                description=f"Granted {normalized_access} access on '{file.original_name}' to team '{target_team.name}'.",
+                resource=file.original_name,
+            )
+    elif target_user_id:
         create_notification(
             db,
             recipient_user_id=target_user_id,

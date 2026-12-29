@@ -40,6 +40,7 @@ import { SharedByMeView } from './components/files/SharedByMeView';
 import { SharedLinkLanding } from './components/files/SharedLinkLanding';
 import { UploadModal } from './components/files/UploadModal';
 import { FolderManagerModal } from './components/files/FolderManagerModal';
+import { FolderShareModal } from './components/files/FolderShareModal';
 import { FileShareModal } from './components/files/FileShareModal';
 import { FileDetailsDrawer } from './components/files/FileDetailsDrawer';
 import { SkeletonCard } from './components/ui/SkeletonCard';
@@ -75,6 +76,9 @@ const SettingsView = lazy(() =>
 );
 const OrganizationMembersView = lazy(() =>
   import('./components/organization/OrganizationMembersView').then((m) => ({ default: m.OrganizationMembersView }))
+);
+const TeamsPanel = lazy(() =>
+  import('./components/organization/TeamsPanel').then((m) => ({ default: m.TeamsPanel }))
 );
 const OrganizationActivityView = lazy(() =>
   import('./components/organization/OrganizationActivityView').then((m) => ({ default: m.OrganizationActivityView }))
@@ -128,6 +132,7 @@ export default function App() {
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
   const [editingFolder, setEditingFolder] = useState(null);
+  const [shareFolderTarget, setShareFolderTarget] = useState(null);
   const [shareFileTarget, setShareFileTarget] = useState(null);
   const [detailFileTarget, setDetailFileTarget] = useState(null);
   const [previewFileTarget, setPreviewFileTarget] = useState(null);
@@ -524,6 +529,17 @@ export default function App() {
     }
   };
 
+  const handleDeclineShareInvitation = async (shareToken) => {
+    try {
+      await api.post(`/files/invitations/${shareToken}/decline`);
+      showToast('Invitation declined cleanly');
+      fetchSharedWithMe();
+      fetchStats();
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Failed to decline invitation.', 'error');
+    }
+  };
+
   const handleAcceptPendingOrgInvite = async (memberId) => {
     try {
       await api.post(`/organizations/invitations/${memberId}/accept-authenticated`);
@@ -536,6 +552,16 @@ export default function App() {
       showToast('Joined organization workspace cleanly');
     } catch (err) {
       showToast(err.response?.data?.detail || 'Failed to accept organization invitation.', 'error');
+    }
+  };
+
+  const handleDeclinePendingOrgInvite = async (memberId) => {
+    try {
+      await api.post(`/organizations/invitations/${memberId}/decline`);
+      fetchPendingOrgInvites();
+      showToast('Organization invitation declined');
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Failed to decline organization invitation.', 'error');
     }
   };
 
@@ -871,11 +897,11 @@ export default function App() {
             return loggedIn;
           }}
           onGoogleLogin={async (payload) => {
-            const targetPortal = payload?.loginPortal || 'user';
+            const targetPortal = payload?.loginPortal || 'individual';
             const res = await loginWithGoogle({
               ...payload,
               loginPortal: targetPortal,
-              requireOnboarding: targetPortal !== 'admin',
+              requireOnboarding: targetPortal === 'individual' || targetPortal === 'organization',
             });
             if (res?.onboarding_required) {
               setGoogleOnboarding(res);
@@ -941,13 +967,22 @@ export default function App() {
                   You have a pending organization invitation for <strong>{pendingOrgInvites[0].organization_name}</strong> ({pendingOrgInvites[0].member_role} access).
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => handleAcceptPendingOrgInvite(pendingOrgInvites[0].member_id)}
-                className="px-3 py-1.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold shrink-0 transition-colors"
-              >
-                Accept &amp; Join Organization
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleAcceptPendingOrgInvite(pendingOrgInvites[0].member_id)}
+                  className="px-3 py-1.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold shrink-0 transition-colors"
+                >
+                  Accept &amp; Join Organization
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeclinePendingOrgInvite(pendingOrgInvites[0].member_id)}
+                  className="px-3 py-1.5 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold shrink-0 transition-colors"
+                >
+                  Decline
+                </button>
+              </div>
             </div>
           )}
 
@@ -975,6 +1010,7 @@ export default function App() {
                   onPreview={(f) => setPreviewFileTarget(f)}
                   onViewDetails={(f) => setDetailFileTarget(f)}
                   onAcceptInvitation={handleAcceptShareInvitation}
+                  onDeclineInvitation={handleDeclineShareInvitation}
                 />
               ) : (
                 <>
@@ -1046,6 +1082,7 @@ export default function App() {
                 setEditingFolder(folder);
                 setIsNewFolderOpen(true);
               }}
+              onShareFolder={(folder) => setShareFolderTarget(folder)}
               onDeleteFolder={handleDeleteFolder}
               onOpenFolderInFiles={(folderId) => {
                 setCurrentTab('files');
@@ -1063,6 +1100,7 @@ export default function App() {
               onPreview={(f) => setPreviewFileTarget(f)}
               onViewDetails={(f) => setDetailFileTarget(f)}
               onAcceptInvitation={handleAcceptShareInvitation}
+              onDeclineInvitation={handleDeclineShareInvitation}
               headingId="workspace-view-heading"
             />
           ) : currentTab === 'shared-by-me' ? (
@@ -1075,9 +1113,14 @@ export default function App() {
               headingId="workspace-view-heading"
             />
           ) : currentTab === 'org-members' && user?.organization ? (
-            <Suspense fallback={<SkeletonCard rows={5} label="Loading organization members..." />}>
-              <OrganizationMembersView user={user} onToast={showToast} headingId="workspace-view-heading" />
-            </Suspense>
+            <div className="space-y-8">
+              <Suspense fallback={<SkeletonCard rows={5} label="Loading organization members..." />}>
+                <OrganizationMembersView user={user} onToast={showToast} headingId="workspace-view-heading" />
+              </Suspense>
+              <Suspense fallback={<SkeletonCard rows={4} label="Loading organization teams..." />}>
+                <TeamsPanel user={user} onToast={showToast} />
+              </Suspense>
+            </div>
           ) : currentTab === 'org-activity' && user?.organization && ['owner', 'manager'].includes(user.organization.member_role) ? (
             <Suspense fallback={<SkeletonCard rows={5} label="Loading organization activity..." />}>
               <OrganizationActivityView user={user} headingId="workspace-view-heading" />
@@ -1196,6 +1239,14 @@ export default function App() {
         onClose={() => setShareFileTarget(null)}
         file={shareFileTarget}
         isOrganization={workspaceMode === 'organization'}
+      />
+
+      {/* Share Organization Folder Modal */}
+      <FolderShareModal
+        isOpen={!!shareFolderTarget}
+        onClose={() => setShareFolderTarget(null)}
+        folder={shareFolderTarget}
+        onToast={showToast}
       />
 
       {/* Safe Decrypted File Preview Modal */}

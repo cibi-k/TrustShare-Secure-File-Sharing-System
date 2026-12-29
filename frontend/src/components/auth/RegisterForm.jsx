@@ -119,7 +119,7 @@ export const RegisterForm = ({
         <p className="text-sm text-[#344256] mt-1.5">
           {isOrg
             ? 'Provision a company workspace with shared folders, member roles, and external sharing.'
-            : 'Provision your personal encrypted TrustShare file vault.'}
+            : 'Provision your private TrustShare personal file workspace.'}
         </p>
       </div>
 

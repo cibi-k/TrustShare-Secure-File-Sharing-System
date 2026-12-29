@@ -24,10 +24,12 @@ export const SharedWithMeView = ({
   onPreview,
   onViewDetails,
   onAcceptInvitation,
+  onDeclineInvitation,
   headingId,
 }) => {
   const [filter, setFilter] = useState('all'); // 'all' | 'pending' | 'active' | 'unavailable'
   const [acceptingToken, setAcceptingToken] = useState(null);
+  const [decliningToken, setDecliningToken] = useState(null);
 
   const formatBytes = (bytes) => {
     if (!bytes || bytes === 0) return '0 B';
@@ -50,14 +52,14 @@ export const SharedWithMeView = ({
   const activeCount = allItems.filter((i) => getStatusLabel(i) === 'active').length;
   const unavailableCount = allItems.filter((i) => {
     const s = getStatusLabel(i);
-    return s === 'expired' || s === 'revoked';
+    return s === 'expired' || s === 'revoked' || s === 'declined';
   }).length;
 
   const filteredItems = allItems.filter((item) => {
     const st = getStatusLabel(item);
     if (filter === 'pending') return st === 'pending';
     if (filter === 'active') return st === 'active';
-    if (filter === 'unavailable') return st === 'expired' || st === 'revoked';
+    if (filter === 'unavailable') return st === 'expired' || st === 'revoked' || st === 'declined';
     return true;
   });
 
@@ -71,11 +73,21 @@ export const SharedWithMeView = ({
     }
   };
 
+  const handleDecline = async (item) => {
+    if (!onDeclineInvitation) return;
+    setDecliningToken(item.share_token);
+    try {
+      await onDeclineInvitation(item.share_token);
+    } finally {
+      setDecliningToken(null);
+    }
+  };
+
   const tabs = [
     { id: 'all', label: `All (${allItems.length})` },
     { id: 'pending', label: `Pending Invites (${pendingCount})` },
     { id: 'active', label: `Active Access (${activeCount})` },
-    { id: 'unavailable', label: `Expired / Revoked (${unavailableCount})` },
+    { id: 'unavailable', label: `Expired / Declined (${unavailableCount})` },
   ];
 
   return (
@@ -210,6 +222,7 @@ export const SharedWithMeView = ({
                             {item.access_level}
                           </Badge>
                           {statusLabel === 'pending' && <Badge variant="amber">Pending</Badge>}
+                          {statusLabel === 'declined' && <Badge variant="rose">Declined</Badge>}
                           {statusLabel === 'revoked' && <Badge variant="rose">Revoked</Badge>}
                           {statusLabel === 'expired' && <Badge variant="rose">Expired</Badge>}
                         </div>
@@ -225,7 +238,11 @@ export const SharedWithMeView = ({
                       <td className="py-3.5 pr-5 pl-4 text-right whitespace-nowrap">
                         {isUnavailable ? (
                           <span className="text-[11px] font-medium text-rose-700">
-                            {statusLabel === 'revoked' ? 'Access revoked by owner' : 'Invitation expired'}
+                            {statusLabel === 'declined'
+                              ? 'Invitation declined'
+                              : statusLabel === 'revoked'
+                                ? 'Access revoked by owner'
+                                : 'Invitation expired'}
                           </span>
                         ) : (
                           <div className="inline-flex items-center gap-1.5">
@@ -237,6 +254,16 @@ export const SharedWithMeView = ({
                                 onClick={() => handleAccept(item)}
                               >
                                 Accept Invite
+                              </Button>
+                            )}
+                            {isPending && onDeclineInvitation && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                isLoading={decliningToken === item.share_token}
+                                onClick={() => handleDecline(item)}
+                              >
+                                Decline
                               </Button>
                             )}
                             {onPreview && (

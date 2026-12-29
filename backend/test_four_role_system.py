@@ -27,7 +27,7 @@ from app.models.email_log import EmailDeliveryLog
 from app.models.file import File
 from app.models.folder import Folder
 from app.models.notification import Notification
-from app.models.organization import Organization, OrganizationMember
+from app.models.organization import FolderPermission, Organization, OrganizationMember, Team, TeamMember
 from app.models.permission import FilePermission
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
@@ -51,16 +51,24 @@ def verify_alembic_upgrade_downgrade_isolated():
         tmp_engine = create_engine(f"sqlite:///{tmp_db_path}")
         insp = inspect(tmp_engine)
         tables = set(insp.get_table_names())
-        assert_true("organizations" in tables and "organization_members" in tables, "Missing org tables after upgrade")
+        assert_true(
+            {"organizations", "organization_members", "teams", "team_members", "folder_permissions"}.issubset(tables),
+            f"Missing org/team tables after upgrade: {tables}",
+        )
         user_cols = {c["name"] for c in insp.get_columns("users")}
         assert_true("account_type" in user_cols, "Missing users.account_type after upgrade")
+        fp_cols = {c["name"] for c in insp.get_columns("file_permissions")}
+        assert_true("team_id" in fp_cols, "Missing file_permissions.team_id after upgrade")
         tmp_engine.dispose()
 
         command.downgrade(cfg, "d7f3c9e1a204")
         tmp_engine = create_engine(f"sqlite:///{tmp_db_path}")
         insp2 = inspect(tmp_engine)
         tables2 = set(insp2.get_table_names())
-        assert_true("organizations" not in tables2 and "organization_members" not in tables2, "Org tables remained after downgrade")
+        assert_true(
+            "organizations" not in tables2 and "teams" not in tables2 and "folder_permissions" not in tables2,
+            "Org/team tables remained after downgrade",
+        )
         tmp_engine.dispose()
 
         command.upgrade(cfg, "head")
@@ -324,6 +332,69 @@ def run_four_role_suite():
         assert_true(r_org_act.status_code == 200 and r_org_act.json()["total"] >= 3, "Org activity log missing events")
         print("[4-ROLE] 3. Organization workspace, member roles, org files & scoped activity PASSED", flush=True)
 
+        # 3B. Organization Teams, Team Role Updates, Folder Sharing & Team File Sharing
+        assert_true(
+            client.post("/api/v1/organizations/teams", headers=viewer_hdr, json={"name": "Blocked Team"}).status_code == 403,
+            "Org viewer must not create teams",
+        )
+        r_team_create = client.post(
+            "/api/v1/organizations/teams",
+            headers=org_hdr,
+            json={"name": f"SecOps_{uid}", "description": "Security engineering team"},
+        )
+        assert_true(r_team_create.status_code == 201, f"Team creation failed: {r_team_create.text}")
+        team_id = r_team_create.json()["id"]
+
+        viewer_user_id = viewer_login.json().get("user", {}).get("id")
+        if not viewer_user_id:
+            viewer_user_id = client.get("/api/v1/auth/me", headers=viewer_hdr).json()["id"]
+        teammate_user_id = client.get("/api/v1/auth/me", headers=team_hdr).json()["id"]
+
+        r_tm_add = client.post(
+            f"/api/v1/organizations/teams/{team_id}/members",
+            headers=org_hdr,
+            json={"user_id": teammate_user_id, "team_role": "member"},
+        )
+        assert_true(r_tm_add.status_code == 200 and r_tm_add.json()["member_count"] == 2, f"Assign team member failed: {r_tm_add.text}")
+        assigned_tm_id = [m["id"] for m in r_tm_add.json()["members"] if m["user_id"] == teammate_user_id][0]
+
+        r_tm_patch = client.patch(
+            f"/api/v1/organizations/teams/{team_id}/members/{assigned_tm_id}",
+            headers=org_hdr,
+            json={"team_role": "admin"},
+        )
+        assert_true(
+            r_tm_patch.status_code == 200
+            and any(m["id"] == assigned_tm_id and m["team_role"] == "admin" for m in r_tm_patch.json()["members"]),
+            "Update team member role failed",
+        )
+
+        # Share organization folder with Team & verify list/revoke
+        r_f_share = client.post(
+            f"/api/v1/folders/{org_folder_id}/share",
+            headers=org_hdr,
+            json={"team_id": team_id, "access_level": "editor"},
+        )
+        assert_true(r_f_share.status_code in (200, 201) and r_f_share.json()["team_id"] == team_id, f"Folder team share failed: {r_f_share.text}")
+        folder_share_id = r_f_share.json()["id"]
+        assert_true(len(client.get(f"/api/v1/folders/{org_folder_id}/shares", headers=org_hdr).json()) >= 1, "Folder share list empty")
+
+        # Share org file with Team
+        r_file_team_sh = client.post(
+            f"/api/v1/files/{org_file_id}/share",
+            headers=org_hdr,
+            json={"team_id": team_id, "access_level": "editor", "expires_in_hours": 24},
+        )
+        assert_true(r_file_team_sh.status_code == 200, f"Team file share failed: {r_file_team_sh.text}")
+        team_file_perm_id = r_file_team_sh.json()["permission_id"]
+        assert_true(client.delete(f"/api/v1/files/shares/{team_file_perm_id}", headers=org_hdr).status_code == 200, "Revoke team file share failed")
+
+        # Revoke folder share, remove teammate from team, delete empty/reassigned team
+        assert_true(client.delete(f"/api/v1/folders/shares/{folder_share_id}", headers=org_hdr).status_code == 200, "Revoke folder share failed")
+        assert_true(client.delete(f"/api/v1/organizations/teams/{team_id}/members/{assigned_tm_id}", headers=org_hdr).status_code == 200, "Remove team member failed")
+        assert_true(client.delete(f"/api/v1/organizations/teams/{team_id}", headers=org_hdr).status_code == 200, "Delete team failed")
+        print("[4-ROLE] 3B. Organization Teams CRUD, role updates, folder shares & team file shares PASSED", flush=True)
+
         # 4. Journey 3: External User completes invitation onboarding & accesses ONLY shared files
         r_ext_preview = client.get(f"/api/v1/files/shared/{org_share_token}")
         assert_true(
@@ -369,7 +440,43 @@ def run_four_role_suite():
         r_ext_after = client.get("/api/v1/files/shared-with-me", headers=ext_hdr, params={"include_unavailable": "true"}).json()
         revoked_rows = [x for x in r_ext_after if x["permission_id"] == org_share_perm_id]
         assert_true(len(revoked_rows) == 1 and revoked_rows[0]["status_label"] == "revoked", "Revoked status label missing in Shared With Me")
-        print("[4-ROLE] 4. External User invitation onboarding, isolation & revocation PASSED", flush=True)
+
+        # 4B. Invitation Decline flow (file share decline + org invitation decline)
+        r_decl_sh = client.post(
+            f"/api/v1/files/{ind_file_id}/share",
+            headers=ind_hdr,
+            json={"access_level": "viewer", "expires_in_hours": 24, "shared_with_email": ext_email},
+        )
+        assert_true(r_decl_sh.status_code == 200, "Setup share for decline test failed")
+        decl_token = r_decl_sh.json()["share_token"]
+        decl_perm_id = r_decl_sh.json()["permission_id"]
+        assert_true(
+            client.post(f"/api/v1/files/invitations/{decl_token}/decline", headers=ext_hdr).status_code == 200,
+            "External user file share decline failed",
+        )
+        assert_true(
+            client.get(f"/api/v1/files/shared/{decl_token}").status_code == 410,
+            "Declined share token must lock preview with 410",
+        )
+        r_ext_decl_rows = [
+            x
+            for x in client.get("/api/v1/files/shared-with-me", headers=ext_hdr, params={"include_unavailable": "true"}).json()
+            if x["permission_id"] == decl_perm_id
+        ]
+        assert_true(len(r_ext_decl_rows) == 1 and r_ext_decl_rows[0]["status_label"] == "declined", "Declined status label missing in Shared With Me")
+
+        r_decl_org_inv = client.post(
+            "/api/v1/organizations/members/invite",
+            headers=org_hdr,
+            json={"email": ind_email, "member_role": "viewer"},
+        )
+        assert_true(r_decl_org_inv.status_code == 201, "Org invite setup for decline test failed")
+        ind_org_inv_id = r_decl_org_inv.json()["id"]
+        assert_true(
+            client.post(f"/api/v1/organizations/invitations/{ind_org_inv_id}/decline", headers=ind_hdr).status_code == 200,
+            "Organization invitation decline failed",
+        )
+        print("[4-ROLE] 4. External User onboarding, isolation, revocation & decline flows PASSED", flush=True)
 
         # 5. Journey 4: Admin oversight across users, organizations, files/shares & email delivery logs
         r_adm_orgs = client.get("/api/v1/organizations/admin/all", headers=adm_hdr)
@@ -391,6 +498,24 @@ def run_four_role_suite():
         assert_true(client.get("/api/v1/notifications/admin/email-logs", headers=adm_hdr).status_code == 200, "Admin email logs endpoint failed")
         print("[4-ROLE] 5. Admin governance (org suspend/activate, oversight & email logs) PASSED", flush=True)
 
+        # 6. Demo Directory API verification (never exposes Admin password, reports live DB status)
+        r_demo = client.get("/api/v1/auth/demo-accounts")
+        assert_true(r_demo.status_code == 200, f"GET /demo-accounts failed: {r_demo.text}")
+        demo_payload = r_demo.json()
+        if demo_payload.get("demo_mode"):
+            by_key = {a["role_key"]: a for a in demo_payload["accounts"]}
+            assert_true(set(by_key.keys()) == {"individual", "organization", "external", "admin"}, "Missing expected demo role cards")
+            assert_true(by_key["admin"].get("password") is None, "SECURITY VIOLATION: Admin password must NEVER be exposed by /demo-accounts")
+            for role_k in ("individual", "organization", "external"):
+                acct = by_key[role_k]
+                if acct.get("available") and acct.get("password"):
+                    r_dl = client.post(
+                        "/api/v1/auth/login",
+                        json={"email": acct["email"], "password": acct["password"], "login_portal": acct["login_portal"]},
+                    )
+                    assert_true(r_dl.status_code == 200, f"Demo account {role_k} login failed: {r_dl.text}")
+        print("[4-ROLE] 6. Demo Accounts directory & Admin password isolation PASSED", flush=True)
+
         print("ALL FOUR-ROLE INTEGRATION & SECURITY TESTS PASSED!", flush=True)
     finally:
         # Clean up temporary storage files and DB test rows strictly for this run
@@ -409,9 +534,13 @@ def run_four_role_suite():
                 db.query(AuditLog).filter(AuditLog.file_id.in_(created_file_ids)).delete(synchronize_session=False)
                 db.query(File).filter(File.id.in_(created_file_ids)).delete(synchronize_session=False)
             if created_folder_ids:
+                db.query(FolderPermission).filter(FolderPermission.folder_id.in_(created_folder_ids)).delete(synchronize_session=False)
                 db.query(Folder).filter(Folder.id.in_(created_folder_ids)).delete(synchronize_session=False)
             if created_org_ids:
                 db.query(AuditLog).filter(AuditLog.organization_id.in_(created_org_ids)).delete(synchronize_session=False)
+                db.query(FolderPermission).filter(FolderPermission.organization_id.in_(created_org_ids)).delete(synchronize_session=False)
+                db.query(TeamMember).filter(TeamMember.organization_id.in_(created_org_ids)).delete(synchronize_session=False)
+                db.query(Team).filter(Team.organization_id.in_(created_org_ids)).delete(synchronize_session=False)
                 db.query(OrganizationMember).filter(OrganizationMember.organization_id.in_(created_org_ids)).delete(synchronize_session=False)
                 db.query(Organization).filter(Organization.id.in_(created_org_ids)).delete(synchronize_session=False)
             if user_ids:
