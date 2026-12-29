@@ -158,21 +158,23 @@
 }
 
 /* Top-layer native <dialog> containment (Modern Web Guidance) */
-dialog:modal {
-  overscroll-behavior: contain;
-  margin: auto;
-  padding: 0;
-  border: none;
-  background: transparent;
-  max-width: calc(100vw - 2rem);
-  max-height: calc(100dvh - 2rem);
+@layer base {
+  dialog:modal {
+    overscroll-behavior: contain;
+    margin: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 2rem);
+  }
 }
 
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgba(11, 36, 24, 0.42);
-  backdrop-filter: blur(6px);
+  background: rgba(25, 26, 35, 0.56);
+  backdrop-filter: blur(8px);
 }
 
 /* Visually hidden & accessible skip link */

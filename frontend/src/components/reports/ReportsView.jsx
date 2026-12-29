@@ -182,70 +182,75 @@ export const ReportsView = ({ onToast }) => {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="glass-panel rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-center">
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-          placeholder="Search resource or user..."
-          aria-label="Search report records"
-          className="text-xs border border-[#E5E7EB] rounded-xl px-3 py-2 bg-white text-[#101722] focus:outline-none focus:border-[#191A23]"
-        />
-        <input
-          type="date"
-          value={dateFrom}
-          onChange={(e) => setDateFrom(e.target.value)}
-          aria-label="Report start date"
-          className="text-xs border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-[#191A23]"
-        />
-        <input
-          type="date"
-          value={dateTo}
-          onChange={(e) => setDateTo(e.target.value)}
-          aria-label="Report end date"
-          className="text-xs border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-[#191A23]"
-        />
-        <select
-          value={userId}
-          onChange={(e) => setUserId(e.target.value)}
-          aria-label="Filter report by user"
-          className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
-        >
-          <option value="">All Users</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.email} ({u.role})
-            </option>
-          ))}
-        </select>
-        <select
-          value={eventType}
-          onChange={(e) => setEventType(e.target.value)}
-          aria-label="Filter report by event type"
-          className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
-        >
-          <option value="">All Relevant Events</option>
-          <option value="FILE_UPLOADED">FILE_UPLOADED</option>
-          <option value="FILE_DOWNLOADED">FILE_DOWNLOADED</option>
-          <option value="FILE_SHARED">FILE_SHARED</option>
-          <option value="FILE_DELETED">FILE_DELETED</option>
-          <option value="LOGIN_SUCCESS">LOGIN_SUCCESS</option>
-          <option value="LOGIN_FAILED">LOGIN_FAILED</option>
-          <option value="UNAUTHORIZED_ACCESS">UNAUTHORIZED_ACCESS</option>
-          <option value="PERMISSION_UPDATED">PERMISSION_UPDATED</option>
-          <option value="SHARE_REVOKED">SHARE_REVOKED</option>
-        </select>
-        <button
-          type="button"
-          onClick={resetFilters}
-          className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#191A23] hover:bg-[#F3F3F3] py-2 px-3 rounded-xl border border-[#B9FF66] transition-colors"
-        >
-          <RotateCcw className="w-3.5 h-3.5" /> Clear Filters
-        </button>
+      {/* Organized 2-Row Filters */}
+      <div className="clay-soft-card rounded-2xl p-4 space-y-3 animate-slide-up" style={{ animationDelay: '60ms' }}>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search resource, file name, or user email..."
+            aria-label="Search report records"
+            className="flex-1 min-w-0 text-xs border border-[#191A23]/15 rounded-xl px-3.5 py-2.5 bg-white text-[#191A23] placeholder:text-[#191A23]/45 focus:outline-none focus:border-[#191A23] focus:ring-2 focus:ring-[#B9FF66]/60 transition-all"
+          />
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#191A23] bg-[#B9FF66]/40 hover:bg-[#B9FF66] py-2.5 px-4 rounded-xl border border-[#191A23]/20 transition-colors whitespace-nowrap shrink-0"
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Clear Filters
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            aria-label="Report start date"
+            className="w-full min-w-0 text-xs border border-[#191A23]/15 rounded-xl px-3 py-2.5 bg-white text-[#191A23] focus:outline-none focus:border-[#191A23] focus:ring-2 focus:ring-[#B9FF66]/60 transition-all"
+          />
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            aria-label="Report end date"
+            className="w-full min-w-0 text-xs border border-[#191A23]/15 rounded-xl px-3 py-2.5 bg-white text-[#191A23] focus:outline-none focus:border-[#191A23] focus:ring-2 focus:ring-[#B9FF66]/60 transition-all"
+          />
+          <select
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            aria-label="Filter report by user"
+            className="w-full min-w-0 text-xs border border-[#191A23]/15 rounded-xl px-3 py-2.5 bg-white text-[#191A23] focus:outline-none focus:border-[#191A23] focus:ring-2 focus:ring-[#B9FF66]/60 transition-all"
+          >
+            <option value="">All Users</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.email} ({u.role})
+              </option>
+            ))}
+          </select>
+          <select
+            value={eventType}
+            onChange={(e) => setEventType(e.target.value)}
+            aria-label="Filter report by event type"
+            className="w-full min-w-0 text-xs border border-[#191A23]/15 rounded-xl px-3 py-2.5 bg-white text-[#191A23] focus:outline-none focus:border-[#191A23] focus:ring-2 focus:ring-[#B9FF66]/60 transition-all"
+          >
+            <option value="">All Relevant Events</option>
+            <option value="FILE_UPLOADED">FILE_UPLOADED</option>
+            <option value="FILE_DOWNLOADED">FILE_DOWNLOADED</option>
+            <option value="FILE_SHARED">FILE_SHARED</option>
+            <option value="FILE_DELETED">FILE_DELETED</option>
+            <option value="LOGIN_SUCCESS">LOGIN_SUCCESS</option>
+            <option value="LOGIN_FAILED">LOGIN_FAILED</option>
+            <option value="UNAUTHORIZED_ACCESS">UNAUTHORIZED_ACCESS</option>
+            <option value="PERMISSION_UPDATED">PERMISSION_UPDATED</option>
+            <option value="SHARE_REVOKED">SHARE_REVOKED</option>
+          </select>
+        </div>
       </div>
 
       {error && (
@@ -260,16 +265,23 @@ export const ReportsView = ({ onToast }) => {
           {/* File Summary Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
-              { label: 'Uploaded Files', val: fSummary.total_uploaded ?? 0 },
-              { label: 'Downloaded Files', val: fSummary.total_downloaded ?? 0 },
-              { label: 'Shared Files', val: fSummary.total_shared ?? 0 },
-              { label: 'Deleted Files', val: fSummary.total_deleted ?? 0 },
-              { label: 'Succeeded Ops', val: fSummary.success_count ?? 0, accent: 'text-[#191A23]' },
-              { label: 'Failed Ops', val: fSummary.failure_count ?? 0, accent: (fSummary.failure_count || 0) > 0 ? 'text-rose-600' : 'text-slate-900' },
-            ].map((card) => (
-              <div key={card.label} className="bg-white rounded-2xl p-4 border border-slate-200/80">
-                <span className="text-[11px] font-medium text-slate-500 block">{card.label}</span>
-                <span className={`text-2xl font-semibold mt-1 block ${card.accent || 'text-slate-900'}`}>
+              { label: 'Uploaded Files', val: fSummary.total_uploaded ?? 0, dot: 'bg-[#B9FF66]' },
+              { label: 'Downloaded Files', val: fSummary.total_downloaded ?? 0, dot: 'bg-[#191A23]' },
+              { label: 'Shared Files', val: fSummary.total_shared ?? 0, dot: 'bg-[#B9FF66]' },
+              { label: 'Deleted Files', val: fSummary.total_deleted ?? 0, dot: 'bg-[#191A23]/40' },
+              { label: 'Succeeded Ops', val: fSummary.success_count ?? 0, accent: 'text-[#191A23]', dot: 'bg-[#B9FF66]' },
+              { label: 'Failed Ops', val: fSummary.failure_count ?? 0, accent: (fSummary.failure_count || 0) > 0 ? 'text-rose-600' : 'text-[#191A23]', dot: (fSummary.failure_count || 0) > 0 ? 'bg-rose-500' : 'bg-[#191A23]/25' },
+            ].map((card, idx) => (
+              <div
+                key={card.label}
+                className="clay-soft-card rounded-2xl p-4 transition-all duration-200 hover:-translate-y-0.5 animate-slide-up"
+                style={{ animationDelay: `${idx * 45}ms` }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[#191A23]/65 block">{card.label}</span>
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${card.dot}`} aria-hidden="true" />
+                </div>
+                <span className={`text-2xl sm:text-[26px] font-bold tracking-tight mt-1.5 block ${card.accent || 'text-[#191A23]'}`}>
                   {card.val}
                 </span>
               </div>
@@ -278,30 +290,35 @@ export const ReportsView = ({ onToast }) => {
 
           {/* Chart: File Activity By Date + Most Active Users */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                  <FileBarChart2 className="w-4 h-4 text-[#191A23]" />
+            <div className="clay-soft-card rounded-2xl p-5 space-y-4 animate-slide-up" style={{ animationDelay: '180ms' }}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-[#191A23] flex items-center gap-2">
+                  <span className="w-7 h-7 rounded-xl bg-[#B9FF66] text-[#191A23] flex items-center justify-center shrink-0">
+                    <FileBarChart2 className="w-4 h-4" />
+                  </span>
                   <span>File Activity by Date</span>
                 </h2>
-                <span className="text-[11px] text-slate-400">Uploads / Downloads / Shares</span>
+                <span className="text-[11px] font-medium text-[#191A23]/55">Uploads · Downloads · Shares</span>
               </div>
               {fileTimeline.length === 0 ? (
-                <p className="text-xs text-slate-400 py-8 text-center">No file events in selected range.</p>
+                <p className="text-xs text-[#191A23]/50 py-8 text-center">No file events in selected range.</p>
               ) : (
-                <div className="space-y-2.5">
-                  {fileTimeline.map((d) => (
-                    <div key={d.date} className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-slate-600">
-                        <span className="font-mono">{d.date}</span>
-                        <span>
-                          {d.total} ops ({d.uploads} up · {d.downloads} dl · {d.shares} sh · {d.deletes} del)
+                <div className="space-y-3.5">
+                  {fileTimeline.map((d, idx) => (
+                    <div key={d.date} className="space-y-1.5 group">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-mono font-semibold text-[#191A23]">{d.date}</span>
+                        <span className="text-[#191A23]/65">
+                          <strong className="text-[#191A23]">{d.total}</strong> ops ({d.uploads} up · {d.downloads} dl · {d.shares} sh · {d.deletes} del)
                         </span>
                       </div>
-                      <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="w-full h-3 bg-[#191A23]/10 rounded-full overflow-hidden p-0.5">
                         <div
-                          className="h-full bg-[#191A23] rounded-full transition-all"
-                          style={{ width: `${Math.max(4, Math.round((d.total / maxFileDay) * 100))}%` }}
+                          className="h-full bg-gradient-to-r from-[#191A23] to-[#B9FF66] rounded-full transition-all duration-500 animate-bar-grow origin-left"
+                          style={{
+                            width: `${Math.max(8, Math.round((d.total / maxFileDay) * 100))}%`,
+                            animationDelay: `${idx * 65}ms`,
+                          }}
                         />
                       </div>
                     </div>
@@ -310,39 +327,50 @@ export const ReportsView = ({ onToast }) => {
               )}
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                <Users className="w-4 h-4 text-[#191A23]" />
+            <div className="clay-soft-card rounded-2xl p-5 space-y-4 animate-slide-up" style={{ animationDelay: '220ms' }}>
+              <h2 className="text-sm font-bold text-[#191A23] flex items-center gap-2">
+                <span className="w-7 h-7 rounded-xl bg-[#191A23] text-[#B9FF66] flex items-center justify-center shrink-0">
+                  <Users className="w-4 h-4" />
+                </span>
                 <span>Most Active Users (File Operations)</span>
               </h2>
               {(fileReport?.activity_by_user || []).length === 0 ? (
-                <p className="text-xs text-slate-400 py-8 text-center">No user file operations recorded.</p>
+                <p className="text-xs text-[#191A23]/50 py-8 text-center">No user file operations recorded.</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-100 text-slate-500">
-                      <tr>
-                        <th className="py-2 pr-2">User</th>
-                        <th className="py-2 px-2 text-right">Up</th>
-                        <th className="py-2 px-2 text-right">Dl</th>
-                        <th className="py-2 px-2 text-right">Share</th>
-                        <th className="py-2 px-2 text-right">Del</th>
-                        <th className="py-2 pl-2 text-right">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {(fileReport?.activity_by_user || []).map((u, idx) => (
-                        <tr key={u.user_id || idx}>
-                          <td className="py-2 pr-2 font-medium text-slate-800 truncate max-w-[160px]">{u.email}</td>
-                          <td className="py-2 px-2 text-right text-slate-600">{u.uploads}</td>
-                          <td className="py-2 px-2 text-right text-slate-600">{u.downloads}</td>
-                          <td className="py-2 px-2 text-right text-slate-600">{u.shares}</td>
-                          <td className="py-2 px-2 text-right text-slate-600">{u.deletes}</td>
-                          <td className="py-2 pl-2 text-right font-semibold text-[#191A23]">{u.total}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="space-y-3">
+                  {(() => {
+                    const usersList = fileReport?.activity_by_user || [];
+                    const maxUserOps = Math.max(1, ...usersList.map((u) => u.total || 0));
+                    return usersList.map((u, idx) => (
+                      <div
+                        key={u.user_id || idx}
+                        className="p-3 rounded-xl bg-white border border-[#191A23]/10 hover:border-[#191A23]/35 transition-all space-y-2 animate-fade-in"
+                        style={{ animationDelay: `${idx * 50}ms` }}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold text-[#191A23] truncate">{u.email}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#B9FF66] text-[#191A23] font-bold text-[11px] shrink-0">
+                            {u.total} ops
+                          </span>
+                        </div>
+                        <div className="w-full h-2 bg-[#F3F3F3] rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-[#191A23] rounded-full animate-bar-grow origin-left"
+                            style={{
+                              width: `${Math.max(8, Math.round(((u.total || 0) / maxUserOps) * 100))}%`,
+                              animationDelay: `${idx * 65}ms`,
+                            }}
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-[10.5px] text-[#191A23]/65 font-medium">
+                          <span>Up: <strong className="text-[#191A23]">{u.uploads}</strong></span>
+                          <span>Dl: <strong className="text-[#191A23]">{u.downloads}</strong></span>
+                          <span>Share: <strong className="text-[#191A23]">{u.shares}</strong></span>
+                          <span>Del: <strong className="text-[#191A23]">{u.deletes}</strong></span>
+                        </div>
+                      </div>
+                    ));
+                  })()}
                 </div>
               )}
             </div>
@@ -353,16 +381,23 @@ export const ReportsView = ({ onToast }) => {
           {/* Security Summary Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
-              { label: 'Successful Logins', val: sSummary.successful_logins ?? 0, accent: 'text-[#191A23]' },
-              { label: 'Failed Logins', val: sSummary.failed_logins ?? 0, accent: (sSummary.failed_logins || 0) > 0 ? 'text-rose-600' : 'text-slate-900' },
-              { label: 'Unauthorized Access', val: sSummary.unauthorized_access ?? 0, accent: (sSummary.unauthorized_access || 0) > 0 ? 'text-rose-600' : 'text-slate-900' },
-              { label: 'Permission Changes', val: sSummary.permission_changes ?? 0 },
-              { label: 'Share Revocations', val: sSummary.share_revocations ?? 0 },
-              { label: 'Suspicious Events', val: sSummary.suspicious_events ?? 0, accent: (sSummary.suspicious_events || 0) > 0 ? 'text-amber-600' : 'text-slate-900' },
-            ].map((card) => (
-              <div key={card.label} className="bg-white rounded-2xl p-4 border border-slate-200/80">
-                <span className="text-[11px] font-medium text-slate-500 block">{card.label}</span>
-                <span className={`text-2xl font-semibold mt-1 block ${card.accent || 'text-slate-900'}`}>
+              { label: 'Successful Logins', val: sSummary.successful_logins ?? 0, accent: 'text-[#191A23]', dot: 'bg-[#B9FF66]' },
+              { label: 'Failed Logins', val: sSummary.failed_logins ?? 0, accent: (sSummary.failed_logins || 0) > 0 ? 'text-rose-600' : 'text-[#191A23]', dot: (sSummary.failed_logins || 0) > 0 ? 'bg-rose-500' : 'bg-[#191A23]/25' },
+              { label: 'Unauthorized Access', val: sSummary.unauthorized_access ?? 0, accent: (sSummary.unauthorized_access || 0) > 0 ? 'text-rose-600' : 'text-[#191A23]', dot: (sSummary.unauthorized_access || 0) > 0 ? 'bg-rose-500' : 'bg-[#191A23]/25' },
+              { label: 'Permission Changes', val: sSummary.permission_changes ?? 0, dot: 'bg-[#191A23]' },
+              { label: 'Share Revocations', val: sSummary.share_revocations ?? 0, dot: 'bg-[#191A23]/40' },
+              { label: 'Suspicious Events', val: sSummary.suspicious_events ?? 0, accent: (sSummary.suspicious_events || 0) > 0 ? 'text-amber-600' : 'text-[#191A23]', dot: (sSummary.suspicious_events || 0) > 0 ? 'bg-amber-500' : 'bg-[#191A23]/25' },
+            ].map((card, idx) => (
+              <div
+                key={card.label}
+                className="clay-soft-card rounded-2xl p-4 transition-all duration-200 hover:-translate-y-0.5 animate-slide-up"
+                style={{ animationDelay: `${idx * 45}ms` }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[#191A23]/65 block">{card.label}</span>
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${card.dot}`} aria-hidden="true" />
+                </div>
+                <span className={`text-2xl sm:text-[26px] font-bold tracking-tight mt-1.5 block ${card.accent || 'text-[#191A23]'}`}>
                   {card.val}
                 </span>
               </div>
@@ -371,18 +406,20 @@ export const ReportsView = ({ onToast }) => {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Severity Breakdown */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#191A23]" />
+            <div className="clay-soft-card rounded-2xl p-5 space-y-4 animate-slide-up" style={{ animationDelay: '180ms' }}>
+              <h2 className="text-sm font-bold text-[#191A23] flex items-center gap-2">
+                <span className="w-7 h-7 rounded-xl bg-[#B9FF66] text-[#191A23] flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4" />
+                </span>
                 <span>Security Events by Severity</span>
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((sev) => (
-                  <div key={sev} className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-center">
+                  <div key={sev} className="p-3.5 rounded-xl bg-white border border-[#191A23]/10 text-center transition-transform hover:-translate-y-0.5">
                     <Badge variant={sev === 'CRITICAL' || sev === 'HIGH' ? 'rose' : sev === 'MEDIUM' ? 'amber' : 'blue'}>
                       {sev}
                     </Badge>
-                    <div className="text-xl font-semibold text-slate-900 mt-2">
+                    <div className="text-2xl font-bold text-[#191A23] mt-2">
                       {securityReport?.events_by_severity?.[sev] ?? 0}
                     </div>
                   </div>
@@ -391,30 +428,33 @@ export const ReportsView = ({ onToast }) => {
             </div>
 
             {/* Security Activity Over Time */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-slate-900">Security Activity Over Time</h2>
+            <div className="clay-soft-card rounded-2xl p-5 space-y-4 animate-slide-up" style={{ animationDelay: '220ms' }}>
+              <h2 className="text-sm font-bold text-[#191A23]">Security Activity Over Time</h2>
               {secTimeline.length === 0 ? (
-                <p className="text-xs text-slate-400 py-8 text-center">No security activity recorded in range.</p>
+                <p className="text-xs text-[#191A23]/50 py-8 text-center">No security activity recorded in range.</p>
               ) : (
-                <div className="space-y-2.5">
-                  {secTimeline.map((d) => {
+                <div className="space-y-3">
+                  {secTimeline.map((d, idx) => {
                     const tot =
                       (d.successful_logins || 0) +
                       (d.failed_logins || 0) +
                       (d.unauthorized_access || 0) +
                       (d.suspicious_events || 0);
                     return (
-                      <div key={d.date} className="space-y-1">
-                        <div className="flex justify-between text-[11px] text-slate-600">
-                          <span className="font-mono">{d.date}</span>
-                          <span>
+                      <div key={d.date} className="space-y-1.5">
+                        <div className="flex justify-between text-[11px]">
+                          <span className="font-mono font-semibold text-[#191A23]">{d.date}</span>
+                          <span className="text-[#191A23]/65">
                             {d.successful_logins} ok · {d.failed_logins} fail · {d.unauthorized_access} denied · {d.suspicious_events} alerts
                           </span>
                         </div>
-                        <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="w-full h-3 bg-[#191A23]/10 rounded-full overflow-hidden p-0.5">
                           <div
-                            className="h-full bg-[#191A23] rounded-full"
-                            style={{ width: `${Math.max(4, Math.round((tot / maxSecDay) * 100))}%` }}
+                            className="h-full bg-gradient-to-r from-[#191A23] to-[#B9FF66] rounded-full animate-bar-grow origin-left"
+                            style={{
+                              width: `${Math.max(8, Math.round((tot / maxSecDay) * 100))}%`,
+                              animationDelay: `${idx * 65}ms`,
+                            }}
                           />
                         </div>
                       </div>
