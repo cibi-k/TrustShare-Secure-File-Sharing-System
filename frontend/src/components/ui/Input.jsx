@@ -23,7 +23,7 @@ export const Input = forwardRef(({
         >
           {label}
           {required && (
-            <span className="text-[#15803D] ml-0.5" aria-hidden="true">
+            <span className="text-[#191A23] ml-0.5" aria-hidden="true">
               *
             </span>
           )}
@@ -46,7 +46,7 @@ export const Input = forwardRef(({
             ${
               error
                 ? 'border-rose-400 focus:border-rose-600 focus:ring-4 focus:ring-rose-500/15 bg-rose-50/40'
-                : 'border-[#E5E7EB] hover:border-[#15803D]/40 focus:border-[#15803D] focus:ring-4 focus:ring-[#DCFCE7] bg-white'
+                : 'border-[#E5E7EB] hover:border-[#191A23]/40 focus:border-[#191A23] focus:ring-4 focus:ring-[#B9FF66]/45 bg-white'
             }
             ${className}`}
           {...props}

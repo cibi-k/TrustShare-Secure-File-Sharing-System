@@ -42,7 +42,7 @@ export const RegisterSelectorView = ({
         <button
           type="button"
           onClick={onBackToLogin}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#344256] hover:text-[#166534] mb-5 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#344256] hover:text-[#191A23] mb-5 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
           Back to Sign In
@@ -50,7 +50,7 @@ export const RegisterSelectorView = ({
       )}
 
       <div className="mb-5">
-        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-[11px] font-semibold mb-3">
+        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#B9FF66] text-[#191A23] text-[11px] font-semibold mb-3">
           <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
           New Account Setup
         </div>
@@ -66,16 +66,16 @@ export const RegisterSelectorView = ({
         <button
           type="button"
           onClick={onSelectIndividual}
-          className="w-full text-left group rounded-xl border border-[#E5E7EB] hover:border-[#15803D] bg-white hover:bg-[#F8FAF8] p-4 transition-all duration-200 flex items-center gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]"
+          className="w-full text-left group rounded-xl border border-[#E5E7EB] hover:border-[#191A23] bg-white hover:bg-[#F3F3F3] p-4 transition-all duration-200 flex items-center gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#191A23]"
         >
-          <div className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#B9FF66] text-[#191A23] flex items-center justify-center shrink-0">
             <User className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-sm text-[#101722]">Individual User</span>
               <ArrowRight
-                className="w-4 h-4 text-[#15803D] transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
+                className="w-4 h-4 text-[#191A23] transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
                 aria-hidden="true"
               />
             </div>
@@ -88,16 +88,16 @@ export const RegisterSelectorView = ({
         <button
           type="button"
           onClick={onSelectOrganization}
-          className="w-full text-left group rounded-xl border border-[#E5E7EB] hover:border-[#15803D] bg-white hover:bg-[#F8FAF8] p-4 transition-all duration-200 flex items-center gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]"
+          className="w-full text-left group rounded-xl border border-[#E5E7EB] hover:border-[#191A23] bg-white hover:bg-[#F3F3F3] p-4 transition-all duration-200 flex items-center gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#191A23]"
         >
-          <div className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#B9FF66] text-[#191A23] flex items-center justify-center shrink-0">
             <Building2 className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-sm text-[#101722]">Organization</span>
               <ArrowRight
-                className="w-4 h-4 text-[#15803D] transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
+                className="w-4 h-4 text-[#191A23] transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
                 aria-hidden="true"
               />
             </div>
@@ -109,9 +109,9 @@ export const RegisterSelectorView = ({
       </div>
 
       {/* External collaborator invitation access */}
-      <div className="mt-5 rounded-xl border border-[#E5E7EB] bg-[#F8FAF8] p-3.5">
+      <div className="mt-5 rounded-xl border border-[#E5E7EB] bg-[#F3F3F3] p-3.5">
         <div className="flex items-start gap-2.5">
-          <MailCheck className="w-4 h-4 text-[#15803D] mt-0.5 shrink-0" aria-hidden="true" />
+          <MailCheck className="w-4 h-4 text-[#191A23] mt-0.5 shrink-0" aria-hidden="true" />
           <div className="flex-1 min-w-0">
             <p className="text-xs font-semibold text-[#101722]">External User? Join via Invitation</p>
             <p className="text-[11px] text-[#344256] mt-0.5 leading-relaxed">
@@ -123,7 +123,7 @@ export const RegisterSelectorView = ({
                   <button
                     type="button"
                     onClick={() => setShowInviteBox(true)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] hover:text-[#166534] hover:underline underline-offset-2"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#191A23] hover:text-[#191A23] hover:underline underline-offset-2"
                   >
                     <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
                     Open invitation link or token
@@ -164,7 +164,7 @@ export const RegisterSelectorView = ({
         <button
           type="button"
           onClick={onBackToLogin}
-          className="text-[#15803D] hover:text-[#166534] font-semibold hover:underline underline-offset-2"
+          className="text-[#191A23] hover:text-[#191A23] font-semibold hover:underline underline-offset-2"
         >
           Sign in
         </button>

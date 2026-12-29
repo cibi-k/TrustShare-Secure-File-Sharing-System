@@ -76,10 +76,10 @@ export const BrandPanel = () => {
 
       {/* Footer Tag */}
       <div className="relative z-10 hidden md:flex items-center justify-between gap-2 text-[11px] font-semibold tracking-wide">
-        <span className="px-2.5 py-1 rounded-full bg-[#0E1813]/65 text-white/85 backdrop-blur-sm">
+        <span className="px-2.5 py-1 rounded-full bg-[#111218]/75 text-[#F3F3F3]/85 backdrop-blur-sm">
           TRUSTED FILE PLATFORM
         </span>
-        <span className="px-2.5 py-1 rounded-full bg-[#0E1813]/75 text-[#B9FF66] border border-[#B9FF66]/25 backdrop-blur-sm">
+        <span className="px-2.5 py-1 rounded-full bg-[#111218]/85 text-[#B9FF66] border border-[#B9FF66]/25 backdrop-blur-sm">
           ENTERPRISE READY
         </span>
       </div>

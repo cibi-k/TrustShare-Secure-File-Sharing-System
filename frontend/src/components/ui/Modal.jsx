@@ -78,7 +78,7 @@ export const Modal = ({ isOpen, onClose, title, children, maxWidth = 'max-w-lg' 
       {...({ closedby: 'any' })}
       className={`w-full ${maxWidth} rounded-2xl overflow-visible shadow-2xl animate-modal-in`}
     >
-      <div className="glass-panel rounded-2xl overflow-hidden text-left border border-[#166534]/20 bg-white/95">
+      <div className="glass-panel rounded-2xl overflow-hidden text-left border border-[#191A23]/15 bg-white/95">
         <div className="flex items-center justify-between border-b border-[#E5E7EB]/80 px-6 py-4 bg-white/80">
           <h1 id={titleId} className="font-serif text-lg font-semibold text-[#101722] tracking-tight">
             {title}
@@ -87,7 +87,7 @@ export const Modal = ({ isOpen, onClose, title, children, maxWidth = 'max-w-lg' 
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-[#344256] hover:bg-[#DCFCE7]/60 hover:text-[#166534] transition-colors"
+            className="rounded-lg p-1.5 text-[#344256] hover:bg-[#B9FF66]/25 hover:text-[#191A23] transition-colors"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>

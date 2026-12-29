@@ -94,7 +94,7 @@ export const RegisterForm = ({
         <button
           type="button"
           onClick={onBackToPortalSelect}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#344256] hover:text-[#166534] mb-5 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#344256] hover:text-[#191A23] mb-5 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
           Back to account options
@@ -102,7 +102,7 @@ export const RegisterForm = ({
       )}
 
       <div className="mb-5">
-        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-[11px] font-semibold mb-3">
+        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#B9FF66] text-[#191A23] text-[11px] font-semibold mb-3">
           {isOrg ? (
             <>
               <Building2 className="w-3.5 h-3.5" aria-hidden="true" /> Organization Onboarding
@@ -130,7 +130,7 @@ export const RegisterForm = ({
             type="button"
             onClick={() => onSwitchMode('individual')}
             className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
-              !isOrg ? 'bg-white text-[#166534] shadow-sm border border-[#15803D]/25' : 'text-[#344256] hover:text-[#101722]'
+              !isOrg ? 'bg-white text-[#191A23] shadow-sm border border-[#191A23]/20' : 'text-[#344256] hover:text-[#101722]'
             }`}
           >
             Individual User
@@ -139,7 +139,7 @@ export const RegisterForm = ({
             type="button"
             onClick={() => onSwitchMode('organization')}
             className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
-              isOrg ? 'bg-white text-[#166534] shadow-sm border border-[#15803D]/25' : 'text-[#344256] hover:text-[#101722]'
+              isOrg ? 'bg-white text-[#191A23] shadow-sm border border-[#191A23]/20' : 'text-[#344256] hover:text-[#101722]'
             }`}
           >
             Organization
@@ -243,7 +243,7 @@ export const RegisterForm = ({
               onClick={() => setShowPassword((prev) => !prev)}
               aria-pressed={showPassword}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute right-2.5 top-[35px] text-[#344256]/70 hover:text-[#166534] p-1 rounded-lg"
+              className="absolute right-2.5 top-[35px] text-[#344256]/70 hover:text-[#191A23] p-1 rounded-lg"
             >
               {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
             </button>
@@ -280,7 +280,7 @@ export const RegisterForm = ({
         <button
           type="button"
           onClick={onSwitchToLogin}
-          className="text-[#15803D] hover:text-[#166534] font-semibold inline-flex items-center gap-1 hover:underline"
+          className="text-[#191A23] hover:text-[#191A23] font-semibold inline-flex items-center gap-1 hover:underline"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" /> Sign in
         </button>
