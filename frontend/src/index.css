@@ -341,6 +341,32 @@ dialog::backdrop {
   animation: shieldBreath 5.5s ease-in-out infinite;
 }
 
+@keyframes floatGentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px);
+  }
+  50% {
+    transform: translateY(-5px) translateX(4px);
+  }
+}
+
+.animate-float-gentle {
+  animation: floatGentle 5.5s ease-in-out infinite;
+}
+
+.animate-float-slow {
+  animation: floatSlow 7.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
   .animate-slide-up,
@@ -358,6 +384,8 @@ dialog::backdrop {
   .animate-particle-float,
   .animate-network-flow,
   .animate-shield-breath,
+  .animate-float-gentle,
+  .animate-float-slow,
   .liquid-pill-indicator {
     animation: none;
     transition: none;

@@ -1,6 +1,6 @@
-import React, { useId } from 'react';
+import React, { forwardRef, useId } from 'react';
 
-export const Input = ({
+export const Input = forwardRef(({
   label,
   error,
   helperText,
@@ -9,7 +9,7 @@ export const Input = ({
   id,
   required,
   ...props
-}) => {
+}, ref) => {
   const generatedId = useId();
   const inputId = id || props.name || generatedId;
   const descId = error ? `${inputId}-error` : helperText ? `${inputId}-help` : undefined;
@@ -36,6 +36,7 @@ export const Input = ({
           </div>
         )}
         <input
+          ref={ref}
           id={inputId}
           required={required}
           aria-invalid={error ? 'true' : undefined}
@@ -45,7 +46,7 @@ export const Input = ({
             ${
               error
                 ? 'border-rose-400 focus:border-rose-600 focus:ring-4 focus:ring-rose-500/15 bg-rose-50/40'
-                : 'border-[#E5E7EB] hover:border-[#15803D]/40 focus:border-[#15803D] focus:ring-4 focus:ring-[#DCFCE7] bg-white/90 backdrop-blur-sm'
+                : 'border-[#E5E7EB] hover:border-[#15803D]/40 focus:border-[#15803D] focus:ring-4 focus:ring-[#DCFCE7] bg-white'
             }
             ${className}`}
           {...props}
@@ -63,4 +64,6 @@ export const Input = ({
       )}
     </div>
   );
-};
+});
+
+Input.displayName = 'Input';
