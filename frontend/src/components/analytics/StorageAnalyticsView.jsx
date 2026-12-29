@@ -248,7 +248,7 @@ export const StorageAnalyticsView = () => {
           </div>
           {(() => {
             const totalCatBytes = Math.max(1, categories.reduce((acc, c) => acc + (c.bytes || 0), 0));
-            const palette = ['#B9FF66', '#191A23', '#38BDF8', '#A78BFA', '#F59E0B', '#94A3B8'];
+            const palette = ['#B9FF66', '#38BDF8', '#A78BFA', '#F59E0B', '#22C55E', '#94A3B8'];
             const r = 42;
             const circ = 2 * Math.PI * r;
             let offsetAcc = 0;
@@ -329,7 +329,7 @@ export const StorageAnalyticsView = () => {
                         title={`${t.date}: ${t.uploads} uploads`}
                       />
                       <div
-                        className="w-2.5 rounded-t-md bg-[#191A23] animate-bar-grow"
+                        className="w-2.5 rounded-t-md bg-sky-400 animate-bar-grow"
                         style={{ height: `${dlH}%`, animationDelay: `${idx * 60 + 40}ms` }}
                         title={`${t.date}: ${t.downloads} downloads`}
                       />
@@ -343,7 +343,7 @@ export const StorageAnalyticsView = () => {
             </div>
           )}
           <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-            <span>Uploads (Lime) · Downloads (Charcoal)</span>
+            <span>Uploads (Lime) · Downloads (Blue)</span>
           </div>
         </div>
       </div>
