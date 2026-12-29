@@ -131,14 +131,14 @@ export const EmailActionView = ({
         <button
           type="button"
           onClick={onBackToLanding}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#344256] hover:text-[#166534] mb-5 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#344256] hover:text-[#191A23] mb-5 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to overview
         </button>
       )}
 
       <div className="mb-6">
-        <div className="lg:hidden inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-[11px] font-semibold mb-3">
+        <div className="lg:hidden inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#B9FF66] text-[#191A23] text-[11px] font-semibold mb-3">
           <FolderLock className="w-3.5 h-3.5" aria-hidden="true" />
           TrustShare Workspace
         </div>
@@ -156,7 +156,7 @@ export const EmailActionView = ({
       )}
 
       {completed && statusMessage && (
-        <div className="mb-5 p-4 rounded-xl bg-[#DCFCE7]/60 border border-[#166534]/20 text-[#166534] text-sm flex items-start gap-2.5">
+        <div className="mb-5 p-4 rounded-xl bg-[#B9FF66]/25 border border-[#191A23]/15 text-[#191A23] text-sm flex items-start gap-2.5">
           <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{statusMessage}</span>
         </div>
@@ -164,7 +164,7 @@ export const EmailActionView = ({
 
       {mode === 'verify-email' && loading && (
         <div className="py-6 flex items-center justify-center gap-2 text-sm text-[#344256]">
-          <Loader2 className="w-4 h-4 animate-spin text-[#15803D]" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#191A23]" />
           <span>Confirming verification token...</span>
         </div>
       )}
@@ -209,7 +209,7 @@ export const EmailActionView = ({
               onClick={() => setShowPassword((p) => !p)}
               aria-pressed={showPassword}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute right-3 top-[35px] text-[#4B5563] hover:text-[#166534] p-1 rounded-lg"
+              className="absolute right-3 top-[35px] text-[#4B5563] hover:text-[#191A23] p-1 rounded-lg"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
@@ -234,7 +234,7 @@ export const EmailActionView = ({
         <button
           type="button"
           onClick={onBackToLogin}
-          className="text-sm font-medium text-[#15803D] hover:text-[#166534] underline underline-offset-2"
+          className="text-sm font-medium text-[#191A23] hover:text-[#191A23] underline underline-offset-2"
         >
           Return to Sign In
         </button>

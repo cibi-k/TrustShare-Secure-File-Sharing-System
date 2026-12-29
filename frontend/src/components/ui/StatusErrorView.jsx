@@ -31,10 +31,10 @@ export const AccessDeniedView = ({ requiredRole = 'Administrator', onReturn }) =
 
 export const NotFoundView = ({ path = '', authenticated = false, onReturn }) => (
   <div className="glass-panel rounded-3xl p-10 sm:p-14 text-center max-w-xl mx-auto my-8 animate-fade-in">
-    <div className="w-14 h-14 rounded-2xl bg-[#DCFCE7] border border-[#15803D]/25 text-[#166534] flex items-center justify-center mx-auto mb-5">
+    <div className="w-14 h-14 rounded-2xl bg-[#B9FF66] border border-[#191A23]/20 text-[#191A23] flex items-center justify-center mx-auto mb-5">
       <FileQuestion className="w-7 h-7" aria-hidden="true" />
     </div>
-    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#15803D]">
+    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#191A23]">
       HTTP 404 · Route Not Found
     </p>
     <h1

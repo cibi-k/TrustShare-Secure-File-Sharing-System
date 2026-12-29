@@ -252,8 +252,8 @@ export const GoogleSignInButton = ({
 
   if (!frontendClientId || unavailableReason) {
     return (
-      <div className="w-full rounded-xl border border-[#166534]/15 bg-[#F8FAF8] px-3.5 py-2.5 text-xs text-[#344256] flex items-center gap-2.5">
-        <ShieldAlert className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+      <div className="w-full rounded-xl border border-[#191A23]/15 bg-[#F3F3F3] px-3.5 py-2.5 text-xs text-[#344256] flex items-center gap-2.5">
+        <ShieldAlert className="w-4 h-4 text-[#191A23] shrink-0" aria-hidden="true" />
         <span>
           {unavailableReason || 'Google Sign-In is disabled until VITE_GOOGLE_CLIENT_ID is configured.'}
         </span>
@@ -271,7 +271,7 @@ export const GoogleSignInButton = ({
         aria-label={mode === 'link' ? 'Link Google Account' : 'Sign in with Google'}
       />
       {(initializing || submitting) && (
-        <div className="mt-2 flex items-center justify-center gap-2 text-xs font-medium text-[#166534]">
+        <div className="mt-2 flex items-center justify-center gap-2 text-xs font-medium text-[#191A23]">
           <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
           <span>{submitting ? 'Verifying Google identity…' : 'Loading Google Sign-In…'}</span>
         </div>

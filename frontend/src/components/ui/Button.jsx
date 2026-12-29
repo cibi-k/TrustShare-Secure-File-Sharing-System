@@ -39,7 +39,7 @@ export const Button = ({
   };
 
   const baseStyles =
-    'group relative inline-flex items-center justify-center font-medium transition-all duration-200 ease-out rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 select-none';
+    'group relative inline-flex items-center justify-center font-medium transition-all duration-200 ease-out rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#191A23] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 select-none';
 
   const sizeStyles = {
     sm: 'text-xs px-3.5 py-2 gap-1.5 min-h-[36px]',
