@@ -49,17 +49,19 @@ export const Button = ({
 
   const variantStyles = {
     primary:
-      'bg-[#15803D] hover:bg-[#166534] text-white shadow-[0_6px_18px_-6px_rgba(21,128,61,0.55),inset_0_1px_0_rgba(255,255,255,0.22)] hover:shadow-[0_10px_24px_-6px_rgba(22,101,52,0.55)]',
+      'bg-gradient-to-b from-[#1E944B] via-[#15803D] to-[#136132] hover:from-[#22A354] hover:to-[#156C38] text-white border border-white/20 shadow-[0_10px_20px_-8px_rgba(22,101,52,0.52),0_3px_0_rgba(12,56,30,0.35),inset_0_2px_3px_rgba(255,255,255,0.32)]',
+    lime:
+      'bg-gradient-to-b from-[#CEFF8E] via-[#B9FF66] to-[#A3F046] hover:brightness-105 text-[#191A23] border-[1.5px] border-[#191A23] font-semibold shadow-[0_4px_0_#191A23,inset_0_2px_4px_rgba(255,255,255,0.65)]',
     smoked:
-      'bg-[#0B2418] hover:bg-[#166534] text-[#DCFCE7] border border-[#DCFCE7]/20 shadow-[0_8px_22px_-8px_rgba(11,36,24,0.65),inset_0_1px_0_rgba(220,252,231,0.20)]',
+      'bg-gradient-to-b from-[#232531] to-[#191A23] hover:from-[#2B2E3C] hover:to-[#191A23] text-[#B9FF66] border border-[#B9FF66]/25 shadow-[0_10px_22px_-8px_rgba(25,26,35,0.55),0_3px_0_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.14)]',
     secondary:
-      'bg-white/85 backdrop-blur-sm hover:bg-[#DCFCE7]/50 text-[#101722] hover:text-[#166534] border border-[#E5E7EB] hover:border-[#15803D]/35 shadow-sm',
+      'bg-gradient-to-b from-white to-[#F2F6F1] hover:from-white hover:to-[#E8F8DE] text-[#191A23] border-[1.5px] border-[#191A23]/15 hover:border-[#191A23]/35 shadow-[0_6px_14px_-8px_rgba(25,26,35,0.16),inset_0_2px_4px_rgba(255,255,255,0.95)]',
     subtle:
-      'bg-[#DCFCE7] hover:bg-emerald-200/80 text-[#166534] border border-[#15803D]/15 font-semibold',
+      'bg-[#E4FFBE] hover:bg-[#CEFF8E] text-[#191A23] border border-[#191A23]/15 font-semibold shadow-[inset_0_2px_4px_rgba(255,255,255,0.75)]',
     danger:
-      'bg-rose-600 hover:bg-rose-700 text-white shadow-sm focus-visible:outline-rose-600',
+      'bg-gradient-to-b from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white shadow-[0_8px_18px_-6px_rgba(225,29,72,0.45),inset_0_1px_0_rgba(255,255,255,0.28)] focus-visible:outline-rose-600',
     ghost:
-      'text-[#344256] hover:bg-[#DCFCE7]/45 hover:text-[#166534]',
+      'text-[#344256] hover:bg-[#B9FF66]/25 hover:text-[#191A23]',
   };
 
   return (

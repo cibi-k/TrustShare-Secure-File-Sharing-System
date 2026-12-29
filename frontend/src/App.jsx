@@ -30,6 +30,7 @@ import { Building2 } from 'lucide-react';
 
 // Dashboard & Core Workspace
 import { StorageStatsWidget } from './components/dashboard/StorageStatsWidget';
+import { DashboardAnalyticsRow } from './components/dashboard/DashboardAnalyticsRow';
 import { CategoryGrid } from './components/dashboard/CategoryGrid';
 import { RecentFilesTable } from './components/dashboard/RecentFilesTable';
 import { RecentActivityList } from './components/dashboard/RecentActivityList';
@@ -1014,6 +1015,8 @@ export default function App() {
                 />
               ) : (
                 <>
+                  <DashboardAnalyticsRow stats={stats} />
+
                   <CategoryGrid
                     categories={stats?.categories}
                     selectedCategory={selectedCategory}
@@ -1280,6 +1283,21 @@ export default function App() {
         onMoveFolder={handleMoveFile}
         isReadOnly={isReadOnly}
       />
+
+      {/* Global Animated Fetching / Syncing Pill */}
+      {loadingData && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 right-5 z-40 glass-smoked px-3.5 py-2 rounded-full flex items-center gap-2.5 text-xs font-semibold text-[#B9FF66] animate-fade-in pointer-events-none"
+        >
+          <span className="relative w-3.5 h-3.5 flex items-center justify-center">
+            <span className="animate-radar-ping absolute inset-0 rounded-full bg-[#B9FF66]/65" />
+            <span className="animate-orbit-sync w-3.5 h-3.5 rounded-full border-2 border-white/25 border-t-[#B9FF66] block" />
+          </span>
+          <span>Syncing workspace…</span>
+        </div>
+      )}
 
       {/* Accessible Toast Live Region */}
       <div role="region" aria-label="Notifications" className="fixed bottom-5 right-5 z-50 pointer-events-none">

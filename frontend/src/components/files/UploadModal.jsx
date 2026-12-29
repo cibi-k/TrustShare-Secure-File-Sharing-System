@@ -307,15 +307,23 @@ export const UploadModal = ({
             />
 
             <div
-              className={`rounded-2xl flex items-center justify-center border transition-all duration-200 ${
-                hasQueuedFiles ? 'w-11 h-11 mb-2.5' : 'w-14 h-14 mb-3.5'
+              className={`relative rounded-2xl flex items-center justify-center border transition-all duration-200 ${
+                hasQueuedFiles ? 'w-12 h-12 mb-2.5' : 'w-16 h-16 mb-3.5'
               } ${
-                isDragging
-                  ? 'bg-[#15803D] text-white border-[#166534] scale-110 shadow-md'
-                  : 'bg-[#DCFCE7] text-[#166534] border-[#15803D]/20 group-hover:scale-105 group-hover:bg-[#15803D] group-hover:text-white'
+                uploading
+                  ? 'bg-[#191A23] text-[#B9FF66] border-[#B9FF66]/40 shadow-lg'
+                  : isDragging
+                    ? 'bg-[#B9FF66] text-[#191A23] border-[#191A23] scale-110 shadow-md'
+                    : 'bg-[#E9FFCC] text-[#191A23] border-[#191A23]/15 group-hover:scale-105 group-hover:bg-[#B9FF66]'
               }`}
             >
-              {hasQueuedFiles && !isDragging ? (
+              {uploading ? (
+                <>
+                  <span className="animate-radar-ping absolute inset-0 rounded-2xl bg-[#B9FF66]/45" />
+                  <span className="animate-orbit-sync absolute -inset-1.5 rounded-full border-2 border-[#191A23]/15 border-t-[#B9FF66] border-r-[#15803D]" />
+                  <Loader2 className="w-6 h-6 animate-spin relative z-10" aria-hidden="true" />
+                </>
+              ) : hasQueuedFiles && !isDragging ? (
                 <Plus className="w-5 h-5" aria-hidden="true" />
               ) : (
                 <UploadCloud
@@ -327,12 +335,14 @@ export const UploadModal = ({
               )}
             </div>
 
-            <p className="text-sm font-semibold text-[#101722] leading-snug">
-              {isDragging
-                ? 'Release to stage files'
-                : hasQueuedFiles
-                  ? 'Add more files'
-                  : 'Drop files here'}
+            <p className="text-sm font-bold text-[#191A23] leading-snug">
+              {uploading
+                ? 'Syncing files to vault...'
+                : isDragging
+                  ? 'Release to stage files'
+                  : hasQueuedFiles
+                    ? 'Add more files'
+                    : 'Drop files here'}
             </p>
             <p className="text-xs text-[#344256] mt-1">
               or{' '}
@@ -469,7 +479,7 @@ export const UploadModal = ({
             Cancel
           </Button>
           <Button
-            variant="primary"
+            variant="lime"
             onClick={handleUpload}
             isLoading={uploading}
             disabled={uploading || pendingCount === 0}
