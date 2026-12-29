@@ -80,7 +80,7 @@ export const OrgInviteLanding = ({
       <div className="w-full max-w-md glass-panel rounded-3xl p-7 sm:p-8 animate-slide-up">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#0B2418] text-[#DCFCE7] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#191A23] text-[#B9FF66] flex items-center justify-center">
               <FolderLock className="w-4 h-4" />
             </div>
             <span className="font-serif text-lg font-semibold text-[#101722]">TrustShare</span>
@@ -90,7 +90,7 @@ export const OrgInviteLanding = ({
 
         {loading ? (
           <div className="py-10 text-center space-y-3">
-            <div className="w-8 h-8 border-2 border-[#15803D] border-t-transparent rounded-full animate-spin mx-auto" />
+            <div className="w-8 h-8 border-2 border-[#191A23] border-t-transparent rounded-full animate-spin mx-auto" />
             <p className="text-xs text-[#344256]">Verifying organization invitation...</p>
           </div>
         ) : error && !preview ? (
@@ -104,15 +104,15 @@ export const OrgInviteLanding = ({
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-[#F0FDF4] border border-[#DCFCE7]">
+            <div className="p-4 rounded-2xl bg-[#F3F3F3] border border-[#B9FF66]">
               <div className="flex items-center gap-2.5">
-                <Building2 className="w-5 h-5 text-[#15803D]" />
+                <Building2 className="w-5 h-5 text-[#191A23]" />
                 <div>
                   <h2 className="text-sm font-semibold text-[#101722]">{preview.organization_name}</h2>
                   <p className="text-xs text-[#344256]">{preview.business_email}</p>
                 </div>
               </div>
-              <div className="mt-3 pt-3 border-t border-[#DCFCE7] flex items-center justify-between text-xs">
+              <div className="mt-3 pt-3 border-t border-[#B9FF66] flex items-center justify-between text-xs">
                 <span className="text-[#344256]">Invited email: <strong>{preview.invited_email}</strong></span>
                 <Badge variant="green">{preview.member_role}</Badge>
               </div>
@@ -197,7 +197,7 @@ export const OrgInviteLanding = ({
             <button
               type="button"
               onClick={onBackToApp}
-              className="w-full text-center text-xs text-[#344256] hover:text-[#15803D] font-medium pt-1"
+              className="w-full text-center text-xs text-[#344256] hover:text-[#191A23] font-medium pt-1"
             >
               Back to TrustShare login
             </button>

@@ -99,8 +99,8 @@ export const FolderShareModal = ({ isOpen, onClose, folder, onToast }) => {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={`Share Folder: "${folder.name}"`}>
       <div className="space-y-4">
-        <div className="p-3.5 rounded-xl bg-[#F8FAF8] border border-[#166534]/15 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+        <div className="p-3.5 rounded-xl bg-[#F8FAF8] border border-[#191A23]/15 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-[#B9FF66] text-[#191A23] flex items-center justify-center shrink-0">
             <FolderLock className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -128,7 +128,7 @@ export const FolderShareModal = ({ isOpen, onClose, folder, onToast }) => {
                 onClick={() => setTargetType('team')}
                 className={`p-2.5 rounded-xl border text-left transition-all ${
                   targetType === 'team'
-                    ? 'bg-[#DCFCE7]/65 border-[#15803D] text-[#166534]'
+                    ? 'bg-[#B9FF66]/65 border-[#191A23] text-[#191A23]'
                     : 'bg-white border-[#E5E7EB] text-[#344256]'
                 }`}
               >
@@ -142,7 +142,7 @@ export const FolderShareModal = ({ isOpen, onClose, folder, onToast }) => {
                 onClick={() => setTargetType('member')}
                 className={`p-2.5 rounded-xl border text-left transition-all ${
                   targetType === 'member'
-                    ? 'bg-[#DCFCE7]/65 border-[#15803D] text-[#166534]'
+                    ? 'bg-[#B9FF66]/65 border-[#191A23] text-[#191A23]'
                     : 'bg-white border-[#E5E7EB] text-[#344256]'
                 }`}
               >
@@ -166,7 +166,7 @@ export const FolderShareModal = ({ isOpen, onClose, folder, onToast }) => {
                 id="folder-share-team-select"
                 value={selectedTeamId}
                 onChange={(e) => setSelectedTeamId(e.target.value)}
-                className="w-full text-xs border border-[#E5E7EB] rounded-xl px-3 py-2.5 bg-white text-[#101722] focus:outline-none focus:border-[#15803D]"
+                className="w-full text-xs border border-[#E5E7EB] rounded-xl px-3 py-2.5 bg-white text-[#101722] focus:outline-none focus:border-[#191A23]"
               >
                 {teams.length === 0 ? (
                   <option value="">No active teams available</option>
@@ -191,7 +191,7 @@ export const FolderShareModal = ({ isOpen, onClose, folder, onToast }) => {
                 id="folder-share-member-select"
                 value={selectedUserId}
                 onChange={(e) => setSelectedUserId(e.target.value)}
-                className="w-full text-xs border border-[#E5E7EB] rounded-xl px-3 py-2.5 bg-white text-[#101722] focus:outline-none focus:border-[#15803D]"
+                className="w-full text-xs border border-[#E5E7EB] rounded-xl px-3 py-2.5 bg-white text-[#101722] focus:outline-none focus:border-[#191A23]"
               >
                 {members.length === 0 ? (
                   <option value="">No active members available</option>
@@ -221,7 +221,7 @@ export const FolderShareModal = ({ isOpen, onClose, folder, onToast }) => {
                   onClick={() => setAccessLevel(perm.id)}
                   className={`p-2.5 rounded-xl border text-left transition-all ${
                     accessLevel === perm.id
-                      ? 'bg-[#DCFCE7]/65 border-[#15803D] text-[#166534]'
+                      ? 'bg-[#B9FF66]/65 border-[#191A23] text-[#191A23]'
                       : 'bg-white border-[#E5E7EB] text-[#344256]'
                   }`}
                 >

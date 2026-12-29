@@ -50,7 +50,7 @@ export const DashboardAnalyticsRow = ({ stats }) => {
 
   const catBars = [
     { key: 'documents', label: 'Docs', value: categories.documents || 0, color: '#191A23' },
-    { key: 'images', label: 'Img', value: categories.images || 0, color: '#15803D' },
+    { key: 'images', label: 'Img', value: categories.images || 0, color: '#191A23' },
     { key: 'media', label: 'Media', value: categories.media || 0, color: '#84CC16' },
     { key: 'archives', label: 'Zip', value: categories.archives || 0, color: '#334155' },
     { key: 'code', label: 'Code', value: categories.code || 0, color: '#22C55E' },
@@ -105,7 +105,7 @@ export const DashboardAnalyticsRow = ({ stats }) => {
             <path
               d={sCurve.d}
               fill="none"
-              stroke="#15803D"
+              stroke="#191A23"
               strokeWidth="2.4"
               strokeLinecap="round"
               className="animate-draw-curve"
@@ -141,7 +141,7 @@ export const DashboardAnalyticsRow = ({ stats }) => {
             <span className="w-2.5 h-2.5 rounded-full bg-[#84CC16]" /> Uploads
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#15803D]" /> Shares
+            <span className="w-2.5 h-2.5 rounded-full bg-[#191A23]" /> Shares
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-[#191A23]" /> Access
@@ -196,7 +196,7 @@ export const DashboardAnalyticsRow = ({ stats }) => {
             <h3 className="text-sm font-bold text-[#191A23] tracking-tight">Vault Posture</h3>
             <p className="text-[11px] text-[#475569]">Protection &amp; storage readiness</p>
           </div>
-          <span className="w-8 h-8 rounded-xl bg-[#DCFCE7] text-[#166534] border border-[#15803D]/20 flex items-center justify-center">
+          <span className="w-8 h-8 rounded-xl bg-[#B9FF66] text-[#191A23] border border-[#191A23]/20 flex items-center justify-center">
             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
           </span>
         </div>

@@ -45,15 +45,15 @@ function formatFileType(file) {
 const STATUS_META = {
   pending: {
     label: 'Ready',
-    badgeClass: 'bg-[#DCFCE7] text-[#166534] border-[#15803D]/25',
+    badgeClass: 'bg-[#B9FF66] text-[#191A23] border-[#191A23]/25',
   },
   uploading: {
     label: 'Uploading',
-    badgeClass: 'bg-[#DCFCE7] text-[#15803D] border-[#15803D]/35',
+    badgeClass: 'bg-[#B9FF66] text-[#191A23] border-[#191A23]/35',
   },
   done: {
     label: 'Successful',
-    badgeClass: 'bg-[#166534] text-white border-[#166534]',
+    badgeClass: 'bg-[#191A23] text-white border-[#191A23]',
   },
   error: {
     label: 'Failed',
@@ -265,9 +265,9 @@ export const UploadModal = ({
         {summaryMessage && !error && (
           <div
             role="status"
-            className="p-3 bg-[#DCFCE7] border border-[#15803D]/25 rounded-xl text-xs text-[#166534] font-semibold flex items-center gap-2 animate-fade-in"
+            className="p-3 bg-[#B9FF66] border border-[#191A23]/25 rounded-xl text-xs text-[#191A23] font-semibold flex items-center gap-2 animate-fade-in"
           >
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-[#15803D]" aria-hidden="true" />
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-[#191A23]" aria-hidden="true" />
             <span>{summaryMessage}</span>
           </div>
         )}
@@ -285,16 +285,16 @@ export const UploadModal = ({
             onDragLeave={handleDragLeave}
             onKeyDown={handleDropZoneKeyDown}
             onClick={() => !uploading && fileInputRef.current?.click()}
-            className={`group relative flex flex-col items-center justify-center text-center rounded-2xl border-2 border-dashed transition-all duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#DCFCE7] ${
+            className={`group relative flex flex-col items-center justify-center text-center rounded-2xl border-2 border-dashed transition-all duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#B9FF66] ${
               hasQueuedFiles
                 ? 'w-full max-w-[244px] aspect-[5/4] p-4'
                 : 'w-full max-w-[264px] sm:max-w-[276px] aspect-square p-5'
             } ${uploading ? 'cursor-default opacity-80' : 'cursor-pointer'} ${
               isDragging
-                ? 'border-[#15803D] bg-[#DCFCE7]/75 scale-[1.02] shadow-[0_12px_30px_-10px_rgba(21,128,61,0.32)]'
+                ? 'border-[#191A23] bg-[#B9FF66]/75 scale-[1.02] shadow-[0_12px_30px_-10px_rgba(21,128,61,0.32)]'
                 : hasQueuedFiles
-                  ? 'border-[#15803D]/45 bg-[#DCFCE7]/25 hover:border-[#15803D] hover:bg-[#DCFCE7]/45'
-                  : 'border-[#166534]/25 bg-gradient-to-b from-[#DCFCE7]/35 via-white to-[#DCFCE7]/20 hover:border-[#15803D] hover:bg-[#DCFCE7]/40 hover:shadow-[0_10px_28px_-14px_rgba(22,101,52,0.24)]'
+                  ? 'border-[#191A23]/45 bg-[#B9FF66]/25 hover:border-[#191A23] hover:bg-[#B9FF66]/45'
+                  : 'border-[#191A23]/25 bg-gradient-to-b from-[#B9FF66]/35 via-white to-[#B9FF66]/20 hover:border-[#191A23] hover:bg-[#B9FF66]/40 hover:shadow-[0_10px_28px_-14px_rgba(22,101,52,0.24)]'
             }`}
           >
             <input
@@ -320,7 +320,7 @@ export const UploadModal = ({
               {uploading ? (
                 <>
                   <span className="animate-radar-ping absolute inset-0 rounded-2xl bg-[#B9FF66]/45" />
-                  <span className="animate-orbit-sync absolute -inset-1.5 rounded-full border-2 border-[#191A23]/15 border-t-[#B9FF66] border-r-[#15803D]" />
+                  <span className="animate-orbit-sync absolute -inset-1.5 rounded-full border-2 border-[#191A23]/15 border-t-[#B9FF66] border-r-[#191A23]" />
                   <Loader2 className="w-6 h-6 animate-spin relative z-10" aria-hidden="true" />
                 </>
               ) : hasQueuedFiles && !isDragging ? (
@@ -346,12 +346,12 @@ export const UploadModal = ({
             </p>
             <p className="text-xs text-[#344256] mt-1">
               or{' '}
-              <span className="font-semibold text-[#15803D] group-hover:text-[#166534] underline underline-offset-2">
+              <span className="font-semibold text-[#191A23] group-hover:text-[#191A23] underline underline-offset-2">
                 browse device
               </span>
             </p>
-            <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-[#166534]/15 text-[10px] font-medium text-[#166534]">
-              <ShieldCheck className="w-3 h-3 text-[#15803D] shrink-0" aria-hidden="true" />
+            <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-[#191A23]/15 text-[10px] font-medium text-[#191A23]">
+              <ShieldCheck className="w-3 h-3 text-[#191A23] shrink-0" aria-hidden="true" />
               <span>SHA-256 · AES-256-GCM · Max 50 MB</span>
             </div>
           </div>
@@ -374,9 +374,9 @@ export const UploadModal = ({
                     item.status === 'error'
                       ? 'border-rose-200 bg-rose-50/40'
                       : item.status === 'done'
-                        ? 'border-[#15803D]/30 bg-[#DCFCE7]/30'
+                        ? 'border-[#191A23]/30 bg-[#B9FF66]/30'
                         : item.status === 'uploading'
-                          ? 'border-[#15803D]/40 bg-white shadow-sm'
+                          ? 'border-[#191A23]/40 bg-white shadow-sm'
                           : 'border-[#E5E7EB] bg-white'
                   }`}
                 >
@@ -387,8 +387,8 @@ export const UploadModal = ({
                           item.status === 'error'
                             ? 'bg-rose-100 text-rose-700'
                             : item.status === 'done'
-                              ? 'bg-[#166534] text-white'
-                              : 'bg-[#DCFCE7] text-[#166534]'
+                              ? 'bg-[#191A23] text-white'
+                              : 'bg-[#B9FF66] text-[#191A23]'
                         }`}
                       >
                         {item.status === 'done' ? (
@@ -461,7 +461,7 @@ export const UploadModal = ({
             value={folderId}
             onChange={(e) => setFolderId(e.target.value)}
             disabled={uploading}
-            className="w-full text-sm border border-[#E5E7EB] rounded-xl px-3.5 py-2.5 bg-white text-[#101722] focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-[#DCFCE7] transition-all"
+            className="w-full text-sm border border-[#E5E7EB] rounded-xl px-3.5 py-2.5 bg-white text-[#101722] focus:outline-none focus:border-[#191A23] focus:ring-4 focus:ring-[#B9FF66] transition-all"
           >
             <option value="">All Folders (Root)</option>
             {folders &&

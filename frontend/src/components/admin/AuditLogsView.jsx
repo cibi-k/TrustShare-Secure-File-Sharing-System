@@ -109,9 +109,9 @@ export const AuditLogsView = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#166534]/12">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#191A23]/12">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#166534] bg-[#DCFCE7] px-2.5 py-1 rounded-full mb-2">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#191A23] bg-[#B9FF66] px-2.5 py-1 rounded-full mb-2">
             <Lock className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Admin-Only Immutable Security Trail</span>
           </div>
@@ -139,7 +139,7 @@ export const AuditLogsView = () => {
         <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs font-medium text-slate-500">Total Audit Records</span>
-            <ShieldCheck className="w-4 h-4 text-[#15803D]" />
+            <ShieldCheck className="w-4 h-4 text-[#191A23]" />
           </div>
           <div className="text-2xl font-semibold text-slate-900">{summary.total_activities ?? 0}</div>
         </div>
@@ -177,7 +177,7 @@ export const AuditLogsView = () => {
                 setPage(1);
               }}
               placeholder="Search user, event description, resource, IP..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D]"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#191A23]"
             />
           </div>
 
@@ -188,7 +188,7 @@ export const AuditLogsView = () => {
               setPage(1);
             }}
             aria-label="Filter by audit event type"
-            className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#15803D]"
+            className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
           >
             {AUDIT_EVENT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -204,7 +204,7 @@ export const AuditLogsView = () => {
               setPage(1);
             }}
             aria-label="Filter by audit status"
-            className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#15803D]"
+            className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
           >
             <option value="">All Statuses</option>
             <option value="SUCCESS">SUCCESS</option>
@@ -221,7 +221,7 @@ export const AuditLogsView = () => {
                 setPage(1);
               }}
               aria-label="Audit start date"
-              className="w-full text-xs border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:border-[#15803D]"
+              className="w-full text-xs border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:border-[#191A23]"
             />
             <input
               type="date"
@@ -231,7 +231,7 @@ export const AuditLogsView = () => {
                 setPage(1);
               }}
               aria-label="Audit end date"
-              className="w-full text-xs border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:border-[#15803D]"
+              className="w-full text-xs border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:border-[#191A23]"
             />
           </div>
         </div>
@@ -242,7 +242,7 @@ export const AuditLogsView = () => {
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex items-center gap-1 text-[#15803D] hover:text-[#166534] font-medium"
+              className="inline-flex items-center gap-1 text-[#191A23] hover:text-[#191A23] font-medium"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Reset Filters
             </button>
@@ -288,7 +288,7 @@ export const AuditLogsView = () => {
                 </tr>
               ) : (
                 data.items.map((log) => (
-                  <tr key={log.id} className="hover:bg-[#F0FDF4]/40 transition-colors">
+                  <tr key={log.id} className="hover:bg-[#F3F3F3]/40 transition-colors">
                     <td className="py-3 pl-5 pr-3 whitespace-nowrap">
                       <Badge variant={getEventVariant(log.event_type || log.action)}>
                         {log.event_type || log.action}

@@ -53,7 +53,7 @@ export const CategoryGrid = ({ categories, onSelectCategory, selectedCategory })
             <Icon
               aria-hidden="true"
               className={`w-3.5 h-3.5 transition-transform duration-150 group-hover:scale-110 ${
-                isSelected ? 'text-[#191A23]' : 'text-[#15803D]'
+                isSelected ? 'text-[#191A23]' : 'text-[#191A23]'
               }`}
             />
             <span>{cat.label}</span>

@@ -106,9 +106,9 @@ export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast })
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#166534]/12">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#191A23]/12">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#191A23]">
             Event Dispatch &amp; Security Alerts
           </p>
           <h1 id="workspace-view-heading" tabIndex={-1} className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#101722] mt-0.5 focus:outline-none">
@@ -131,7 +131,7 @@ export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast })
                   setPage(1);
                 }}
                 className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
-                  viewMode === 'mine' ? 'bg-[#DCFCE7] text-[#166534] font-semibold' : 'text-slate-600'
+                  viewMode === 'mine' ? 'bg-[#B9FF66] text-[#191A23] font-semibold' : 'text-slate-600'
                 }`}
               >
                 My Notifications
@@ -144,7 +144,7 @@ export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast })
                 }}
                 className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
                   viewMode === 'admin-security'
-                    ? 'bg-[#DCFCE7] text-[#166534] font-semibold'
+                    ? 'bg-[#B9FF66] text-[#191A23] font-semibold'
                     : 'text-slate-600'
                 }`}
               >
@@ -189,7 +189,7 @@ export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast })
               setPage(1);
             }}
             placeholder="Search notification title, details, or resource..."
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D]"
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#191A23]"
           />
         </div>
 
@@ -200,7 +200,7 @@ export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast })
             setPage(1);
           }}
           aria-label="Filter notifications by type"
-          className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#15803D]"
+          className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
         >
           {NOTIFICATION_TYPES.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -218,7 +218,7 @@ export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast })
                 setUnreadOnly(e.target.checked);
                 setPage(1);
               }}
-              className="rounded border-slate-300 text-[#15803D] focus:ring-[#15803D]"
+              className="rounded border-slate-300 text-[#191A23] focus:ring-[#191A23]"
             />
             <span>Unread Only</span>
           </label>
@@ -250,7 +250,7 @@ export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast })
               <div
                 key={n.id}
                 className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                  !n.is_read ? 'bg-[#F0FDF4]/60' : 'hover:bg-slate-50/70'
+                  !n.is_read ? 'bg-[#F3F3F3]/60' : 'hover:bg-slate-50/70'
                 }`}
               >
                 <div className="flex items-start gap-3 min-w-0">
@@ -258,7 +258,7 @@ export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast })
                     className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                       n.severity === 'CRITICAL' || n.severity === 'HIGH'
                         ? 'bg-rose-50 text-rose-600'
-                        : 'bg-[#DCFCE7] text-[#15803D]'
+                        : 'bg-[#B9FF66] text-[#191A23]'
                     }`}
                   >
                     {n.severity === 'CRITICAL' || n.severity === 'HIGH' ? (
@@ -271,7 +271,7 @@ export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast })
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       {!n.is_read && (
-                        <span className="w-2 h-2 rounded-full bg-[#15803D] inline-block" title="Unread" />
+                        <span className="w-2 h-2 rounded-full bg-[#191A23] inline-block" title="Unread" />
                       )}
                       <span className="text-xs font-semibold text-slate-900">{n.title}</span>
                       <Badge variant={getSeverityBadge(n.severity)}>{n.notification_type}</Badge>
@@ -294,7 +294,7 @@ export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast })
                       <button
                         type="button"
                         onClick={() => handleMarkRead(n)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#15803D] hover:bg-[#DCFCE7] px-3 py-1.5 rounded-lg border border-[#BBF7D0] transition-colors"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#191A23] hover:bg-[#B9FF66] px-3 py-1.5 rounded-lg border border-[#BBF7D0] transition-colors"
                       >
                         <Check className="w-3.5 h-3.5" /> Mark Read
                       </button>

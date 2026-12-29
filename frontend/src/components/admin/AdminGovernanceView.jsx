@@ -156,9 +156,9 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#166534]/12">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#191A23]/12">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#191A23]">
             Account &amp; RBAC Administration
           </p>
           <h1 id="workspace-view-heading" tabIndex={-1} className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#101722] mt-0.5 focus:outline-none">
@@ -185,12 +185,12 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
         <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Encryption Engine</span>
-            <Lock className="w-4 h-4 text-[#15803D]" />
+            <Lock className="w-4 h-4 text-[#191A23]" />
           </div>
           <div className="text-sm font-semibold text-slate-900">
             {enc?.enabled ? enc.algorithm : 'Disabled'}
           </div>
-          <p className="text-[11px] text-[#15803D] mt-1 font-medium">
+          <p className="text-[11px] text-[#191A23] mt-1 font-medium">
             {enc?.key_ready ? '256-bit key loaded cleanly' : 'Key unavailable'}
           </p>
         </div>
@@ -198,13 +198,13 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
         <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Relational DB</span>
-            <Database className="w-4 h-4 text-[#15803D]" />
+            <Database className="w-4 h-4 text-[#191A23]" />
           </div>
           <div className="text-sm font-semibold text-slate-900 uppercase">
             {dbRel?.dialect || 'Checking...'}
           </div>
           <p className="text-[11px] text-slate-500 mt-1">
-            Status: <span className="font-semibold text-[#15803D]">{dbRel?.status || '—'}</span>
+            Status: <span className="font-semibold text-[#191A23]">{dbRel?.status || '—'}</span>
           </p>
         </div>
 
@@ -241,7 +241,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
         <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Storage Engine</span>
-            <Cloud className="w-4 h-4 text-[#15803D]" />
+            <Cloud className="w-4 h-4 text-[#191A23]" />
           </div>
           <div className="text-sm font-semibold text-slate-900">
             {storageInfo?.active_provider === 's3' ? 'AWS S3' : 'Local Vault'}
@@ -272,8 +272,8 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
               onClick={() => setAdminTab(tab.id)}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
                 adminTab === tab.id
-                  ? 'bg-[#DCFCE7] text-[#166534] border-[#15803D]'
-                  : 'bg-white text-[#344256] border-[#E5E7EB] hover:bg-[#F7F8FA]'
+                  ? 'bg-[#B9FF66] text-[#191A23] border-[#191A23]'
+                  : 'bg-white text-[#344256] border-[#E5E7EB] hover:bg-[#F3F3F3]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -288,7 +288,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
       <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#15803D]" />
+            <Users className="w-4 h-4 text-[#191A23]" />
             <span>Registered Accounts ({filteredUsers.length} / {users.length})</span>
           </h2>
           <input
@@ -297,7 +297,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
             onChange={(e) => setUserSearch(e.target.value)}
             placeholder="Search user name, email, role..."
             aria-label="Search registered users"
-            className="text-xs border border-slate-200 rounded-xl px-3 py-1.5 bg-white text-slate-700 w-full sm:w-64 focus:outline-none focus:border-[#15803D]"
+            className="text-xs border border-slate-200 rounded-xl px-3 py-1.5 bg-white text-slate-700 w-full sm:w-64 focus:outline-none focus:border-[#191A23]"
           />
         </div>
 
@@ -317,7 +317,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
                 const isSelf = u.id === currentUser?.id;
                 const matchedQuota = quotaOptions.some((q) => q.bytes === u.storage_quota_bytes);
                 return (
-                  <tr key={u.id} className="hover:bg-[#F0FDF4]/40 transition-colors">
+                  <tr key={u.id} className="hover:bg-[#F3F3F3]/40 transition-colors">
                     <td className="py-3 pl-5 pr-4">
                       <div className="text-xs font-semibold text-slate-900">{u.full_name}</div>
                       <div className="text-[11px] text-slate-500">{u.email}</div>
@@ -328,7 +328,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
                         disabled={isSelf || togglingId === u.id}
                         value={u.role}
                         onChange={(e) => handleUpdateUserGovernance(u, { role: e.target.value })}
-                        className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-800 focus:outline-none focus:border-[#15803D] disabled:opacity-50"
+                        className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-800 focus:outline-none focus:border-[#191A23] disabled:opacity-50"
                       >
                         <option value="User">User (Individual)</option>
                         <option value="Organization">Organization</option>
@@ -349,7 +349,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
                               storage_quota_bytes: Number(e.target.value),
                             })
                           }
-                          className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-700 focus:outline-none focus:border-[#15803D] disabled:opacity-50"
+                          className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-700 focus:outline-none focus:border-[#191A23] disabled:opacity-50"
                         >
                           {!matchedQuota && (
                             <option value={u.storage_quota_bytes}>
@@ -384,7 +384,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
                           </>
                         ) : (
                           <>
-                            <UserCheck className="w-3.5 h-3.5 text-[#15803D]" />
+                            <UserCheck className="w-3.5 h-3.5 text-[#191A23]" />
                             <span>Enable</span>
                           </>
                         )}
@@ -404,7 +404,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
       <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-[#15803D]" />
+            <Building2 className="w-4 h-4 text-[#191A23]" />
             <span>Registered Organizations ({organizations.length})</span>
           </h2>
         </div>
@@ -429,7 +429,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
                 </tr>
               ) : (
                 organizations.map((org) => (
-                  <tr key={org.id} className="hover:bg-[#F0FDF4]/40 transition-colors">
+                  <tr key={org.id} className="hover:bg-[#F3F3F3]/40 transition-colors">
                     <td className="py-3 pl-5 pr-4">
                       <div className="text-xs font-semibold text-slate-900">{org.name}</div>
                       <div className="text-[11px] text-slate-500">{org.business_email}</div>
@@ -474,7 +474,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
         <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-              <Files className="w-4 h-4 text-[#15803D]" />
+              <Files className="w-4 h-4 text-[#191A23]" />
               <span>Active &amp; Recent Share Invitations ({oversight?.shares?.length || 0})</span>
             </h2>
             <div className="text-xs text-slate-500 font-mono">
@@ -532,7 +532,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
         <div className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-              <Mail className="w-4 h-4 text-[#15803D]" />
+              <Mail className="w-4 h-4 text-[#191A23]" />
               <span>Resend Transactional Email Delivery Status</span>
             </h2>
             <Badge variant={emailLogsData?.posture?.configured ? 'green' : 'amber'}>
@@ -574,7 +574,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
       <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-            <Activity className="w-4 h-4 text-[#15803D]" />
+            <Activity className="w-4 h-4 text-[#191A23]" />
             <span>System Audit Trail ({auditLogs.length})</span>
           </h2>
 
@@ -582,7 +582,7 @@ export const AdminGovernanceView = ({ currentUser, onToast }) => {
             value={actionFilter}
             onChange={(e) => setActionFilter(e.target.value)}
             aria-label="Filter audit actions"
-            className="text-xs border border-slate-200 rounded-xl px-3 py-1.5 bg-white text-slate-700 focus:outline-none focus:border-[#15803D]"
+            className="text-xs border border-slate-200 rounded-xl px-3 py-1.5 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
           >
             <option value="">All Actions</option>
             <option value="LOGIN_SUCCESS">LOGIN_SUCCESS</option>

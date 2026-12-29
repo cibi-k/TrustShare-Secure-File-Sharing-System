@@ -136,7 +136,7 @@ export const TeamsPanel = ({ user, onToast }) => {
     <section aria-labelledby="org-teams-heading" className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#191A23]">
             Team Collaboration
           </span>
           <h2 id="org-teams-heading" className="font-serif text-xl font-semibold text-[#101722]">
@@ -154,7 +154,7 @@ export const TeamsPanel = ({ user, onToast }) => {
       {canManage && (
         <form
           onSubmit={handleCreateTeam}
-          className="glass-panel rounded-2xl p-4 sm:p-5 border border-[#166534]/12 grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
+          className="glass-panel rounded-2xl p-4 sm:p-5 border border-[#191A23]/12 grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
         >
           <div className="md:col-span-4">
             <Input
@@ -195,8 +195,8 @@ export const TeamsPanel = ({ user, onToast }) => {
           Loading organization teams...
         </div>
       ) : teams.length === 0 ? (
-        <div className="glass-panel rounded-2xl p-8 text-center border border-[#166534]/12">
-          <Users2 className="w-8 h-8 text-[#15803D] mx-auto mb-2" aria-hidden="true" />
+        <div className="glass-panel rounded-2xl p-8 text-center border border-[#191A23]/12">
+          <Users2 className="w-8 h-8 text-[#191A23] mx-auto mb-2" aria-hidden="true" />
           <p className="text-sm font-semibold text-[#101722]">No teams configured yet</p>
           <p className="text-xs text-[#344256] mt-1">
             Create your first team above to organize collaborators and share folders cleanly.
@@ -211,13 +211,13 @@ export const TeamsPanel = ({ user, onToast }) => {
             return (
               <div
                 key={team.id}
-                className="glass-panel rounded-2xl p-5 border border-[#166534]/12 flex flex-col justify-between gap-4"
+                className="glass-panel rounded-2xl p-5 border border-[#191A23]/12 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h3 className="text-sm font-semibold text-[#101722] flex items-center gap-2">
-                        <span className="w-7 h-7 rounded-lg bg-[#DCFCE7] text-[#166534] inline-flex items-center justify-center">
+                        <span className="w-7 h-7 rounded-lg bg-[#B9FF66] text-[#191A23] inline-flex items-center justify-center">
                           <Users2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </span>
                         {team.name}
@@ -258,7 +258,7 @@ export const TeamsPanel = ({ user, onToast }) => {
                                   onChange={(e) =>
                                     handleTeamRoleUpdate(team.id, tm.id, e.target.value)
                                   }
-                                  className="text-[11px] border border-[#E5E7EB] rounded-lg px-2 py-1 bg-white text-[#101722] focus:outline-none focus:border-[#15803D]"
+                                  className="text-[11px] border border-[#E5E7EB] rounded-lg px-2 py-1 bg-white text-[#101722] focus:outline-none focus:border-[#191A23]"
                                 >
                                   <option value="admin">Team Admin</option>
                                   <option value="member">Member</option>
@@ -289,7 +289,7 @@ export const TeamsPanel = ({ user, onToast }) => {
                 </div>
 
                 {canManage && (
-                  <div className="pt-3 border-t border-[#166534]/10 space-y-2.5">
+                  <div className="pt-3 border-t border-[#191A23]/10 space-y-2.5">
                     {availableToAdd.length > 0 && (
                       <div className="flex flex-wrap items-center gap-2">
                         <select
@@ -301,7 +301,7 @@ export const TeamsPanel = ({ user, onToast }) => {
                               [team.id]: e.target.value,
                             }))
                           }
-                          className="flex-1 min-w-[150px] text-xs border border-[#E5E7EB] rounded-xl px-2.5 py-2 bg-white text-[#101722] focus:outline-none focus:border-[#15803D]"
+                          className="flex-1 min-w-[150px] text-xs border border-[#E5E7EB] rounded-xl px-2.5 py-2 bg-white text-[#101722] focus:outline-none focus:border-[#191A23]"
                         >
                           <option value="">Select active member...</option>
                           {availableToAdd.map((m) => (
@@ -319,7 +319,7 @@ export const TeamsPanel = ({ user, onToast }) => {
                               [team.id]: e.target.value,
                             }))
                           }
-                          className="text-xs border border-[#E5E7EB] rounded-xl px-2.5 py-2 bg-white text-[#101722] focus:outline-none focus:border-[#15803D]"
+                          className="text-xs border border-[#E5E7EB] rounded-xl px-2.5 py-2 bg-white text-[#101722] focus:outline-none focus:border-[#191A23]"
                         >
                           <option value="admin">Team Admin</option>
                           <option value="member">Member</option>

@@ -49,19 +49,19 @@ export const Button = ({
 
   const variantStyles = {
     primary:
-      'bg-gradient-to-b from-[#1E944B] via-[#15803D] to-[#136132] hover:from-[#22A354] hover:to-[#156C38] text-white border border-white/20 shadow-[0_10px_20px_-8px_rgba(22,101,52,0.52),0_3px_0_rgba(12,56,30,0.35),inset_0_2px_3px_rgba(255,255,255,0.32)]',
+      'bg-[#B9FF66] hover:bg-[#AEFA54] text-[#191A23] border-[1.5px] border-[#191A23] font-semibold shadow-[0_4px_0_#191A23,inset_0_2px_3px_rgba(255,255,255,0.65)] hover:shadow-[0_6px_0_#191A23]',
     lime:
-      'bg-gradient-to-b from-[#CEFF8E] via-[#B9FF66] to-[#A3F046] hover:brightness-105 text-[#191A23] border-[1.5px] border-[#191A23] font-semibold shadow-[0_4px_0_#191A23,inset_0_2px_4px_rgba(255,255,255,0.65)]',
+      'bg-[#B9FF66] hover:bg-[#AEFA54] text-[#191A23] border-[1.5px] border-[#191A23] font-semibold shadow-[0_4px_0_#191A23,inset_0_2px_3px_rgba(255,255,255,0.65)] hover:shadow-[0_6px_0_#191A23]',
     smoked:
-      'bg-gradient-to-b from-[#232531] to-[#191A23] hover:from-[#2B2E3C] hover:to-[#191A23] text-[#B9FF66] border border-[#B9FF66]/25 shadow-[0_10px_22px_-8px_rgba(25,26,35,0.55),0_3px_0_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.14)]',
+      'bg-[#191A23] hover:bg-[#272936] text-[#B9FF66] border border-[#B9FF66]/25 shadow-[0_6px_16px_-6px_rgba(25,26,35,0.5),inset_0_1px_0_rgba(255,255,255,0.12)]',
     secondary:
-      'bg-gradient-to-b from-white to-[#F2F6F1] hover:from-white hover:to-[#E8F8DE] text-[#191A23] border-[1.5px] border-[#191A23]/15 hover:border-[#191A23]/35 shadow-[0_6px_14px_-8px_rgba(25,26,35,0.16),inset_0_2px_4px_rgba(255,255,255,0.95)]',
+      'bg-white hover:bg-[#F3F3F3] text-[#191A23] border-[1.5px] border-[#191A23]/18 hover:border-[#191A23] shadow-[0_2px_0_rgba(25,26,35,0.08)]',
     subtle:
-      'bg-[#E4FFBE] hover:bg-[#CEFF8E] text-[#191A23] border border-[#191A23]/15 font-semibold shadow-[inset_0_2px_4px_rgba(255,255,255,0.75)]',
+      'bg-[#F3F3F3] hover:bg-[#B9FF66] text-[#191A23] border border-[#191A23]/15 font-semibold',
     danger:
-      'bg-gradient-to-b from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white shadow-[0_8px_18px_-6px_rgba(225,29,72,0.45),inset_0_1px_0_rgba(255,255,255,0.28)] focus-visible:outline-rose-600',
+      'bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 shadow-[0_3px_0_#9f1239] focus-visible:outline-rose-600',
     ghost:
-      'text-[#344256] hover:bg-[#B9FF66]/25 hover:text-[#191A23]',
+      'text-[#191A23]/75 hover:bg-[#F3F3F3] hover:text-[#191A23]',
   };
 
   return (

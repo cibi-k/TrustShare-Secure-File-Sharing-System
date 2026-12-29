@@ -156,7 +156,7 @@ export const FileShareModal = ({ isOpen, onClose, file, isOrganization = false }
                       onClick={() => setShareScope(sc.id)}
                       className={`p-2.5 rounded-xl border text-left transition-all ${
                         shareScope === sc.id
-                          ? 'bg-[#DCFCE7]/70 border-[#15803D] text-[#166534]'
+                          ? 'bg-[#B9FF66]/70 border-[#191A23] text-[#191A23]'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                       }`}
                     >
@@ -180,7 +180,7 @@ export const FileShareModal = ({ isOpen, onClose, file, isOrganization = false }
                   id="file-share-team-select"
                   value={selectedTeamId}
                   onChange={(e) => setSelectedTeamId(e.target.value)}
-                  className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800 focus:outline-none focus:border-[#15803D]"
+                  className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800 focus:outline-none focus:border-[#191A23]"
                 >
                   <option value="">Share by email or internal link instead</option>
                   {orgTeams.map((t) => (
@@ -221,7 +221,7 @@ export const FileShareModal = ({ isOpen, onClose, file, isOrganization = false }
                     onClick={() => setAccessLevel(perm.id)}
                     className={`p-3 rounded-xl border text-left transition-all duration-150 ${
                       accessLevel === perm.id
-                        ? 'bg-[#DCFCE7]/70 border-[#15803D] text-[#166534]'
+                        ? 'bg-[#B9FF66]/70 border-[#191A23] text-[#191A23]'
                         : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
@@ -245,7 +245,7 @@ export const FileShareModal = ({ isOpen, onClose, file, isOrganization = false }
                     onClick={() => setExpiresInHours(exp.hours)}
                     className={`py-2 px-2.5 rounded-xl border text-xs font-medium transition-all duration-150 ${
                       expiresInHours === exp.hours
-                        ? 'bg-[#DCFCE7] border-[#15803D] text-[#166534] font-semibold'
+                        ? 'bg-[#B9FF66] border-[#191A23] text-[#191A23] font-semibold'
                         : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                     }`}
                   >
@@ -267,14 +267,14 @@ export const FileShareModal = ({ isOpen, onClose, file, isOrganization = false }
           </div>
         ) : (
           <div className="space-y-4 animate-fade-in">
-            <div className="p-3.5 bg-[#F0FDF4] border border-[#DCFCE7] rounded-xl">
+            <div className="p-3.5 bg-[#F3F3F3] border border-[#B9FF66] rounded-xl">
               <div className="flex items-center justify-between mb-2">
-                <p className="text-xs font-medium text-[#166534]">Share link ready</p>
+                <p className="text-xs font-medium text-[#191A23]">Share link ready</p>
                 <a
                   href={getWebShareUrl(shareData.share_token)}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[11px] text-[#15803D] hover:underline inline-flex items-center gap-1 font-medium"
+                  className="text-[11px] text-[#191A23] hover:underline inline-flex items-center gap-1 font-medium"
                 >
                   Open <ExternalLink className="w-3 h-3" />
                 </a>
@@ -284,7 +284,7 @@ export const FileShareModal = ({ isOpen, onClose, file, isOrganization = false }
                   type="text"
                   readOnly
                   value={getWebShareUrl(shareData.share_token)}
-                  className="w-full text-xs bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-700 font-mono select-all focus:outline-none focus:border-[#15803D]"
+                  className="w-full text-xs bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-700 font-mono select-all focus:outline-none focus:border-[#191A23]"
                 />
                 <Button
                   variant="subtle"
@@ -299,7 +299,7 @@ export const FileShareModal = ({ isOpen, onClose, file, isOrganization = false }
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
               <span className="inline-flex items-center gap-1.5">
-                <Shield className="w-3.5 h-3.5 text-[#15803D]" />
+                <Shield className="w-3.5 h-3.5 text-[#191A23]" />
                 {shareData.access_level} access
                 {shareData.shared_with_email ? ` (${shareData.shared_with_email})` : ''}
               </span>

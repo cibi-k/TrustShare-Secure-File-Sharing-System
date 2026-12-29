@@ -32,7 +32,7 @@ export const FoldersView = ({
 
       {!folders || folders.length === 0 ? (
         <div className="glass-panel rounded-2xl p-12 text-center animate-fade-in">
-          <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center mx-auto mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#B9FF66] text-[#191A23] flex items-center justify-center mx-auto mb-3">
             <FolderIcon className="w-5 h-5" aria-hidden="true" />
           </div>
           <h2 className="font-serif text-lg font-semibold text-[#101722]">No folders created yet</h2>
@@ -50,13 +50,13 @@ export const FoldersView = ({
           {folders.map((folder) => (
             <div
               key={folder.id}
-              className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-[#15803D]/35 transition-colors"
+              className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-[#191A23]/35 transition-colors"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div
                     className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-sm"
-                    style={{ backgroundColor: folder.color_code || '#15803D' }}
+                    style={{ backgroundColor: folder.color_code || '#191A23' }}
                   >
                     <FolderIcon className="w-5 h-5" aria-hidden="true" />
                   </div>
@@ -69,11 +69,11 @@ export const FoldersView = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#166534]/10">
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#191A23]/10">
                 <button
                   type="button"
                   onClick={() => onOpenFolderInFiles(folder.id)}
-                  className="text-xs font-semibold text-[#15803D] hover:text-[#166534] inline-flex items-center gap-1"
+                  className="text-xs font-semibold text-[#191A23] hover:text-[#191A23] inline-flex items-center gap-1"
                 >
                   Open Files <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -85,7 +85,7 @@ export const FoldersView = ({
                         type="button"
                         onClick={() => onShareFolder(folder)}
                         aria-label={`Share folder ${folder.name}`}
-                        className="p-1.5 rounded-lg text-[#15803D] hover:text-[#166534] hover:bg-[#DCFCE7]/70 transition-colors"
+                        className="p-1.5 rounded-lg text-[#191A23] hover:text-[#191A23] hover:bg-[#B9FF66]/70 transition-colors"
                         title="Share folder with team or member"
                       >
                         <Share2 className="w-3.5 h-3.5" />
@@ -95,7 +95,7 @@ export const FoldersView = ({
                       type="button"
                       onClick={() => onEditFolder(folder)}
                       aria-label={`Rename folder ${folder.name}`}
-                      className="p-1.5 rounded-lg text-[#344256] hover:text-[#166534] hover:bg-[#DCFCE7]/70 transition-colors"
+                      className="p-1.5 rounded-lg text-[#344256] hover:text-[#191A23] hover:bg-[#B9FF66]/70 transition-colors"
                       title="Rename / edit color"
                     >
                       <Pencil className="w-3.5 h-3.5" />

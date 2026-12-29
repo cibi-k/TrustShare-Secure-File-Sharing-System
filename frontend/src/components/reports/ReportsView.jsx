@@ -126,9 +126,9 @@ export const ReportsView = ({ onToast }) => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#166534]/12">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#191A23]/12">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#191A23]">
             Compliance &amp; Export
           </p>
           <h1 id="workspace-view-heading" tabIndex={-1} className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#101722] mt-0.5 focus:outline-none">
@@ -145,7 +145,7 @@ export const ReportsView = ({ onToast }) => {
               type="button"
               onClick={() => setReportTab('file-activity')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                reportTab === 'file-activity' ? 'bg-[#DCFCE7] text-[#166534] font-semibold' : 'text-slate-600'
+                reportTab === 'file-activity' ? 'bg-[#B9FF66] text-[#191A23] font-semibold' : 'text-slate-600'
               }`}
             >
               File Activity Report
@@ -154,7 +154,7 @@ export const ReportsView = ({ onToast }) => {
               type="button"
               onClick={() => setReportTab('security')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                reportTab === 'security' ? 'bg-[#DCFCE7] text-[#166534] font-semibold' : 'text-slate-600'
+                reportTab === 'security' ? 'bg-[#B9FF66] text-[#191A23] font-semibold' : 'text-slate-600'
               }`}
             >
               Security Report
@@ -193,27 +193,27 @@ export const ReportsView = ({ onToast }) => {
           }}
           placeholder="Search resource or user..."
           aria-label="Search report records"
-          className="text-xs border border-[#E5E7EB] rounded-xl px-3 py-2 bg-white text-[#101722] focus:outline-none focus:border-[#15803D]"
+          className="text-xs border border-[#E5E7EB] rounded-xl px-3 py-2 bg-white text-[#101722] focus:outline-none focus:border-[#191A23]"
         />
         <input
           type="date"
           value={dateFrom}
           onChange={(e) => setDateFrom(e.target.value)}
           aria-label="Report start date"
-          className="text-xs border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-[#15803D]"
+          className="text-xs border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-[#191A23]"
         />
         <input
           type="date"
           value={dateTo}
           onChange={(e) => setDateTo(e.target.value)}
           aria-label="Report end date"
-          className="text-xs border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-[#15803D]"
+          className="text-xs border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-[#191A23]"
         />
         <select
           value={userId}
           onChange={(e) => setUserId(e.target.value)}
           aria-label="Filter report by user"
-          className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#15803D]"
+          className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
         >
           <option value="">All Users</option>
           {users.map((u) => (
@@ -226,7 +226,7 @@ export const ReportsView = ({ onToast }) => {
           value={eventType}
           onChange={(e) => setEventType(e.target.value)}
           aria-label="Filter report by event type"
-          className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#15803D]"
+          className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
         >
           <option value="">All Relevant Events</option>
           <option value="FILE_UPLOADED">FILE_UPLOADED</option>
@@ -242,7 +242,7 @@ export const ReportsView = ({ onToast }) => {
         <button
           type="button"
           onClick={resetFilters}
-          className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#15803D] hover:bg-[#F0FDF4] py-2 px-3 rounded-xl border border-[#DCFCE7] transition-colors"
+          className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#191A23] hover:bg-[#F3F3F3] py-2 px-3 rounded-xl border border-[#B9FF66] transition-colors"
         >
           <RotateCcw className="w-3.5 h-3.5" /> Clear Filters
         </button>
@@ -264,7 +264,7 @@ export const ReportsView = ({ onToast }) => {
               { label: 'Downloaded Files', val: fSummary.total_downloaded ?? 0 },
               { label: 'Shared Files', val: fSummary.total_shared ?? 0 },
               { label: 'Deleted Files', val: fSummary.total_deleted ?? 0 },
-              { label: 'Succeeded Ops', val: fSummary.success_count ?? 0, accent: 'text-[#15803D]' },
+              { label: 'Succeeded Ops', val: fSummary.success_count ?? 0, accent: 'text-[#191A23]' },
               { label: 'Failed Ops', val: fSummary.failure_count ?? 0, accent: (fSummary.failure_count || 0) > 0 ? 'text-rose-600' : 'text-slate-900' },
             ].map((card) => (
               <div key={card.label} className="bg-white rounded-2xl p-4 border border-slate-200/80">
@@ -281,7 +281,7 @@ export const ReportsView = ({ onToast }) => {
             <div className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                  <FileBarChart2 className="w-4 h-4 text-[#15803D]" />
+                  <FileBarChart2 className="w-4 h-4 text-[#191A23]" />
                   <span>File Activity by Date</span>
                 </h2>
                 <span className="text-[11px] text-slate-400">Uploads / Downloads / Shares</span>
@@ -300,7 +300,7 @@ export const ReportsView = ({ onToast }) => {
                       </div>
                       <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-[#15803D] rounded-full transition-all"
+                          className="h-full bg-[#191A23] rounded-full transition-all"
                           style={{ width: `${Math.max(4, Math.round((d.total / maxFileDay) * 100))}%` }}
                         />
                       </div>
@@ -312,7 +312,7 @@ export const ReportsView = ({ onToast }) => {
 
             <div className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
               <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                <Users className="w-4 h-4 text-[#15803D]" />
+                <Users className="w-4 h-4 text-[#191A23]" />
                 <span>Most Active Users (File Operations)</span>
               </h2>
               {(fileReport?.activity_by_user || []).length === 0 ? (
@@ -338,7 +338,7 @@ export const ReportsView = ({ onToast }) => {
                           <td className="py-2 px-2 text-right text-slate-600">{u.downloads}</td>
                           <td className="py-2 px-2 text-right text-slate-600">{u.shares}</td>
                           <td className="py-2 px-2 text-right text-slate-600">{u.deletes}</td>
-                          <td className="py-2 pl-2 text-right font-semibold text-[#15803D]">{u.total}</td>
+                          <td className="py-2 pl-2 text-right font-semibold text-[#191A23]">{u.total}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -353,7 +353,7 @@ export const ReportsView = ({ onToast }) => {
           {/* Security Summary Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
-              { label: 'Successful Logins', val: sSummary.successful_logins ?? 0, accent: 'text-[#15803D]' },
+              { label: 'Successful Logins', val: sSummary.successful_logins ?? 0, accent: 'text-[#191A23]' },
               { label: 'Failed Logins', val: sSummary.failed_logins ?? 0, accent: (sSummary.failed_logins || 0) > 0 ? 'text-rose-600' : 'text-slate-900' },
               { label: 'Unauthorized Access', val: sSummary.unauthorized_access ?? 0, accent: (sSummary.unauthorized_access || 0) > 0 ? 'text-rose-600' : 'text-slate-900' },
               { label: 'Permission Changes', val: sSummary.permission_changes ?? 0 },
@@ -373,7 +373,7 @@ export const ReportsView = ({ onToast }) => {
             {/* Severity Breakdown */}
             <div className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
               <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#15803D]" />
+                <ShieldCheck className="w-4 h-4 text-[#191A23]" />
                 <span>Security Events by Severity</span>
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -413,7 +413,7 @@ export const ReportsView = ({ onToast }) => {
                         </div>
                         <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-[#166534] rounded-full"
+                            className="h-full bg-[#191A23] rounded-full"
                             style={{ width: `${Math.max(4, Math.round((tot / maxSecDay) * 100))}%` }}
                           />
                         </div>
@@ -453,7 +453,7 @@ export const ReportsView = ({ onToast }) => {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#E5E7EB] bg-[#DCFCE7]/25 text-[11px] font-semibold uppercase tracking-wider text-[#344256]">
+                    <tr className="border-b border-[#E5E7EB] bg-[#B9FF66]/25 text-[11px] font-semibold uppercase tracking-wider text-[#344256]">
                       <th scope="col" className="py-2.5 pl-5 pr-3">Event</th>
                       <th scope="col" className="py-2.5 px-3">Actor</th>
                       <th scope="col" className="py-2.5 px-3">Resource</th>
@@ -463,7 +463,7 @@ export const ReportsView = ({ onToast }) => {
                   </thead>
                   <tbody className="divide-y divide-[#E5E7EB]/70">
                     {rows.map((r) => (
-                      <tr key={r.id} className="hover:bg-[#DCFCE7]/25 transition-colors">
+                      <tr key={r.id} className="hover:bg-[#B9FF66]/25 transition-colors">
                         <td className="py-2.5 pl-5 pr-3 font-mono font-semibold text-[#101722]">{r.event_type}</td>
                         <td className="py-2.5 px-3 text-[#344256]">{r.user_email || r.username}</td>
                         <td className="py-2.5 px-3 text-[#101722] max-w-[200px] truncate">{r.resource}</td>
@@ -481,7 +481,7 @@ export const ReportsView = ({ onToast }) => {
                 </table>
               </div>
             )}
-            <div className="px-5 py-3 border-t border-[#E5E7EB] flex items-center justify-between text-xs text-[#344256] bg-[#F7F8FA]/80">
+            <div className="px-5 py-3 border-t border-[#E5E7EB] flex items-center justify-between text-xs text-[#344256] bg-[#F3F3F3]/80">
               <span>
                 Page {pag?.page || page} of {totalPages}
               </span>

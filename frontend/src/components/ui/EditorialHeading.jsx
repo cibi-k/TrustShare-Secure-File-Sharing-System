@@ -8,22 +8,22 @@ export const EditorialHeading = ({
   headingId,
 }) => {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#166534]/12">
-      <div className="space-y-1.5 min-w-0">
+    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#191A23]/12">
+      <div className="space-y-2 min-w-0">
         {kicker && (
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+          <span className="inline-flex w-fit px-2.5 py-0.5 rounded-md bg-[#B9FF66] border border-[#191A23]/20 text-[11px] font-bold uppercase tracking-[0.12em] text-[#191A23]">
             {kicker}
-          </p>
+          </span>
         )}
         <h1
           id={headingId}
           tabIndex={headingId ? -1 : undefined}
-          className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#101722] focus:outline-none"
+          className="font-sans text-2xl sm:text-3xl font-extrabold tracking-tight text-[#191A23] focus:outline-none"
         >
           {title}
         </h1>
         {subtitle && (
-          <p className="text-sm text-[#344256] max-w-2xl leading-relaxed">
+          <p className="text-sm text-[#475569] max-w-2xl leading-relaxed">
             {subtitle}
           </p>
         )}

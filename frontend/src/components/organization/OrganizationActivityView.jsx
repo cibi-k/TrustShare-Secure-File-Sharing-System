@@ -69,7 +69,7 @@ export const OrganizationActivityView = ({ user, headingId }) => {
               }
             }}
             placeholder="Search member email, file name, or event..."
-            className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-xl focus:outline-none focus:border-[#15803D]"
+            className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-[#E5E7EB] rounded-xl focus:outline-none focus:border-[#191A23]"
           />
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -80,7 +80,7 @@ export const OrganizationActivityView = ({ user, headingId }) => {
               setActionFilter(e.target.value);
             }}
             aria-label="Filter organization actions"
-            className="text-xs border border-[#E5E7EB] rounded-xl px-3 py-2 bg-white text-[#101722] focus:outline-none focus:border-[#15803D] flex-1 sm:flex-none"
+            className="text-xs border border-[#E5E7EB] rounded-xl px-3 py-2 bg-white text-[#101722] focus:outline-none focus:border-[#191A23] flex-1 sm:flex-none"
           >
             <option value="">All Organization Events</option>
             <option value="FILE_UPLOADED">FILE_UPLOADED</option>
@@ -111,7 +111,7 @@ export const OrganizationActivityView = ({ user, headingId }) => {
         <SkeletonCard rows={5} label="Loading organization activity..." />
       ) : items.length === 0 ? (
         <div className="glass-panel rounded-2xl p-12 text-center">
-          <Activity className="w-8 h-8 text-[#15803D] mx-auto mb-2" aria-hidden="true" />
+          <Activity className="w-8 h-8 text-[#191A23] mx-auto mb-2" aria-hidden="true" />
           <h2 className="font-serif text-lg font-semibold text-[#101722]">No activity recorded yet</h2>
           <p className="text-xs text-[#344256] mt-1">
             Team uploads, folder updates, member invitations, and external share events will appear here.
@@ -122,7 +122,7 @@ export const OrganizationActivityView = ({ user, headingId }) => {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#166534]/12 bg-[#DCFCE7]/25 text-[11px] font-semibold uppercase tracking-wider text-[#344256]">
+                <tr className="border-b border-[#191A23]/12 bg-[#B9FF66]/25 text-[11px] font-semibold uppercase tracking-wider text-[#344256]">
                   <th className="py-3 pl-5 pr-3">Event</th>
                   <th className="py-3 px-3">Actor</th>
                   <th className="py-3 px-3">Details</th>
@@ -132,7 +132,7 @@ export const OrganizationActivityView = ({ user, headingId }) => {
               </thead>
               <tbody className="divide-y divide-[#E5E7EB]/70">
                 {items.map((row) => (
-                  <tr key={row.id} className="hover:bg-[#DCFCE7]/20">
+                  <tr key={row.id} className="hover:bg-[#B9FF66]/20">
                     <td className="py-3 pl-5 pr-3 whitespace-nowrap">
                       <Badge variant={row.status === 'DENIED' || row.status === 'FAILURE' ? 'rose' : 'green'}>
                         {row.action}

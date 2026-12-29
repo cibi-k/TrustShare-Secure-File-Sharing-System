@@ -122,7 +122,7 @@ export const OrganizationMembersView = ({ user, onToast, headingId }) => {
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value)}
               aria-label="Member access level"
-              className="w-full px-3 py-2.5 text-sm bg-white border border-[#E5E7EB] rounded-xl text-[#101722] focus:outline-none focus:border-[#15803D]"
+              className="w-full px-3 py-2.5 text-sm bg-white border border-[#E5E7EB] rounded-xl text-[#101722] focus:outline-none focus:border-[#191A23]"
             >
               {isOwner && <option value="manager">Manager</option>}
               <option value="member">Member (Read/Write)</option>
@@ -148,9 +148,9 @@ export const OrganizationMembersView = ({ user, onToast, headingId }) => {
         <SkeletonCard rows={4} label="Loading organization members..." />
       ) : (
         <div className="glass-panel rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#166534]/12 flex items-center justify-between bg-[#DCFCE7]/20">
+          <div className="px-5 py-4 border-b border-[#191A23]/12 flex items-center justify-between bg-[#B9FF66]/20">
             <h2 className="text-sm font-semibold text-[#101722] flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+              <Users className="w-4 h-4 text-[#191A23]" aria-hidden="true" />
               <span>Workspace Collaborators ({members.length})</span>
             </h2>
             <Badge variant="green">{memberRole.toUpperCase()} ACCESS</Badge>
@@ -159,7 +159,7 @@ export const OrganizationMembersView = ({ user, onToast, headingId }) => {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-[#166534]/10 text-[11px] font-semibold uppercase tracking-wider text-[#344256] bg-[#F7F8FA]">
+                <tr className="border-b border-[#191A23]/10 text-[11px] font-semibold uppercase tracking-wider text-[#344256] bg-[#F3F3F3]">
                   <th className="py-3 pl-5 pr-4">Member</th>
                   <th className="py-3 px-4">Access Level</th>
                   <th className="py-3 px-4">Status</th>
@@ -176,7 +176,7 @@ export const OrganizationMembersView = ({ user, onToast, headingId }) => {
                     (isOwner || m.member_role !== 'manager');
 
                   return (
-                    <tr key={m.id} className="hover:bg-[#DCFCE7]/25 transition-colors">
+                    <tr key={m.id} className="hover:bg-[#B9FF66]/25 transition-colors">
                       <td className="py-3.5 pl-5 pr-4">
                         <div className="text-xs font-semibold text-[#101722]">
                           {m.full_name || m.invited_email}
@@ -191,7 +191,7 @@ export const OrganizationMembersView = ({ user, onToast, headingId }) => {
                             disabled={updatingId === m.id}
                             value={m.member_role}
                             onChange={(e) => handleRoleChange(m, e.target.value)}
-                            className="text-xs border border-[#E5E7EB] rounded-lg px-2.5 py-1 bg-white text-[#101722] focus:outline-none focus:border-[#15803D]"
+                            className="text-xs border border-[#E5E7EB] rounded-lg px-2.5 py-1 bg-white text-[#101722] focus:outline-none focus:border-[#191A23]"
                           >
                             {isOwner && <option value="manager">manager</option>}
                             <option value="member">member</option>

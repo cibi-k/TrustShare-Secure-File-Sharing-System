@@ -94,9 +94,9 @@ export const SecurityMonitoringView = ({ onToast }) => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#166534]/12">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#191A23]/12">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#191A23]">
             Explainable Threat Rules
           </p>
           <h1 id="workspace-view-heading" tabIndex={-1} className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#101722] mt-0.5 focus:outline-none">
@@ -149,7 +149,7 @@ export const SecurityMonitoringView = ({ onToast }) => {
 
       {/* Active Threshold Configuration Info */}
       {thresholds && (
-        <div className="bg-[#F0FDF4] border border-[#DCFCE7] rounded-2xl px-4 py-3 text-[11px] text-[#166534] flex flex-wrap gap-x-5 gap-y-1">
+        <div className="bg-[#F3F3F3] border border-[#B9FF66] rounded-2xl px-4 py-3 text-[11px] text-[#191A23] flex flex-wrap gap-x-5 gap-y-1">
           <span className="font-semibold">Active Detection Rules ({thresholds.window_seconds}s rolling window):</span>
           <span>Failed Logins &ge; {thresholds.failed_login_threshold}</span>
           <span>Unauthorized File Access &ge; {thresholds.unauthorized_access_threshold}</span>
@@ -172,7 +172,7 @@ export const SecurityMonitoringView = ({ onToast }) => {
               setPage(1);
             }}
             placeholder="Search event type, user, IP, detection reason..."
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D]"
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#191A23]"
           />
         </div>
 
@@ -183,7 +183,7 @@ export const SecurityMonitoringView = ({ onToast }) => {
             setPage(1);
           }}
           aria-label="Filter security events by severity"
-          className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#15803D]"
+          className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
         >
           <option value="">All Severities</option>
           <option value="CRITICAL">CRITICAL</option>
@@ -199,7 +199,7 @@ export const SecurityMonitoringView = ({ onToast }) => {
             setPage(1);
           }}
           aria-label="Filter security events by status"
-          className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#15803D]"
+          className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
         >
           <option value="">All Statuses</option>
           <option value="OPEN">OPEN</option>
@@ -246,7 +246,7 @@ export const SecurityMonitoringView = ({ onToast }) => {
                 </tr>
               ) : (
                 data.items.map((ev) => (
-                  <tr key={ev.id} className="hover:bg-[#F0FDF4]/40 transition-colors">
+                  <tr key={ev.id} className="hover:bg-[#F3F3F3]/40 transition-colors">
                     <td className="py-3 pl-5 pr-3 whitespace-nowrap">
                       <div className="flex flex-col gap-1">
                         <Badge variant={getSeverityBadge(ev.severity)}>{ev.severity}</Badge>
@@ -287,7 +287,7 @@ export const SecurityMonitoringView = ({ onToast }) => {
                           <button
                             type="button"
                             onClick={() => handleUpdateStatus(ev, 'RESOLVED')}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#166534] font-medium"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#BBF7D0] bg-[#F3F3F3] hover:bg-[#B9FF66] text-[#191A23] font-medium"
                           >
                             <CheckCircle2 className="w-3 h-3" /> Resolve
                           </button>

@@ -186,9 +186,9 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Profile Form */}
         <section className="glass-panel rounded-2xl p-6 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#166534]/12">
+          <div className="flex items-center justify-between pb-3 border-b border-[#191A23]/12">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#B9FF66] text-[#191A23] flex items-center justify-center">
                 <User className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
@@ -220,10 +220,10 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
           </form>
 
           {/* Explicit Google Account Linking */}
-          <div className="pt-4 border-t border-[#166534]/12 space-y-3">
+          <div className="pt-4 border-t border-[#191A23]/12 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Link2 className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+                <Link2 className="w-4 h-4 text-[#191A23]" aria-hidden="true" />
                 <span className="text-sm font-medium text-[#101722]">Google Sign-In Link</span>
               </div>
               <Badge variant={googleLinked ? 'green' : 'gray'}>
@@ -274,10 +274,10 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
           </div>
 
           {/* Email Verification & Preferences */}
-          <div className="pt-4 border-t border-[#166534]/12 space-y-3">
+          <div className="pt-4 border-t border-[#191A23]/12 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <MailCheck className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+                <MailCheck className="w-4 h-4 text-[#191A23]" aria-hidden="true" />
                 <span className="text-sm font-medium text-[#101722]">Email Verification</span>
               </div>
               <Badge variant={emailVerified ? 'green' : 'amber'}>
@@ -306,7 +306,7 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
                   disabled={updatingEmailPref}
                   className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
                     emailNotifsEnabled
-                      ? 'bg-[#DCFCE7] text-[#166534] border border-[#166534]/20'
+                      ? 'bg-[#B9FF66] text-[#191A23] border border-[#191A23]/20'
                       : 'bg-gray-100 text-[#344256] border border-gray-200'
                   }`}
                 >
@@ -319,9 +319,9 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
 
         {/* Password Rotation Form */}
         <section className="glass-panel rounded-2xl p-6 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#166534]/12">
+          <div className="flex items-center justify-between pb-3 border-b border-[#191A23]/12">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#B9FF66] text-[#191A23] flex items-center justify-center">
                 <KeyRound className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
@@ -333,7 +333,7 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
               type="button"
               onClick={() => setShowPasswords((prev) => !prev)}
               aria-pressed={showPasswords}
-              className="text-xs font-medium text-[#15803D] hover:text-[#166534] inline-flex items-center gap-1"
+              className="text-xs font-medium text-[#191A23] hover:text-[#191A23] inline-flex items-center gap-1"
             >
               {showPasswords ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               {showPasswords ? 'Hide' : 'Show'}
@@ -341,7 +341,7 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
           </div>
 
           {!hasPassword ? (
-            <div className="rounded-xl border border-[#166534]/15 bg-[#F8FAF8] p-4 text-xs text-[#344256] space-y-1">
+            <div className="rounded-xl border border-[#191A23]/15 bg-[#F8FAF8] p-4 text-xs text-[#344256] space-y-1">
               <p className="font-medium text-[#101722]">Google-Authenticated Account</p>
               <p>
                 This account signs in exclusively via Google Identity Services and has no local password to rotate.
@@ -392,9 +392,9 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
 
       {/* Live Infrastructure & Notification Channels (Honest Status) */}
       <section className="glass-panel rounded-2xl p-6 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-[#166534]/12">
+        <div className="flex items-center justify-between pb-3 border-b border-[#191A23]/12">
           <div className="flex items-center gap-2">
-            <Server className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+            <Server className="w-4 h-4 text-[#191A23]" aria-hidden="true" />
             <h2 className="font-serif text-lg font-semibold text-[#101722]">
               Live Service &amp; Delivery Posture
             </h2>
@@ -411,7 +411,7 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
           <div className="p-4 rounded-xl bg-white/80 border border-[#E5E7EB] space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[#101722] inline-flex items-center gap-1.5">
-                <Database className="w-3.5 h-3.5 text-[#15803D]" /> PostgreSQL
+                <Database className="w-3.5 h-3.5 text-[#191A23]" /> PostgreSQL
               </span>
               <Badge variant={health?.databases?.relational_postgresql?.status === 'connected' ? 'green' : 'rose'}>
                 {health?.databases?.relational_postgresql?.status || 'checking'}
@@ -425,7 +425,7 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
           <div className="p-4 rounded-xl bg-white/80 border border-[#E5E7EB] space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[#101722] inline-flex items-center gap-1.5">
-                <Cloud className="w-3.5 h-3.5 text-[#15803D]" /> AWS S3 Storage
+                <Cloud className="w-3.5 h-3.5 text-[#191A23]" /> AWS S3 Storage
               </span>
               <Badge variant={health?.storage?.aws_s3?.status === 'connected' ? 'green' : 'amber'}>
                 {health?.storage?.aws_s3?.status || health?.storage?.active_provider || 'local'}
@@ -461,7 +461,7 @@ export const SettingsView = ({ user, onUserUpdated, onToast, headingId }) => {
           <div className="p-4 rounded-xl bg-white/80 border border-[#E5E7EB] space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[#101722] inline-flex items-center gap-1.5">
-                <Bell className="w-3.5 h-3.5 text-[#15803D]" /> Alerts Delivery
+                <Bell className="w-3.5 h-3.5 text-[#191A23]" /> Alerts Delivery
               </span>
               <Badge variant="green">{deliveryStatus?.in_app?.status || 'ACTIVE'}</Badge>
             </div>
