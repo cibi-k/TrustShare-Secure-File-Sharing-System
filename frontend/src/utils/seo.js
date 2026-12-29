@@ -15,6 +15,7 @@ export const TAB_TO_PATH = {
   'audit-logs': '/audit-logs',
   reports: '/reports',
   'storage-analytics': '/analytics',
+  'micro-icons': '/icons',
   'security-monitoring': '/security',
   admin: '/admin',
 };
@@ -272,6 +273,11 @@ export const TAB_METADATA = {
   reports: {
     title: 'Reports | TrustShare Governance',
     description: 'File activity and security intelligence reports with CSV export.',
+    isPrivate: true,
+  },
+  'micro-icons': {
+    title: 'Micro-Interaction Icons | TrustShare UI',
+    description: 'Zero-dependency animated inline SVG micro-interaction icons showcase.',
     isPrivate: true,
   },
   'storage-analytics': {

@@ -1,7 +1,16 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
-export const Modal = ({ isOpen, onClose, title, children, maxWidth = 'max-w-lg' }) => {
+export const Modal = ({
+  isOpen,
+  onClose,
+  title,
+  children,
+  maxWidth = 'max-w-lg',
+  hideHeader = false,
+  cardClassName = '',
+  bodyClassName = 'p-6 max-h-[calc(100dvh-9rem)] overflow-y-auto',
+}) => {
   const dialogRef = useRef(null);
   const titleId = useId();
 
@@ -77,22 +86,24 @@ export const Modal = ({ isOpen, onClose, title, children, maxWidth = 'max-w-lg' 
       {...({ closedby: 'any' })}
       className={`m-auto w-[calc(100vw-2rem)] ${maxWidth} rounded-3xl overflow-visible bg-transparent p-0 border-0 animate-modal-in`}
     >
-      <div className="clay-card rounded-3xl overflow-hidden text-left border border-[#191A23]/15 bg-white shadow-[0_32px_70px_-18px_rgba(25,26,35,0.45)]">
-        <div className="flex items-center justify-between border-b border-[#191A23]/10 px-6 py-4 bg-[#F3F3F3]/60">
-          <h1 id={titleId} className="font-serif text-lg font-semibold text-[#191A23] tracking-tight">
-            {title}
-          </h1>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="rounded-xl p-1.5 text-[#191A23]/65 hover:bg-[#B9FF66] hover:text-[#191A23] transition-colors"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
+      <div className={`rounded-3xl overflow-hidden text-left shadow-[0_32px_70px_-18px_rgba(25,26,35,0.45)] ${cardClassName || 'clay-card border border-[#191A23]/15 bg-white'}`}>
+        {!hideHeader && (
+          <div className="flex items-center justify-between border-b border-[#191A23]/10 px-6 py-4 bg-[#F3F3F3]/60">
+            <h1 id={titleId} className="font-serif text-lg font-semibold text-[#191A23] tracking-tight">
+              {title}
+            </h1>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close modal"
+              className="rounded-xl p-1.5 text-[#191A23]/65 hover:bg-[#B9FF66] hover:text-[#191A23] transition-colors"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
-        <div className="p-6 max-h-[calc(100dvh-9rem)] overflow-y-auto">{children}</div>
+        <div className={bodyClassName}>{children}</div>
       </div>
     </dialog>
   );

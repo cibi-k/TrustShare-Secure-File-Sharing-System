@@ -67,6 +67,9 @@ const ReportsView = lazy(() =>
 const StorageAnalyticsView = lazy(() =>
   import('./components/analytics/StorageAnalyticsView').then((m) => ({ default: m.StorageAnalyticsView }))
 );
+const MicroIconsShowcase = lazy(() =>
+  import('./components/ui/MicroIconsShowcase').then((m) => ({ default: m.MicroIconsShowcase }))
+);
 const SecurityMonitoringView = lazy(() =>
   import('./components/security/SecurityMonitoringView').then((m) => ({ default: m.SecurityMonitoringView }))
 );
@@ -1175,6 +1178,10 @@ export default function App() {
           ) : currentTab === 'storage-analytics' && isAdminRole(user) ? (
             <Suspense fallback={<SkeletonCard rows={5} label="Loading analytics..." />}>
               <StorageAnalyticsView />
+            </Suspense>
+          ) : currentTab === 'micro-icons' ? (
+            <Suspense fallback={<SkeletonCard rows={4} label="Loading icons..." />}>
+              <MicroIconsShowcase />
             </Suspense>
           ) : currentTab === 'security-monitoring' && isAdminRole(user) ? (
             <Suspense fallback={<SkeletonCard rows={5} label="Loading security center..." />}>

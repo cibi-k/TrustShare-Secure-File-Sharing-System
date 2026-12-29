@@ -792,3 +792,164 @@ html.dark ::-webkit-scrollbar-track {
 html.dark ::-webkit-scrollbar-thumb {
   background: rgba(185, 255, 102, 0.32);
 }
+
+/* ============================================================================
+   ANIMATED CLOUD UPLOAD DROPZONE & ZERO-DEPENDENCY MICRO-INTERACTION ICONS
+   ============================================================================ */
+
+@keyframes cloudWaveSlide {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes floatFileIntoCloud {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96) rotate(var(--card-tilt, 0deg));
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(4px) scale(1) rotate(var(--card-tilt, 0deg));
+  }
+  80% {
+    opacity: 0.92;
+    transform: translateY(-48px) scale(0.55) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-64px) scale(0.22) rotate(0deg);
+  }
+}
+
+@keyframes uploadArrowLift {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes miSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes miDrawOn {
+  from {
+    stroke-dashoffset: var(--mi-len, 32);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes miLivePing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.85;
+  }
+  75%, 100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes miDotBlink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes miRocketLift {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(1.8px, -2px);
+  }
+}
+
+@keyframes miBiometricPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+.mi-svg .mi-origin {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.mi-transition {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-cloud-wave {
+    animation: cloudWaveSlide 3.4s linear infinite;
+  }
+  .animate-cloud-wave-slow {
+    animation: cloudWaveSlide 5.2s linear infinite reverse;
+  }
+  .animate-file-absorb {
+    animation: floatFileIntoCloud 2.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .animate-upload-arrow {
+    animation: uploadArrowLift 1.35s ease-in-out infinite;
+  }
+  .mi-spin {
+    animation: miSpin 1.15s linear infinite;
+  }
+  .mi-draw {
+    stroke-dasharray: var(--mi-len, 32);
+    stroke-dashoffset: var(--mi-len, 32);
+    animation: miDrawOn 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .mi-live-ping {
+    animation: miLivePing 1.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .mi-dot-blink {
+    animation: miDotBlink 1.15s ease-in-out infinite;
+  }
+  .mi-rocket-lift {
+    animation: miRocketLift 0.9s ease-in-out infinite;
+  }
+  .mi-bio-pulse {
+    animation: miBiometricPulse 1.4s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-cloud-wave,
+  .animate-cloud-wave-slow,
+  .animate-file-absorb,
+  .animate-upload-arrow,
+  .mi-spin,
+  .mi-live-ping,
+  .mi-dot-blink,
+  .mi-rocket-lift,
+  .mi-bio-pulse {
+    animation: none !important;
+  }
+  .mi-draw {
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+    animation: none !important;
+  }
+}
