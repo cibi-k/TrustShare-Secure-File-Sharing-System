@@ -871,10 +871,11 @@ export default function App() {
             return loggedIn;
           }}
           onGoogleLogin={async (payload) => {
+            const targetPortal = payload?.loginPortal || 'user';
             const res = await loginWithGoogle({
               ...payload,
-              loginPortal: null,
-              requireOnboarding: true,
+              loginPortal: targetPortal,
+              requireOnboarding: targetPortal !== 'admin',
             });
             if (res?.onboarding_required) {
               setGoogleOnboarding(res);

@@ -60,7 +60,7 @@ export const BrandPanel = () => {
           />
 
           {/* Shield & Lock Glass Medallion */}
-          <div className="relative w-16 h-16 sm:w-24 sm:h-24 lg:w-32 lg:h-32 rounded-2xl lg:rounded-3xl bg-gradient-to-br from-[#15803D]/85 via-[#166534]/90 to-[#0B2418]/95 border border-[#DCFCE7]/35 shadow-[0_24px_50px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(220,252,231,0.35)] flex items-center justify-center backdrop-blur-md">
+          <div className="animate-shield-breath relative w-16 h-16 sm:w-24 sm:h-24 lg:w-32 lg:h-32 rounded-2xl lg:rounded-3xl bg-gradient-to-br from-[#15803D]/85 via-[#166534]/90 to-[#0B2418]/95 border border-[#DCFCE7]/35 flex items-center justify-center backdrop-blur-md">
             <svg
               aria-hidden="true"
               viewBox="0 0 64 64"

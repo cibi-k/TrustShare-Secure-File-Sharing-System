@@ -99,7 +99,7 @@ def validate_login_portal(
     portal = (login_portal or "").strip().lower()
     if not portal:
         return
-    if portal not in ("individual", "organization", "external", "admin"):
+    if portal not in ("user", "individual", "organization", "external", "admin"):
         raise HTTPException(status_code=400, detail="Unsupported account login portal.")
 
     admin_account = is_admin_role(user.role)
@@ -109,9 +109,14 @@ def validate_login_portal(
 
     denied_reason = None
     if portal == "admin" and not admin_account:
-        denied_reason = "This account does not have Administrator privileges. Please sign in through your workspace portal."
+        denied_reason = "Access denied: this account does not have Administrator privileges. Select User to open your file workspace."
+    elif portal == "user" and admin_account:
+        denied_reason = "This account has Administrator privileges. Select the Administrator card to sign in."
+    elif portal == "user":
+        if org_account and org_pair and not org_pair[0].is_active:
+            denied_reason = "This organization workspace is currently suspended. Contact a platform administrator."
     elif portal != "admin" and admin_account:
-        denied_reason = "Administrator accounts must sign in using the dedicated Admin Login portal."
+        denied_reason = "Administrator accounts must sign in using the Administrator role option."
     elif portal == "organization":
         if external_account:
             denied_reason = "External collaborator accounts must sign in through the External User portal."
