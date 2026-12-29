@@ -13,21 +13,21 @@ export const FolderManagerModal = ({
 }) => {
   const isEdit = Boolean(initialFolder?.id);
   const [folderName, setFolderName] = useState('');
-  const [colorCode, setColorCode] = useState('#15803D');
+  const [colorCode, setColorCode] = useState('#191A23');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (isOpen) {
       setFolderName(initialFolder?.name || '');
-      setColorCode(initialFolder?.color_code || '#15803D');
+      setColorCode(initialFolder?.color_code || '#191A23');
       setError('');
     }
   }, [isOpen, initialFolder]);
 
   const colors = [
-    { label: 'Primary Green', value: '#15803D' },
-    { label: 'Dark Green', value: '#166534' },
+    { label: 'Primary Green', value: '#191A23' },
+    { label: 'Dark Green', value: '#191A23' },
     { label: 'Emerald', value: '#10B981' },
     { label: 'Slate', value: '#475569' },
   ];
@@ -88,7 +88,7 @@ export const FolderManagerModal = ({
                 style={{ backgroundColor: c.value }}
                 className={`w-6 h-6 rounded-full transition-transform duration-150 ${
                   colorCode === c.value
-                    ? 'ring-2 ring-offset-2 ring-[#166534] scale-110'
+                    ? 'ring-2 ring-offset-2 ring-[#191A23] scale-110'
                     : 'opacity-80 hover:opacity-100 hover:scale-105'
                 }`}
                 title={c.label}

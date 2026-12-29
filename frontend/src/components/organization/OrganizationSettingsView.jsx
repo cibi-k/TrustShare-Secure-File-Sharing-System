@@ -76,7 +76,7 @@ export const OrganizationSettingsView = ({ user, onUserUpdated, onToast, heading
         <form onSubmit={handleSave} className="lg:col-span-2 glass-panel rounded-2xl p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-[#101722] flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+              <Building2 className="w-4 h-4 text-[#191A23]" aria-hidden="true" />
               Organization Profile
             </h2>
             <Badge variant="green">{memberRole}</Badge>
@@ -114,7 +114,7 @@ export const OrganizationSettingsView = ({ user, onUserUpdated, onToast, heading
               onChange={(e) => setDescription(e.target.value)}
               disabled={!canEdit}
               placeholder="Internal engineering & compliance collaboration vault"
-              className="w-full px-3.5 py-2.5 bg-white border border-[#E5E7EB] rounded-xl text-sm text-[#101722] focus:outline-none focus:border-[#15803D] disabled:bg-slate-50"
+              className="w-full px-3.5 py-2.5 bg-white border border-[#E5E7EB] rounded-xl text-sm text-[#101722] focus:outline-none focus:border-[#191A23] disabled:bg-slate-50"
             />
           </div>
 
@@ -131,33 +131,33 @@ export const OrganizationSettingsView = ({ user, onUserUpdated, onToast, heading
 
         <div className="glass-smoked rounded-2xl p-6 text-white space-y-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#DCFCE7]/80">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#B9FF66]/80">
               Organization Storage
             </span>
-            <HardDrive className="w-4 h-4 text-[#DCFCE7]" aria-hidden="true" />
+            <HardDrive className="w-4 h-4 text-[#B9FF66]" aria-hidden="true" />
           </div>
           <div className="font-serif text-3xl font-semibold">{formatBytes(used)}</div>
           <ProgressBar progress={pct} />
-          <div className="flex justify-between text-xs text-[#DCFCE7]/80 font-mono">
+          <div className="flex justify-between text-xs text-[#B9FF66]/80 font-mono">
             <span>{pct}% allocated</span>
             <span>{formatBytes(quota)} quota</span>
           </div>
           {orgDetail && (
             <div className="pt-3 border-t border-white/15 grid grid-cols-2 gap-3 text-xs">
               <div>
-                <span className="text-[#DCFCE7]/70 block">Active Members</span>
+                <span className="text-[#B9FF66]/70 block">Active Members</span>
                 <span className="font-semibold text-base">{orgDetail.member_count}</span>
               </div>
               <div>
-                <span className="text-[#DCFCE7]/70 block">Org Files</span>
+                <span className="text-[#B9FF66]/70 block">Org Files</span>
                 <span className="font-semibold text-base">{orgDetail.file_count}</span>
               </div>
               <div>
-                <span className="text-[#DCFCE7]/70 block">Internal Shares</span>
+                <span className="text-[#B9FF66]/70 block">Internal Shares</span>
                 <span className="font-semibold text-base">{orgDetail.internal_shares_count}</span>
               </div>
               <div>
-                <span className="text-[#DCFCE7]/70 block">External Invites</span>
+                <span className="text-[#B9FF66]/70 block">External Invites</span>
                 <span className="font-semibold text-base">{orgDetail.external_shares_count}</span>
               </div>
             </div>

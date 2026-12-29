@@ -138,23 +138,23 @@ export const StorageStatsWidget = ({
         {/* Card 3: Soft Mint Clay — Active Share Links */}
         <div className="clay-mint-card glass-panel-interactive rounded-[26px] p-5 text-[#14532D] flex flex-col justify-between">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-bold uppercase tracking-[0.11em] text-[#166534]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.11em] text-[#191A23]">
               Active Shares
             </span>
-            <div className="w-9 h-9 rounded-2xl bg-[#166534] text-white flex items-center justify-center shadow-sm">
+            <div className="w-9 h-9 rounded-2xl bg-[#191A23] text-white flex items-center justify-center shadow-sm">
               <Share2 className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
           <div className="font-sans text-3xl font-extrabold tracking-tight text-[#14532D]">
             {activeShareLinks}
           </div>
-          <div className="flex items-center justify-between text-xs text-[#166534] mt-2">
+          <div className="flex items-center justify-between text-xs text-[#191A23] mt-2">
             <span>{sharedWithMe} shared with you</span>
             {onNavigate && (
               <button
                 type="button"
                 onClick={() => onNavigate('shared-with-me')}
-                className="px-2 py-0.5 rounded-full bg-white/80 text-[#166534] font-bold hover:bg-white transition-colors"
+                className="px-2 py-0.5 rounded-full bg-white/80 text-[#191A23] font-bold hover:bg-white transition-colors"
               >
                 Review
               </button>
@@ -187,7 +187,7 @@ export const StorageStatsWidget = ({
               <button
                 type="button"
                 onClick={() => onNavigate(isAdmin ? 'security-monitoring' : isOrgMode ? 'org-members' : 'activities')}
-                className="inline-flex items-center gap-1 text-[#166534] font-bold hover:underline"
+                className="inline-flex items-center gap-1 text-[#191A23] font-bold hover:underline"
               >
                 <Activity className="w-3 h-3" aria-hidden="true" />
                 {isAdmin ? 'Security' : isOrgMode ? 'Teams' : 'Activity'}

@@ -118,9 +118,9 @@ export const ActivityMonitoringView = ({ currentUser }) => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#166534]/12">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#191A23]/12">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#191A23]">
             Centralized Event Stream
           </p>
           <h1 id="workspace-view-heading" tabIndex={-1} className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#101722] mt-0.5 focus:outline-none">
@@ -143,7 +143,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
                   setPage(1);
                 }}
                 className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
-                  scope === 'all' ? 'bg-[#DCFCE7] text-[#166534] font-semibold' : 'text-slate-600 hover:text-slate-900'
+                  scope === 'all' ? 'bg-[#B9FF66] text-[#191A23] font-semibold' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 System-Wide
@@ -155,7 +155,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
                   setPage(1);
                 }}
                 className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
-                  scope === 'mine' ? 'bg-[#DCFCE7] text-[#166534] font-semibold' : 'text-slate-600 hover:text-slate-900'
+                  scope === 'mine' ? 'bg-[#B9FF66] text-[#191A23] font-semibold' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 My Activity
@@ -180,7 +180,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
         <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Total Activities</span>
-            <Activity className="w-4 h-4 text-[#15803D]" />
+            <Activity className="w-4 h-4 text-[#191A23]" />
           </div>
           <div className="text-2xl font-semibold text-slate-900">{summary.total_activities ?? 0}</div>
           <p className="text-[11px] text-slate-400 mt-1">Recorded in PostgreSQL</p>
@@ -189,7 +189,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
         <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">File Activities</span>
-            <FileText className="w-4 h-4 text-[#15803D]" />
+            <FileText className="w-4 h-4 text-[#191A23]" />
           </div>
           <div className="text-2xl font-semibold text-slate-900">{summary.file_activities ?? 0}</div>
           <p className="text-[11px] text-slate-400 mt-1">Uploads, downloads &amp; verification</p>
@@ -198,7 +198,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
         <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Login Activity</span>
-            <LogIn className="w-4 h-4 text-[#15803D]" />
+            <LogIn className="w-4 h-4 text-[#191A23]" />
           </div>
           <div className="text-2xl font-semibold text-slate-900">{summary.login_activities ?? 0}</div>
           <p className="text-[11px] text-slate-400 mt-1">Logins, logouts &amp; signups</p>
@@ -231,7 +231,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
                 setPage(1);
               }}
               placeholder="Search user, file, description, IP..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D]"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#191A23]"
             />
           </div>
 
@@ -242,7 +242,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
               setPage(1);
             }}
             aria-label="Filter by activity type"
-            className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#15803D]"
+            className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
           >
             {ACTIVITY_TYPE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -258,7 +258,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
               setPage(1);
             }}
             aria-label="Filter by status"
-            className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#15803D]"
+            className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
           >
             <option value="">All Statuses</option>
             <option value="SUCCESS">SUCCESS</option>
@@ -275,7 +275,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
                 setPage(1);
               }}
               aria-label="Start date"
-              className="w-full text-xs border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:border-[#15803D]"
+              className="w-full text-xs border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:border-[#191A23]"
             />
             <input
               type="date"
@@ -285,7 +285,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
                 setPage(1);
               }}
               aria-label="End date"
-              className="w-full text-xs border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:border-[#15803D]"
+              className="w-full text-xs border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:border-[#191A23]"
             />
           </div>
         </div>
@@ -296,7 +296,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
             <button
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex items-center gap-1 text-[#15803D] hover:text-[#166534] font-medium"
+              className="inline-flex items-center gap-1 text-[#191A23] hover:text-[#191A23] font-medium"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Reset Filters
             </button>
@@ -342,7 +342,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
                 </tr>
               ) : (
                 data.items.map((item) => (
-                  <tr key={item.id} className="hover:bg-[#F0FDF4]/40 transition-colors">
+                  <tr key={item.id} className="hover:bg-[#F3F3F3]/40 transition-colors">
                     <td className="py-3 pl-5 pr-3 whitespace-nowrap">
                       <Badge variant={getActionVariant(item.action)}>{item.action}</Badge>
                     </td>

@@ -35,15 +35,15 @@ export const RecentFilesTable = ({
 }) => {
   const getFileIcon = (mime = '', name = '') => {
     const lower = name.toLowerCase();
-    if (mime.includes('image')) return <ImageIcon className="w-4 h-4 text-[#15803D]" aria-hidden="true" />;
+    if (mime.includes('image')) return <ImageIcon className="w-4 h-4 text-[#191A23]" aria-hidden="true" />;
     if (mime.includes('pdf') || mime.includes('word') || mime.includes('text') || lower.endsWith('.txt'))
-      return <FileText className="w-4 h-4 text-[#166534]" aria-hidden="true" />;
+      return <FileText className="w-4 h-4 text-[#191A23]" aria-hidden="true" />;
     if (mime.includes('audio') || mime.includes('video'))
-      return <Film className="w-4 h-4 text-[#15803D]" aria-hidden="true" />;
+      return <Film className="w-4 h-4 text-[#191A23]" aria-hidden="true" />;
     if (mime.includes('zip') || mime.includes('tar') || mime.includes('rar') || lower.endsWith('.zip'))
-      return <Archive className="w-4 h-4 text-[#166534]" aria-hidden="true" />;
+      return <Archive className="w-4 h-4 text-[#191A23]" aria-hidden="true" />;
     if (lower.endsWith('.py') || lower.endsWith('.js') || lower.endsWith('.ts') || lower.endsWith('.json'))
-      return <Code2 className="w-4 h-4 text-[#15803D]" aria-hidden="true" />;
+      return <Code2 className="w-4 h-4 text-[#191A23]" aria-hidden="true" />;
     return <GenericFile className="w-4 h-4 text-[#344256]" aria-hidden="true" />;
   };
 
@@ -67,7 +67,7 @@ export const RecentFilesTable = ({
   if (!files || files.length === 0) {
     return (
       <div className="glass-panel rounded-2xl p-10 sm:p-12 text-center animate-fade-in">
-        <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#15803D] border border-[#15803D]/20 flex items-center justify-center mx-auto mb-3">
+        <div className="w-12 h-12 rounded-2xl bg-[#B9FF66] text-[#191A23] border border-[#191A23]/20 flex items-center justify-center mx-auto mb-3">
           <GenericFile className="w-5 h-5" aria-hidden="true" />
         </div>
         <h3 className="font-serif text-lg font-semibold text-[#101722]">No files in this view</h3>
@@ -97,7 +97,7 @@ export const RecentFilesTable = ({
         <table className="w-full text-left text-sm">
           <caption className="visually-hidden">{caption}</caption>
           <thead>
-            <tr className="border-b border-[#166534]/12 bg-[#DCFCE7]/25 text-[11px] font-semibold uppercase tracking-wider text-[#344256]">
+            <tr className="border-b border-[#191A23]/12 bg-[#B9FF66]/25 text-[11px] font-semibold uppercase tracking-wider text-[#344256]">
               <th scope="col" className="py-3 pl-5 pr-4">File</th>
               <th scope="col" className="py-3 px-4">Size</th>
               <th scope="col" className="py-3 px-4 hidden sm:table-cell">Uploaded</th>
@@ -108,7 +108,7 @@ export const RecentFilesTable = ({
             {files.map((file) => (
               <tr
                 key={file.id}
-                className="hover:bg-[#DCFCE7]/30 transition-colors duration-150 group"
+                className="hover:bg-[#B9FF66]/30 transition-colors duration-150 group"
               >
                 <td className="py-3 pl-5 pr-4">
                   <div className="flex items-center gap-3 min-w-0">
@@ -133,19 +133,19 @@ export const RecentFilesTable = ({
                       />
                     </button>
 
-                    <div className="w-8 h-8 rounded-xl bg-[#DCFCE7]/75 border border-[#15803D]/15 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-xl bg-[#B9FF66]/75 border border-[#191A23]/15 flex items-center justify-center shrink-0">
                       {getFileIcon(file.mime_type, file.original_name)}
                     </div>
 
                     <button
                       type="button"
                       onClick={() => onViewDetails(file)}
-                      className="truncate max-w-[140px] sm:max-w-xs text-left font-medium text-[#101722] hover:text-[#15803D] transition-colors inline-flex items-center gap-1.5"
+                      className="truncate max-w-[140px] sm:max-w-xs text-left font-medium text-[#101722] hover:text-[#191A23] transition-colors inline-flex items-center gap-1.5"
                     >
                       <span className="truncate">{file.original_name}</span>
                       {file.is_encrypted && (
                         <Lock
-                          className="w-3 h-3 text-[#15803D] shrink-0"
+                          className="w-3 h-3 text-[#191A23] shrink-0"
                           aria-label="AES-256-GCM Encrypted"
                         />
                       )}
@@ -168,7 +168,7 @@ export const RecentFilesTable = ({
                         type="button"
                         aria-label={`Preview ${file.original_name}`}
                         onClick={() => onPreview(file)}
-                        className="p-1.5 text-[#344256]/70 hover:text-[#15803D] hover:bg-[#DCFCE7]/75 rounded-lg transition-colors"
+                        className="p-1.5 text-[#344256]/70 hover:text-[#191A23] hover:bg-[#B9FF66]/75 rounded-lg transition-colors"
                       >
                         <Eye className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -178,7 +178,7 @@ export const RecentFilesTable = ({
                         type="button"
                         aria-label={`Download ${file.original_name}`}
                         onClick={() => onDownload(file)}
-                        className="p-1.5 text-[#344256]/70 hover:text-[#15803D] hover:bg-[#DCFCE7]/75 rounded-lg transition-colors"
+                        className="p-1.5 text-[#344256]/70 hover:text-[#191A23] hover:bg-[#B9FF66]/75 rounded-lg transition-colors"
                       >
                         <Download className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -188,7 +188,7 @@ export const RecentFilesTable = ({
                         type="button"
                         aria-label={`Share ${file.original_name}`}
                         onClick={() => onShare(file)}
-                        className="p-1.5 text-[#344256]/70 hover:text-[#15803D] hover:bg-[#DCFCE7]/75 rounded-lg transition-colors"
+                        className="p-1.5 text-[#344256]/70 hover:text-[#191A23] hover:bg-[#B9FF66]/75 rounded-lg transition-colors"
                       >
                         <Share2 className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -198,7 +198,7 @@ export const RecentFilesTable = ({
                         type="button"
                         aria-label={`Restore ${file.original_name}`}
                         onClick={() => onRestore(file)}
-                        className="p-1.5 text-[#344256]/70 hover:text-[#15803D] hover:bg-[#DCFCE7]/75 rounded-lg transition-colors"
+                        className="p-1.5 text-[#344256]/70 hover:text-[#191A23] hover:bg-[#B9FF66]/75 rounded-lg transition-colors"
                       >
                         <RotateCcw className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -207,7 +207,7 @@ export const RecentFilesTable = ({
                       type="button"
                       aria-label={`Inspect details of ${file.original_name}`}
                       onClick={() => onViewDetails(file)}
-                      className="p-1.5 text-[#344256]/70 hover:text-[#101722] hover:bg-[#F7F8FA] rounded-lg transition-colors"
+                      className="p-1.5 text-[#344256]/70 hover:text-[#101722] hover:bg-[#F3F3F3] rounded-lg transition-colors"
                     >
                       <Info className="w-4 h-4" aria-hidden="true" />
                     </button>

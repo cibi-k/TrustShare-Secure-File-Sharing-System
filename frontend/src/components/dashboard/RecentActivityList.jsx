@@ -27,15 +27,15 @@ export const RecentActivityList = ({
     switch (action.toUpperCase()) {
       case 'UPLOAD':
       case 'FILE_UPLOADED':
-        return { icon: UploadCloud, color: 'text-[#15803D] bg-[#DCFCE7]' };
+        return { icon: UploadCloud, color: 'text-[#191A23] bg-[#B9FF66]' };
       case 'DOWNLOAD':
       case 'FILE_DOWNLOADED':
       case 'FILE_ACCESSED':
-        return { icon: Download, color: 'text-[#166534] bg-[#DCFCE7]' };
+        return { icon: Download, color: 'text-[#191A23] bg-[#B9FF66]' };
       case 'SHARE':
       case 'FILE_SHARED':
       case 'PERMISSION_UPDATED':
-        return { icon: Share2, color: 'text-[#15803D] bg-[#DCFCE7]' };
+        return { icon: Share2, color: 'text-[#191A23] bg-[#B9FF66]' };
       case 'DELETE':
       case 'FILE_DELETED':
       case 'LOGIN_FAILED':
@@ -44,11 +44,11 @@ export const RecentActivityList = ({
         return { icon: Trash2, color: 'text-rose-700 bg-rose-50' };
       case 'LOGIN':
       case 'LOGIN_SUCCESS':
-        return { icon: LogIn, color: 'text-[#166534] bg-[#DCFCE7]/70' };
+        return { icon: LogIn, color: 'text-[#191A23] bg-[#B9FF66]/70' };
       case 'REGISTER':
-        return { icon: UserPlus, color: 'text-[#15803D] bg-[#DCFCE7]' };
+        return { icon: UserPlus, color: 'text-[#191A23] bg-[#B9FF66]' };
       default:
-        return { icon: Activity, color: 'text-[#344256] bg-[#F7F8FA]' };
+        return { icon: Activity, color: 'text-[#344256] bg-[#F3F3F3]' };
     }
   };
 
@@ -61,7 +61,7 @@ export const RecentActivityList = ({
     <div className="space-y-4">
       {/* Recent Activity Card */}
       <div className="glass-panel rounded-2xl p-5">
-        <div className="flex items-center justify-between pb-3 border-b border-[#166534]/12 mb-3.5">
+        <div className="flex items-center justify-between pb-3 border-b border-[#191A23]/12 mb-3.5">
           <div>
             <h2 className="font-serif text-base font-semibold text-[#101722]">Recent Activity</h2>
             <p className="text-[11px] text-[#344256]/75">Recorded account operations</p>
@@ -70,7 +70,7 @@ export const RecentActivityList = ({
             <button
               type="button"
               onClick={onOpenActivities}
-              className="text-xs font-semibold text-[#15803D] hover:text-[#166534] inline-flex items-center gap-1"
+              className="text-xs font-semibold text-[#191A23] hover:text-[#191A23] inline-flex items-center gap-1"
             >
               Timeline <ArrowRight className="w-3 h-3" aria-hidden="true" />
             </button>
@@ -108,16 +108,16 @@ export const RecentActivityList = ({
 
       {/* Recent Notifications / Security Snapshot */}
       <div className="glass-panel rounded-2xl p-5">
-        <div className="flex items-center justify-between pb-3 border-b border-[#166534]/12 mb-3.5">
+        <div className="flex items-center justify-between pb-3 border-b border-[#191A23]/12 mb-3.5">
           <div className="flex items-center gap-2">
-            <Bell className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+            <Bell className="w-4 h-4 text-[#191A23]" aria-hidden="true" />
             <h2 className="font-serif text-base font-semibold text-[#101722]">Recent Alerts</h2>
           </div>
           {onOpenNotifications && (
             <button
               type="button"
               onClick={onOpenNotifications}
-              className="text-xs font-semibold text-[#15803D] hover:text-[#166534]"
+              className="text-xs font-semibold text-[#191A23] hover:text-[#191A23]"
             >
               Center
             </button>
@@ -131,7 +131,7 @@ export const RecentActivityList = ({
                 key={n.id}
                 className={`p-3 rounded-xl border ${
                   !n.is_read
-                    ? 'bg-[#DCFCE7]/40 border-[#15803D]/25'
+                    ? 'bg-[#B9FF66]/40 border-[#191A23]/25'
                     : 'bg-white/60 border-[#E5E7EB]'
                 }`}
               >
@@ -153,7 +153,7 @@ export const RecentActivityList = ({
           <button
             type="button"
             onClick={onOpenSecurityCenter}
-            className="mt-3 w-full py-2 px-3 rounded-xl bg-[#0B2418] text-[#DCFCE7] hover:bg-[#166534] text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors"
+            className="mt-3 w-full py-2 px-3 rounded-xl bg-[#191A23] text-[#B9FF66] hover:bg-[#191A23] text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors"
           >
             <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
             Open Security Center

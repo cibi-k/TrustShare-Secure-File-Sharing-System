@@ -148,7 +148,7 @@ export const SharedLinkLanding = ({
       <div className="relative z-10 w-full max-w-md glass-panel rounded-3xl p-7 sm:p-8 animate-slide-up">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#0B2418] text-[#DCFCE7] border border-[#DCFCE7]/20 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#191A23] text-[#B9FF66] border border-[#B9FF66]/20 flex items-center justify-center">
               <FolderLock className="w-4 h-4" aria-hidden="true" />
             </div>
             <span className="font-serif text-lg font-semibold text-[#101722]">TrustShare</span>
@@ -160,7 +160,7 @@ export const SharedLinkLanding = ({
 
         {loading ? (
           <div className="py-10 text-center space-y-3">
-            <div className="w-8 h-8 border-2 border-[#15803D] border-t-transparent rounded-full animate-spin mx-auto" />
+            <div className="w-8 h-8 border-2 border-[#191A23] border-t-transparent rounded-full animate-spin mx-auto" />
             <p className="text-xs text-slate-500">Verifying share token...</p>
           </div>
         ) : error && !metadata ? (
@@ -184,8 +184,8 @@ export const SharedLinkLanding = ({
               </div>
             )}
 
-            <div className="p-4 bg-[#F0FDF4] border border-[#DCFCE7] rounded-2xl flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white text-[#15803D] flex items-center justify-center shrink-0 border border-[#DCFCE7]">
+            <div className="p-4 bg-[#F3F3F3] border border-[#B9FF66] rounded-2xl flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white text-[#191A23] flex items-center justify-center shrink-0 border border-[#B9FF66]">
                 <FileText className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
@@ -195,11 +195,11 @@ export const SharedLinkLanding = ({
                 <p className="text-xs text-slate-500 mt-0.5">
                   {formatBytes(metadata.file_size_bytes)} · {metadata.mime_type}
                 </p>
-                <p className="text-[11px] text-[#166534] font-medium mt-1">
+                <p className="text-[11px] text-[#191A23] font-medium mt-1">
                   Shared by {metadata.shared_by}
                 </p>
                 {metadata.organization_name && (
-                  <p className="text-[11px] text-[#15803D] inline-flex items-center gap-1 mt-0.5">
+                  <p className="text-[11px] text-[#191A23] inline-flex items-center gap-1 mt-0.5">
                     <Building2 className="w-3 h-3" /> {metadata.organization_name}
                   </p>
                 )}
@@ -209,16 +209,16 @@ export const SharedLinkLanding = ({
             <div className="space-y-2 text-xs text-slate-600">
               <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
                 <span className="inline-flex items-center gap-1.5 text-slate-500">
-                  <Lock className="w-3.5 h-3.5 text-[#15803D]" /> Storage Encryption
+                  <Lock className="w-3.5 h-3.5 text-[#191A23]" /> Storage Encryption
                 </span>
-                <span className="font-medium text-[#166534]">
+                <span className="font-medium text-[#191A23]">
                   {metadata.is_encrypted ? metadata.encryption_algorithm : 'Standard'}
                 </span>
               </div>
 
               <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
                 <span className="inline-flex items-center gap-1.5 text-slate-500">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#15803D]" /> Access Level
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#191A23]" /> Access Level
                 </span>
                 <span className="font-medium capitalize text-slate-800">
                   {metadata.access_level}
@@ -228,7 +228,7 @@ export const SharedLinkLanding = ({
               {metadata.shared_with_email && (
                 <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
                   <span className="inline-flex items-center gap-1.5 text-slate-500">
-                    <UserCheck className="w-3.5 h-3.5 text-[#15803D]" /> Invited Email
+                    <UserCheck className="w-3.5 h-3.5 text-[#191A23]" /> Invited Email
                   </span>
                   <span className="font-medium text-slate-800 truncate max-w-[180px]">
                     {metadata.shared_with_email}
@@ -306,7 +306,7 @@ export const SharedLinkLanding = ({
               ) : (
                 <form
                   onSubmit={handleCompleteExternalSetup}
-                  className="p-4 rounded-2xl bg-[#F7F8FA] border border-[#E5E7EB] space-y-3 animate-fade-in"
+                  className="p-4 rounded-2xl bg-[#F3F3F3] border border-[#E5E7EB] space-y-3 animate-fade-in"
                 >
                   <p className="text-xs font-semibold text-[#101722]">
                     Complete External Account Setup ({metadata.shared_with_email})
@@ -362,7 +362,7 @@ export const SharedLinkLanding = ({
             <button
               type="button"
               onClick={onBackToApp}
-              className="w-full text-center text-xs text-slate-500 hover:text-[#15803D] font-medium transition-colors pt-1"
+              className="w-full text-center text-xs text-slate-500 hover:text-[#191A23] font-medium transition-colors pt-1"
             >
               Sign in to TrustShare
             </button>

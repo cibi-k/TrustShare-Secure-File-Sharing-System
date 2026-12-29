@@ -114,14 +114,14 @@ export const SharedByMeView = ({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by file name or recipient email..."
-          className="w-full sm:max-w-xs text-xs border border-[#E5E7EB] rounded-xl px-3.5 py-2 bg-white text-[#101722] focus:outline-none focus:border-[#15803D]"
+          className="w-full sm:max-w-xs text-xs border border-[#E5E7EB] rounded-xl px-3.5 py-2 bg-white text-[#101722] focus:outline-none focus:border-[#191A23]"
         />
         <label className="inline-flex items-center gap-2 text-xs text-[#344256] font-medium cursor-pointer">
           <input
             type="checkbox"
             checked={onlyActive}
             onChange={(e) => setOnlyActive(e.target.checked)}
-            className="rounded border-slate-300 text-[#15803D] focus:ring-[#15803D]"
+            className="rounded border-slate-300 text-[#191A23] focus:ring-[#191A23]"
           />
           Show only active shares
         </label>
@@ -131,7 +131,7 @@ export const SharedByMeView = ({
         <SkeletonCard rows={4} label="Loading outbound shares..." />
       ) : filtered.length === 0 ? (
         <div className="glass-panel rounded-2xl p-12 text-center animate-fade-in">
-          <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center mx-auto mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#B9FF66] text-[#191A23] flex items-center justify-center mx-auto mb-3">
             <Link2 className="w-5 h-5" aria-hidden="true" />
           </div>
           <h2 className="font-serif text-lg font-semibold text-[#101722]">No shared links found</h2>
@@ -144,7 +144,7 @@ export const SharedByMeView = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-[#166534]/12 bg-[#DCFCE7]/25 text-[11px] font-semibold uppercase tracking-wider text-[#344256]">
+                <tr className="border-b border-[#191A23]/12 bg-[#B9FF66]/25 text-[11px] font-semibold uppercase tracking-wider text-[#344256]">
                   <th className="py-3 pl-5 pr-4">File</th>
                   <th className="py-3 px-4">Recipient</th>
                   <th className="py-3 px-4">Permission</th>
@@ -157,12 +157,12 @@ export const SharedByMeView = ({
                 {filtered.map((item) => {
                   const statusLabel = item.is_revoked ? 'Revoked' : item.is_expired ? 'Expired' : 'Active';
                   return (
-                    <tr key={item.permission_id} className="hover:bg-[#DCFCE7]/25 transition-colors">
+                    <tr key={item.permission_id} className="hover:bg-[#B9FF66]/25 transition-colors">
                       <td className="py-3.5 pl-5 pr-4">
                         <button
                           type="button"
                           onClick={() => onOpenDetails?.(item.file)}
-                          className="text-xs font-semibold text-[#101722] hover:text-[#15803D] text-left truncate max-w-[200px] block"
+                          className="text-xs font-semibold text-[#101722] hover:text-[#191A23] text-left truncate max-w-[200px] block"
                         >
                           {item.file.original_name}
                         </button>
@@ -173,7 +173,7 @@ export const SharedByMeView = ({
                       <td className="py-3.5 px-4 text-xs text-[#344256]">
                         {item.shared_with_email ? (
                           <span className="inline-flex items-center gap-1.5">
-                            <Mail className="w-3.5 h-3.5 text-[#15803D]" />
+                            <Mail className="w-3.5 h-3.5 text-[#191A23]" />
                             {item.shared_with_email}
                           </span>
                         ) : (
@@ -189,7 +189,7 @@ export const SharedByMeView = ({
                           disabled={isReadOnly || item.is_revoked || busyId === item.permission_id}
                           value={item.access_level}
                           onChange={(e) => handlePermissionChange(item, e.target.value)}
-                          className="text-xs border border-[#E5E7EB] rounded-lg px-2 py-1 bg-white text-[#101722] focus:outline-none focus:border-[#15803D] disabled:opacity-50"
+                          className="text-xs border border-[#E5E7EB] rounded-lg px-2 py-1 bg-white text-[#101722] focus:outline-none focus:border-[#191A23] disabled:opacity-50"
                         >
                           <option value="viewer">Viewer</option>
                           <option value="editor">Editor</option>
@@ -213,7 +213,7 @@ export const SharedByMeView = ({
                               type="button"
                               onClick={() => copyShareUrl(item)}
                               aria-label={`Copy share link for ${item.file.original_name}`}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border border-[#E5E7EB] hover:bg-[#DCFCE7]/60 text-[#166534] transition-colors"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border border-[#E5E7EB] hover:bg-[#B9FF66]/60 text-[#191A23] transition-colors"
                             >
                               {copiedId === item.permission_id ? (
                                 <Check className="w-3.5 h-3.5" />

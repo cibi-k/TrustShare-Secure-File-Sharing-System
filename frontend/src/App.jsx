@@ -45,6 +45,7 @@ import { FolderShareModal } from './components/files/FolderShareModal';
 import { FileShareModal } from './components/files/FileShareModal';
 import { FileDetailsDrawer } from './components/files/FileDetailsDrawer';
 import { SkeletonCard } from './components/ui/SkeletonCard';
+import { SecurityLoader } from './components/ui/SecurityLoader';
 import { AccessDeniedView, NotFoundView } from './components/ui/StatusErrorView';
 
 // Lazy-loaded Governance, Security, Analytics, Settings & Preview Modules
@@ -211,27 +212,44 @@ export default function App() {
     syncBrowserUrl('/', false);
   };
 
+  // Idle prefetch of lazy workspace chunks right after login so tab clicks are instant
+  useEffect(() => {
+    if (!user) return undefined;
+    const prefetchAll = () => {
+      import('./components/activity/ActivityMonitoringView').catch(() => {});
+      import('./components/notifications/NotificationsView').catch(() => {});
+      import('./components/settings/SettingsView').catch(() => {});
+      if (isAdminRole(user)) {
+        import('./components/admin/AuditLogsView').catch(() => {});
+        import('./components/reports/ReportsView').catch(() => {});
+        import('./components/analytics/StorageAnalyticsView').catch(() => {});
+        import('./components/security/SecurityMonitoringView').catch(() => {});
+        import('./components/admin/AdminGovernanceView').catch(() => {});
+      }
+      if (user.organization) {
+        import('./components/organization/OrganizationMembersView').catch(() => {});
+        import('./components/organization/TeamsPanel').catch(() => {});
+        import('./components/organization/OrganizationActivityView').catch(() => {});
+        import('./components/organization/OrganizationSettingsView').catch(() => {});
+      }
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(prefetchAll, { timeout: 1200 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(prefetchAll, 300);
+    return () => clearTimeout(timer);
+  }, [user?.id, user?.role, user?.organization?.id]);
+
   const navigateWithTransition = (nextTab) => {
     if (ADMIN_ONLY_TABS.has(nextTab) && !isAdminRole(user)) return;
     if (ORG_ONLY_TABS.has(nextTab) && !user?.organization) return;
 
-    const update = () => {
-      setCurrentTab(nextTab);
-      setSelectedCategory(null);
-      setActiveFolderId(null);
-      syncBrowserUrl(TAB_TO_PATH[nextTab] || '/', false);
-    };
-
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    if (reduceMotion || typeof document.startViewTransition !== 'function') {
-      update();
-      setTimeout(() => document.getElementById('workspace-view-heading')?.focus(), 40);
-      return;
-    }
-    const transition = document.startViewTransition(update);
-    transition.finished.finally(() => {
-      document.getElementById('workspace-view-heading')?.focus();
-    });
+    // Instant synchronous state switch (eliminates ViewTransition snapshot delay)
+    setCurrentTab(nextTab);
+    setSelectedCategory(null);
+    setActiveFolderId(null);
+    syncBrowserUrl(TAB_TO_PATH[nextTab] || '/', false);
   };
 
   const isExternal = isExternalRole(user);
@@ -741,16 +759,9 @@ export default function App() {
     );
   }
 
-  // Initial session validation state
+  // Initial session validation state (animated SecurityLoader)
   if (authLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center editorial-backdrop">
-        <div className="text-center space-y-3 animate-fade-in">
-          <div className="w-8 h-8 border-2 border-[#15803D] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs font-medium text-[#344256]">Verifying TrustShare session...</p>
-        </div>
-      </div>
-    );
+    return <SecurityLoader />;
   }
 
   // Verification view works seamlessly whether signed in or signed out

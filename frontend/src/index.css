@@ -9,7 +9,7 @@
   }
 
   body {
-    @apply bg-[#F3F5F2] text-[#191A23] font-sans antialiased selection:bg-[#B9FF66] selection:text-[#191A23];
+    @apply bg-[#F3F3F3] text-[#191A23] font-sans antialiased selection:bg-[#B9FF66] selection:text-[#191A23];
   }
 
   :focus-visible {
@@ -19,103 +19,71 @@
 }
 
 /* ============================================================
-   NEO-LIME (#B9FF66) x OBSIDIAN (#191A23) CLAYMORPHISM SYSTEM
+   HIGH-CONTRAST NEO-LIME (#B9FF66) x CHARCOAL (#191A23) SYSTEM
    ============================================================ */
 
 .editorial-backdrop {
-  background-color: #F2F5F1;
-  background-image:
-    radial-gradient(64rem 38rem at 8% -4%, rgba(185, 255, 102, 0.28), transparent 58%),
-    radial-gradient(48rem 34rem at 94% 6%, rgba(25, 26, 35, 0.06), transparent 54%),
-    radial-gradient(42rem 28rem at 52% 96%, rgba(185, 255, 102, 0.16), transparent 58%),
-    linear-gradient(180deg, #F7FAF6 0%, #EFF3EE 100%);
+  background-color: #F3F3F3;
+  background-image: none;
 }
 
 .glass-panel {
-  background: linear-gradient(158deg, #FFFFFF 0%, #F5F8F4 100%);
-  border: 1.5px solid rgba(25, 26, 35, 0.08);
-  box-shadow:
-    0 16px 34px -16px rgba(25, 26, 35, 0.12),
-    0 4px 10px -4px rgba(25, 26, 35, 0.05),
-    inset 0 3px 6px rgba(255, 255, 255, 0.96),
-    inset 0 -4px 10px rgba(25, 26, 35, 0.04);
+  background: #FFFFFF;
+  border: 1.5px solid rgba(25, 26, 35, 0.14);
+  box-shadow: 0 4px 0 rgba(25, 26, 35, 0.08);
 }
 
 .glass-panel-interactive {
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease,
-    background-color 220ms ease;
+  transition: transform 160ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease;
 }
 
 .glass-panel-interactive:hover {
   transform: translateY(-2px);
-  border-color: rgba(25, 26, 35, 0.22);
-  box-shadow:
-    0 22px 42px -16px rgba(25, 26, 35, 0.18),
-    0 6px 0 rgba(25, 26, 35, 0.08),
-    inset 0 3px 7px rgba(255, 255, 255, 1);
+  border-color: #191A23;
+  box-shadow: 0 6px 0 rgba(25, 26, 35, 0.16);
 }
 
 .glass-smoked {
-  background: linear-gradient(148deg, #21232E 0%, #16171F 100%);
-  border: 1.5px solid rgba(185, 255, 102, 0.24);
-  box-shadow:
-    0 22px 44px -16px rgba(17, 18, 26, 0.50),
-    0 6px 0 rgba(17, 18, 26, 0.16),
-    inset 0 2px 5px rgba(255, 255, 255, 0.12),
-    inset 0 -5px 12px rgba(0, 0, 0, 0.32);
+  background: #191A23;
+  border: 1.5px solid #191A23;
+  box-shadow: 0 6px 0 rgba(25, 26, 35, 0.25);
 }
 
 .glass-header {
-  background: rgba(244, 247, 243, 0.88);
-  backdrop-filter: blur(14px) saturate(135%);
-  -webkit-backdrop-filter: blur(14px) saturate(135%);
-  border-bottom: 1.5px solid rgba(25, 26, 35, 0.08);
-  box-shadow: 0 8px 24px -16px rgba(25, 26, 35, 0.10);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1.5px solid rgba(25, 26, 35, 0.12);
 }
 
 /* Shared-element lime clay pill indicator inside navigation */
 .liquid-pill-indicator {
-  background: linear-gradient(145deg, #CCFF8A 0%, #B9FF66 60%, #A3F046 100%);
+  background: #B9FF66;
   border: 1.5px solid #191A23;
-  box-shadow:
-    0 6px 14px -6px rgba(25, 26, 35, 0.24),
-    0 2px 0 #191A23,
-    inset 0 2px 4px rgba(255, 255, 255, 0.72);
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    height 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 3px 0 #191A23;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .clay-lime-card {
-  background: linear-gradient(145deg, #CEFF8E 0%, #B9FF66 62%, #A5F248 100%);
-  border: 1.5px solid rgba(25, 26, 35, 0.18);
-  box-shadow:
-    0 18px 34px -16px rgba(120, 196, 28, 0.45),
-    0 5px 0 rgba(25, 26, 35, 0.12),
-    inset 0 3px 8px rgba(255, 255, 255, 0.65),
-    inset 0 -5px 10px rgba(72, 130, 10, 0.18);
+  background: #B9FF66;
+  border: 1.5px solid #191A23;
+  box-shadow: 0 5px 0 #191A23;
 }
 
 .clay-mint-card {
-  background: linear-gradient(145deg, #EBFFF2 0%, #D6FCE4 100%);
-  border: 1.5px solid rgba(22, 101, 52, 0.14);
-  box-shadow:
-    0 16px 30px -16px rgba(22, 101, 52, 0.20),
-    0 4px 0 rgba(22, 101, 52, 0.06),
-    inset 0 3px 7px rgba(255, 255, 255, 0.90),
-    inset 0 -4px 8px rgba(22, 101, 52, 0.08);
+  background: #FFFFFF;
+  border: 1.5px solid #191A23;
+  box-shadow: 0 5px 0 rgba(25, 26, 35, 0.16);
 }
 
 .clay-slate-card {
-  background: linear-gradient(145deg, #F5F7FF 0%, #E9EEFC 100%);
-  border: 1.5px solid rgba(55, 65, 110, 0.12);
-  box-shadow:
-    0 16px 30px -16px rgba(45, 55, 95, 0.18),
-    0 4px 0 rgba(45, 55, 95, 0.06),
-    inset 0 3px 7px rgba(255, 255, 255, 0.92),
-    inset 0 -4px 8px rgba(45, 55, 95, 0.07);
+  background: #F3F3F3;
+  border: 1.5px solid #191A23;
+  box-shadow: 0 5px 0 rgba(25, 26, 35, 0.16);
 }
 
 @keyframes orbitSync {

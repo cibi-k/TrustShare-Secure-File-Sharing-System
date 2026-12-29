@@ -104,8 +104,8 @@ export const SharedWithMeView = ({
       />
 
       {isExternal && (
-        <div className="glass-panel rounded-2xl p-4 flex items-center gap-3 text-xs text-[#166534] bg-[#F0FDF4]/80 border border-[#15803D]/20">
-          <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+        <div className="glass-panel rounded-2xl p-4 flex items-center gap-3 text-xs text-[#191A23] bg-[#F3F3F3]/80 border border-[#191A23]/20">
+          <CheckCircle2 className="w-4 h-4 text-[#191A23] shrink-0" aria-hidden="true" />
           <span>
             External access is strictly limited to explicitly shared invitations below. Expired or revoked shares automatically lock file downloads.
           </span>
@@ -121,8 +121,8 @@ export const SharedWithMeView = ({
               onClick={() => setFilter(t.id)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                 filter === t.id
-                  ? 'bg-[#DCFCE7] text-[#166534] border-[#15803D]'
-                  : 'bg-white text-[#344256] border-[#E5E7EB] hover:bg-[#F7F8FA]'
+                  ? 'bg-[#B9FF66] text-[#191A23] border-[#191A23]'
+                  : 'bg-white text-[#344256] border-[#E5E7EB] hover:bg-[#F3F3F3]'
               }`}
             >
               {t.label}
@@ -135,7 +135,7 @@ export const SharedWithMeView = ({
         <SkeletonCard rows={4} label="Loading shared files..." />
       ) : filteredItems.length === 0 ? (
         <div className="glass-panel rounded-2xl p-12 text-center animate-fade-in">
-          <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center mx-auto mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#B9FF66] text-[#191A23] flex items-center justify-center mx-auto mb-3">
             <Users className="w-5 h-5" aria-hidden="true" />
           </div>
           <h2 className="font-serif text-lg font-semibold text-[#101722]">No shared files in this view</h2>
@@ -151,7 +151,7 @@ export const SharedWithMeView = ({
             <table className="w-full text-left text-sm">
               <caption className="visually-hidden">Files shared with your account</caption>
               <thead>
-                <tr className="border-b border-[#166534]/12 bg-[#DCFCE7]/25 text-[11px] font-semibold uppercase tracking-wider text-[#344256]">
+                <tr className="border-b border-[#191A23]/12 bg-[#B9FF66]/25 text-[11px] font-semibold uppercase tracking-wider text-[#344256]">
                   <th scope="col" className="py-3 pl-5 pr-4">File</th>
                   <th scope="col" className="py-3 px-4 hidden sm:table-cell">Shared By</th>
                   <th scope="col" className="py-3 px-4">Permission &amp; Status</th>
@@ -169,14 +169,14 @@ export const SharedWithMeView = ({
                     <tr
                       key={item.permission_id}
                       className={`transition-colors duration-150 ${
-                        isUnavailable ? 'bg-rose-50/35 opacity-80' : 'hover:bg-[#DCFCE7]/30'
+                        isUnavailable ? 'bg-rose-50/35 opacity-80' : 'hover:bg-[#B9FF66]/30'
                       }`}
                     >
                       <td className="py-3.5 pl-5 pr-4">
                         <div className="flex items-center gap-3 min-w-0">
                           <div
                             className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                              isUnavailable ? 'bg-rose-100 text-rose-700' : 'bg-[#DCFCE7] text-[#15803D]'
+                              isUnavailable ? 'bg-rose-100 text-rose-700' : 'bg-[#B9FF66] text-[#191A23]'
                             }`}
                           >
                             {isUnavailable ? (
@@ -190,14 +190,14 @@ export const SharedWithMeView = ({
                               type="button"
                               disabled={isUnavailable}
                               onClick={() => !isUnavailable && onViewDetails(item.file)}
-                              className="font-medium text-[#101722] hover:text-[#15803D] truncate block max-w-[180px] sm:max-w-xs text-left disabled:cursor-not-allowed"
+                              className="font-medium text-[#101722] hover:text-[#191A23] truncate block max-w-[180px] sm:max-w-xs text-left disabled:cursor-not-allowed"
                             >
                               {item.file.original_name}
                             </button>
                             <div className="flex items-center flex-wrap gap-2 text-[11px] text-[#344256] font-mono">
                               <span>{formatBytes(item.file.file_size_bytes)}</span>
                               {item.file.is_encrypted && (
-                                <span className="inline-flex items-center gap-0.5 text-[#15803D] font-sans font-semibold">
+                                <span className="inline-flex items-center gap-0.5 text-[#191A23] font-sans font-semibold">
                                   <Lock className="w-2.5 h-2.5" aria-hidden="true" /> AES-256
                                 </span>
                               )}
@@ -271,7 +271,7 @@ export const SharedWithMeView = ({
                                 type="button"
                                 aria-label={`Preview ${item.file.original_name}`}
                                 onClick={() => onPreview(item.file)}
-                                className="p-1.5 text-[#344256]/70 hover:text-[#15803D] hover:bg-[#DCFCE7]/75 rounded-lg transition-colors"
+                                className="p-1.5 text-[#344256]/70 hover:text-[#191A23] hover:bg-[#B9FF66]/75 rounded-lg transition-colors"
                               >
                                 <Eye className="w-4 h-4" aria-hidden="true" />
                               </button>
@@ -280,7 +280,7 @@ export const SharedWithMeView = ({
                               type="button"
                               aria-label={`Download ${item.file.original_name}`}
                               onClick={() => onDownload(item.file)}
-                              className="p-1.5 text-[#344256]/70 hover:text-[#15803D] hover:bg-[#DCFCE7]/75 rounded-lg transition-colors"
+                              className="p-1.5 text-[#344256]/70 hover:text-[#191A23] hover:bg-[#B9FF66]/75 rounded-lg transition-colors"
                             >
                               <Download className="w-4 h-4" aria-hidden="true" />
                             </button>
@@ -288,7 +288,7 @@ export const SharedWithMeView = ({
                               type="button"
                               aria-label={`Details for ${item.file.original_name}`}
                               onClick={() => onViewDetails(item.file)}
-                              className="p-1.5 text-[#344256]/70 hover:text-[#101722] hover:bg-[#F7F8FA] rounded-lg transition-colors"
+                              className="p-1.5 text-[#344256]/70 hover:text-[#101722] hover:bg-[#F3F3F3] rounded-lg transition-colors"
                             >
                               <Info className="w-4 h-4" aria-hidden="true" />
                             </button>

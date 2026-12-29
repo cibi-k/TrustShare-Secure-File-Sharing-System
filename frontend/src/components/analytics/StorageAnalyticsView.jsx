@@ -57,9 +57,9 @@ export const StorageAnalyticsView = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#166534]/12">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#191A23]/12">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#15803D]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#191A23]">
             Capacity &amp; Cloud Custody
           </p>
           <h1 id="workspace-view-heading" tabIndex={-1} className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#101722] mt-0.5 focus:outline-none">
@@ -76,14 +76,14 @@ export const StorageAnalyticsView = () => {
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
             aria-label="Analytics start date"
-            className="text-xs border border-slate-200 rounded-xl px-3 py-1.5 text-slate-700 focus:outline-none focus:border-[#15803D]"
+            className="text-xs border border-slate-200 rounded-xl px-3 py-1.5 text-slate-700 focus:outline-none focus:border-[#191A23]"
           />
           <input
             type="date"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
             aria-label="Analytics end date"
-            className="text-xs border border-slate-200 rounded-xl px-3 py-1.5 text-slate-700 focus:outline-none focus:border-[#15803D]"
+            className="text-xs border border-slate-200 rounded-xl px-3 py-1.5 text-slate-700 focus:outline-none focus:border-[#191A23]"
           />
           <Button
             variant="secondary"
@@ -109,7 +109,7 @@ export const StorageAnalyticsView = () => {
         <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Total Capacity</span>
-            <HardDrive className="w-4 h-4 text-[#15803D]" />
+            <HardDrive className="w-4 h-4 text-[#191A23]" />
           </div>
           <div className="text-2xl font-semibold text-slate-900">{formatBytes(dbSum.total_capacity_bytes)}</div>
           <p className="text-[11px] text-slate-400 mt-1">Across {dbSum.total_users ?? 0} account quotas</p>
@@ -118,7 +118,7 @@ export const StorageAnalyticsView = () => {
         <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Total Used (DB Metadata)</span>
-            <Database className="w-4 h-4 text-[#15803D]" />
+            <Database className="w-4 h-4 text-[#191A23]" />
           </div>
           <div className="text-2xl font-semibold text-slate-900">{formatBytes(dbSum.total_used_bytes)}</div>
           <ProgressBar progress={dbSum.utilization_percentage || 0} className="mt-2" />
@@ -129,14 +129,14 @@ export const StorageAnalyticsView = () => {
             <span className="text-xs font-medium text-slate-500">Available Storage</span>
             <HardDrive className="w-4 h-4 text-slate-400" />
           </div>
-          <div className="text-2xl font-semibold text-[#15803D]">{formatBytes(dbSum.available_bytes)}</div>
+          <div className="text-2xl font-semibold text-[#191A23]">{formatBytes(dbSum.available_bytes)}</div>
           <p className="text-[11px] text-slate-400 mt-1">{dbSum.utilization_percentage ?? 0}% overall quota used</p>
         </div>
 
         <div className="bg-white rounded-2xl p-4 border border-slate-200/80">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-500">Active Stored Files</span>
-            <FileText className="w-4 h-4 text-[#15803D]" />
+            <FileText className="w-4 h-4 text-[#191A23]" />
           </div>
           <div className="text-2xl font-semibold text-slate-900">{dbSum.total_stored_files ?? 0}</div>
           <p className="text-[11px] text-slate-400 mt-1">In Trash: {dbSum.trashed_files_count ?? 0}</p>
@@ -144,11 +144,11 @@ export const StorageAnalyticsView = () => {
       </div>
 
       {/* Live AWS S3 vs PostgreSQL Estimate Card */}
-      <div className="bg-[#F0FDF4] rounded-2xl border border-[#BBF7D0] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-[#F3F3F3] rounded-2xl border border-[#BBF7D0] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Cloud className="w-4 h-4 text-[#15803D]" />
-            <h2 className="text-sm font-semibold text-[#166534]">
+            <Cloud className="w-4 h-4 text-[#191A23]" />
+            <h2 className="text-sm font-semibold text-[#191A23]">
               Live AWS S3 Bucket Inspection vs PostgreSQL Metadata
             </h2>
             <Badge variant={s3Info.status === 'connected' ? 'green' : 'amber'}>
@@ -162,7 +162,7 @@ export const StorageAnalyticsView = () => {
           <p className="text-[11px] text-slate-500">{s3Info.note}</p>
         </div>
 
-        <div className="flex items-center gap-6 shrink-0 bg-white px-4 py-3 rounded-xl border border-[#DCFCE7]">
+        <div className="flex items-center gap-6 shrink-0 bg-white px-4 py-3 rounded-xl border border-[#B9FF66]">
           <div>
             <span className="text-[11px] text-slate-400 block">Live S3 Objects</span>
             <span className="text-lg font-semibold text-slate-900">
@@ -174,7 +174,7 @@ export const StorageAnalyticsView = () => {
           <div className="h-8 w-px bg-slate-200" />
           <div>
             <span className="text-[11px] text-slate-400 block">Live S3 Encrypted Bytes</span>
-            <span className="text-lg font-semibold text-[#15803D]">
+            <span className="text-lg font-semibold text-[#191A23]">
               {s3Info.live_encrypted_bytes !== null && s3Info.live_encrypted_bytes !== undefined
                 ? formatBytes(s3Info.live_encrypted_bytes)
                 : 'N/A'}
@@ -198,7 +198,7 @@ export const StorageAnalyticsView = () => {
                 </div>
                 <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-[#15803D] rounded-full transition-all"
+                    className="h-full bg-[#191A23] rounded-full transition-all"
                     style={{ width: `${c.bytes > 0 ? Math.max(4, Math.round((c.bytes / maxCatBytes) * 100)) : 0}%` }}
                   />
                 </div>
@@ -209,7 +209,7 @@ export const StorageAnalyticsView = () => {
 
         <div className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
           <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-[#15803D]" />
+            <TrendingUp className="w-4 h-4 text-[#191A23]" />
             <span>Upload &amp; Download Activity Trends</span>
           </h2>
           {trends.length === 0 ? (
@@ -225,7 +225,7 @@ export const StorageAnalyticsView = () => {
                   <div className="grid grid-cols-2 gap-2">
                     <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-[#15803D] rounded-full"
+                        className="h-full bg-[#191A23] rounded-full"
                         style={{ width: `${t.uploads > 0 ? Math.max(6, Math.round((t.uploads / maxTrend) * 100)) : 0}%` }}
                       />
                     </div>

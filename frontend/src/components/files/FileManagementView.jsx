@@ -47,7 +47,7 @@ export const FileManagementView = ({
           <button
             type="button"
             onClick={() => onSelectFolder(null)}
-            className="hover:text-[#15803D] font-medium transition-colors"
+            className="hover:text-[#191A23] font-medium transition-colors"
           >
             My Files
           </button>
@@ -124,8 +124,8 @@ export const FileManagementView = ({
               onClick={() => onSelectFolder(null)}
               className={`group px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 border transition-all duration-150 ${
                 activeFolderId === null
-                  ? 'bg-[#0B2418] text-[#DCFCE7] border-[#0B2418] shadow-sm'
-                  : 'glass-panel text-[#344256] hover:text-[#166534] hover:border-[#15803D]/35'
+                  ? 'bg-[#191A23] text-[#B9FF66] border-[#191A23] shadow-sm'
+                  : 'glass-panel text-[#344256] hover:text-[#191A23] hover:border-[#191A23]/35'
               }`}
             >
               <FolderIcon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -143,19 +143,19 @@ export const FileManagementView = ({
                     onClick={() => onSelectFolder(folder.id)}
                     className={`group px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 border transition-all duration-150 ${
                       isSelected
-                        ? 'bg-[#DCFCE7] text-[#166534] border-[#15803D]/45 font-semibold shadow-sm'
-                        : 'glass-panel text-[#344256] hover:text-[#166534] hover:border-[#15803D]/35'
+                        ? 'bg-[#B9FF66] text-[#191A23] border-[#191A23]/45 font-semibold shadow-sm'
+                        : 'glass-panel text-[#344256] hover:text-[#191A23] hover:border-[#191A23]/35'
                     }`}
                   >
                     <span
                       className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: folder.color_code || '#15803D' }}
+                      style={{ backgroundColor: folder.color_code || '#191A23' }}
                       aria-hidden="true"
                     />
                     <span className="truncate max-w-[140px]">{folder.name}</span>
                     <span
                       className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-semibold ${
-                        isSelected ? 'bg-white text-[#166534]' : 'bg-[#F7F8FA] text-[#344256]'
+                        isSelected ? 'bg-white text-[#191A23]' : 'bg-[#F3F3F3] text-[#344256]'
                       }`}
                     >
                       {folder.file_count || 0}

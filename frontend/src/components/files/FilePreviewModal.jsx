@@ -113,7 +113,7 @@ export const FilePreviewModal = ({ isOpen, onClose, file, onDownload }) => {
               <Badge variant="gray">{file.mime_type || 'application/octet-stream'}</Badge>
               {file.file_hash && (
                 <span className="font-mono text-[11px] text-[#344256] inline-flex items-center gap-1">
-                  <FileCheck2 className="w-3.5 h-3.5 text-[#15803D]" aria-hidden="true" />
+                  <FileCheck2 className="w-3.5 h-3.5 text-[#191A23]" aria-hidden="true" />
                   SHA-256: {file.file_hash.slice(0, 12)}...
                 </span>
               )}
@@ -133,7 +133,7 @@ export const FilePreviewModal = ({ isOpen, onClose, file, onDownload }) => {
               <span>{error}</span>
             </div>
           ) : previewKind === 'image' && objectUrl ? (
-            <div className="rounded-2xl bg-[#F7F8FA] border border-[#E5E7EB] p-4 flex items-center justify-center max-h-[60dvh] overflow-auto">
+            <div className="rounded-2xl bg-[#F3F3F3] border border-[#E5E7EB] p-4 flex items-center justify-center max-h-[60dvh] overflow-auto">
               <img
                 src={objectUrl}
                 alt={file.original_name}
@@ -141,7 +141,7 @@ export const FilePreviewModal = ({ isOpen, onClose, file, onDownload }) => {
               />
             </div>
           ) : previewKind === 'pdf' && objectUrl ? (
-            <div className="rounded-2xl overflow-hidden border border-[#E5E7EB] bg-[#F7F8FA]">
+            <div className="rounded-2xl overflow-hidden border border-[#E5E7EB] bg-[#F3F3F3]">
               <iframe
                 title={`PDF preview of ${file.original_name}`}
                 src={objectUrl}
@@ -149,14 +149,14 @@ export const FilePreviewModal = ({ isOpen, onClose, file, onDownload }) => {
               />
             </div>
           ) : previewKind === 'text' ? (
-            <div className="rounded-2xl bg-[#0B2418] text-[#DCFCE7] border border-[#166534] p-4 max-h-[56dvh] overflow-auto">
+            <div className="rounded-2xl bg-[#191A23] text-[#B9FF66] border border-[#191A23] p-4 max-h-[56dvh] overflow-auto">
               <pre className="font-mono text-xs whitespace-pre-wrap break-words leading-relaxed">
                 {textBody || '(Empty file)'}
               </pre>
             </div>
           ) : (
-            <div className="rounded-2xl bg-[#F7F8FA] border border-[#E5E7EB] p-8 text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center mx-auto">
+            <div className="rounded-2xl bg-[#F3F3F3] border border-[#E5E7EB] p-8 text-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-[#B9FF66] text-[#191A23] flex items-center justify-center mx-auto">
                 <FileText className="w-6 h-6" aria-hidden="true" />
               </div>
               <div>
