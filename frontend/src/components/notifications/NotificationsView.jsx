@@ -252,7 +252,7 @@ export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast })
                 <div
                   key={n.id}
                   className={`glass-panel rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all duration-150 ${
-                    !n.is_read ? 'border-l-4 border-l-[#B9FF66]' : 'opacity-90'
+                    !n.is_read ? '!border-l-4 !border-l-[#B9FF66]' : 'opacity-90'
                   }`}
                 >
                   <div className="flex items-start gap-3.5 min-w-0">
