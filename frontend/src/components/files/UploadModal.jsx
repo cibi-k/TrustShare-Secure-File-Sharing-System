@@ -3,7 +3,6 @@ import {
   X,
   AlertCircle,
   CheckCircle2,
-  Play,
   FileImage,
   FileVideo,
   FileText,
@@ -34,12 +33,6 @@ function getFileKind(name = '', mime = '') {
   return { tag: ext || 'FILE', bg: 'bg-slate-100', text: 'text-slate-600', icon: FileIcon };
 }
 
-const DEMO_SAMPLE_FILES = [
-  { name: 'hero-shot.png', size: Math.round(4.2 * 1024 * 1024), type: 'image/png' },
-  { name: 'campaign-brief.pdf', size: Math.round(2.8 * 1024 * 1024), type: 'application/pdf' },
-  { name: 'teaser-cut.mp4', size: Math.round(11.4 * 1024 * 1024), type: 'video/mp4' },
-];
-
 export const UploadModal = ({
   isOpen,
   onClose,
@@ -51,14 +44,12 @@ export const UploadModal = ({
   const [folderId, setFolderId] = useState(defaultFolderId || '');
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [isDemoMode, setIsDemoMode] = useState(false);
   const [error, setError] = useState('');
   const [summaryMessage, setSummaryMessage] = useState('');
 
   const fileInputRef = useRef(null);
   const submittingRef = useRef(false);
   const dragDepthRef = useRef(0);
-  const demoTimerRef = useRef(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -67,28 +58,17 @@ export const UploadModal = ({
       setSummaryMessage('');
       dragDepthRef.current = 0;
       setIsDragging(false);
-    } else if (demoTimerRef.current) {
-      clearInterval(demoTimerRef.current);
-      demoTimerRef.current = null;
     }
   }, [isOpen, defaultFolderId]);
-
-  useEffect(() => {
-    return () => {
-      if (demoTimerRef.current) clearInterval(demoTimerRef.current);
-    };
-  }, []);
 
   const appendFiles = (fileList) => {
     if (submittingRef.current || uploading) return;
     const incoming = Array.from(fileList || []);
     if (incoming.length === 0) return;
 
-    setIsDemoMode(false);
     setQueue((prev) => {
-      const cleanPrev = prev.filter((q) => !q.isDemo);
       const existingKeys = new Set(
-        cleanPrev.map((q) => `${q.name}:${q.size}:${q.file?.lastModified || 0}`)
+        prev.map((q) => `${q.name}:${q.size}:${q.file?.lastModified || 0}`)
       );
       const additions = incoming
         .filter((f) => !existingKeys.has(`${f.name}:${f.size}:${f.lastModified || 0}`))
@@ -101,9 +81,8 @@ export const UploadModal = ({
           status: 'pending', // 'pending' | 'uploading' | 'done' | 'error'
           progress: 0,
           error: '',
-          isDemo: false,
         }));
-      return [...cleanPrev, ...additions];
+      return [...prev, ...additions];
     });
     setError('');
     setSummaryMessage('');
@@ -153,78 +132,16 @@ export const UploadModal = ({
     setQueue((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
   };
 
-  // Start simulated Demo Upload with hero-shot.png, campaign-brief.pdf, teaser-cut.mp4
-  const startDemoUpload = () => {
-    if (uploading || submittingRef.current) return;
-    if (demoTimerRef.current) clearInterval(demoTimerRef.current);
-
-    const demoItems = DEMO_SAMPLE_FILES.map((f, idx) => ({
-      id: `demo-${idx}-${Date.now()}`,
-      file: null,
-      name: f.name,
-      size: f.size,
-      type: f.type,
-      status: idx === 0 ? 'uploading' : 'pending',
-      progress: idx === 0 ? 12 : 0,
-      error: '',
-      isDemo: true,
-    }));
-
-    setIsDemoMode(true);
-    setError('');
-    setSummaryMessage('');
-    setUploading(true);
-    setQueue(demoItems);
-
-    let currentIdx = 0;
-    let currentPct = 12;
-
-    demoTimerRef.current = setInterval(() => {
-      currentPct += Math.floor(Math.random() * 9) + 6;
-      if (currentPct >= 100) {
-        const doneId = demoItems[currentIdx].id;
-        setQueue((prev) =>
-          prev.map((item) => {
-            if (item.id === doneId) return { ...item, status: 'done', progress: 100 };
-            if (currentIdx + 1 < demoItems.length && item.id === demoItems[currentIdx + 1].id) {
-              return { ...item, status: 'uploading', progress: 8 };
-            }
-            return item;
-          })
-        );
-        currentIdx += 1;
-        currentPct = 8;
-
-        if (currentIdx >= demoItems.length) {
-          clearInterval(demoTimerRef.current);
-          demoTimerRef.current = null;
-          setUploading(false);
-          setSummaryMessage('Demo complete — all 3 sample files uploaded.');
-        }
-      } else {
-        const activeId = demoItems[currentIdx].id;
-        setQueue((prev) =>
-          prev.map((item) =>
-            item.id === activeId ? { ...item, status: 'uploading', progress: currentPct } : item
-          )
-        );
-      }
-    }, 180);
-  };
-
   // Real encrypted file upload to TrustShare FastAPI + AWS S3
   const handleUpload = async () => {
     if (submittingRef.current || uploading) return;
-    const realPending = queue.filter(
-      (q) => !q.isDemo && (q.status === 'pending' || q.status === 'error')
-    );
-    if (realPending.length === 0) {
-      startDemoUpload();
+    const pendingItems = queue.filter((q) => q.status === 'pending' || q.status === 'error');
+    if (pendingItems.length === 0) {
+      fileInputRef.current?.click();
       return;
     }
 
     submittingRef.current = true;
-    setIsDemoMode(false);
     setUploading(true);
     setError('');
     setSummaryMessage('');
@@ -233,7 +150,7 @@ export const UploadModal = ({
     let failureCount = 0;
 
     try {
-      for (const item of realPending) {
+      for (const item of pendingItems) {
         updateItem(item.id, { status: 'uploading', progress: 10, error: '' });
         const formData = new FormData();
         formData.append('file', item.file);
@@ -285,14 +202,8 @@ export const UploadModal = ({
   };
 
   const handleClose = () => {
-    if (demoTimerRef.current) {
-      clearInterval(demoTimerRef.current);
-      demoTimerRef.current = null;
-    }
-    if (submittingRef.current) return;
-    setUploading(false);
+    if (uploading || submittingRef.current) return;
     setQueue([]);
-    setIsDemoMode(false);
     setError('');
     setSummaryMessage('');
     onClose();
@@ -306,9 +217,9 @@ export const UploadModal = ({
   );
   const overallPct =
     totalBytes > 0 ? Math.min(100, Math.round((uploadedBytes / totalBytes) * 100)) : 0;
-  const realPendingCount = queue.filter((q) => !q.isDemo && q.status !== 'done').length;
+  const pendingCount = queue.filter((q) => q.status !== 'done').length;
 
-  // Map overallPct (0..100) to liquid wave Y position inside the cloud SVG (y=118 bottom -> y=28 top)
+  // Map overallPct (0..100) to liquid wave Y position inside the cloud SVG (y=114 bottom -> y=32 top)
   const waveY = 114 - (overallPct / 100) * 82;
 
   return (
@@ -319,19 +230,19 @@ export const UploadModal = ({
       hideHeader
       maxWidth="max-w-[420px]"
       cardClassName="bg-white border border-[#E2ECF9] shadow-[0_28px_70px_-16px_rgba(37,99,235,0.22),0_10px_28px_-12px_rgba(15,23,42,0.16)]"
-      bodyClassName="p-5 sm:p-6 max-h-[calc(100dvh-4rem)] overflow-y-auto bg-gradient-to-b from-[#F4F8FF]/60 via-white to-white"
+      bodyClassName="p-5 sm:p-6 max-h-[calc(100dvh-3rem)] overflow-y-auto bg-gradient-to-b from-[#F4F8FF]/60 via-white to-white"
     >
       <div className="space-y-4 font-['Inter',system-ui,sans-serif]">
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-[19px] font-bold tracking-tight text-[#0F172A] leading-tight">
-              {uploading ? 'Uploading files' : overallPct === 100 && totalFiles > 0 ? 'Upload complete' : 'Uploading files'}
+              {overallPct === 100 && totalFiles > 0 ? 'Upload complete' : 'Uploading files'}
             </h2>
             <p className="text-xs font-medium text-slate-500 mt-0.5">
               {totalFiles > 0
                 ? `${totalFiles} ${totalFiles === 1 ? 'file' : 'files'} · ${formatMB(totalBytes)}`
-                : 'Drag files or try the live demo'}
+                : 'Drag & drop or browse your device'}
             </p>
           </div>
 
@@ -371,7 +282,7 @@ export const UploadModal = ({
           </div>
         )}
 
-        {/* Animated Pale Blue → Lavender Dropzone */}
+        {/* Square-Proportioned Animated Pale Blue → Lavender Dropzone */}
         <div
           role="button"
           tabIndex={uploading ? -1 : 0}
@@ -387,7 +298,7 @@ export const UploadModal = ({
             }
           }}
           onClick={() => !uploading && fileInputRef.current?.click()}
-          className={`relative overflow-hidden rounded-3xl border-2 border-dashed px-4 pt-4 pb-5 text-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 ${
+          className={`relative overflow-hidden rounded-3xl border-2 border-dashed px-4 py-6 min-h-[248px] flex flex-col items-center justify-center text-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 ${
             isDragging
               ? 'border-[#2563EB] bg-gradient-to-br from-[#DBEAFE] via-[#E0E7FF] to-[#EDE9FE] scale-[1.015]'
               : 'border-[#93C5FD] bg-gradient-to-br from-[#EFF6FF] via-[#EEF2FF] to-[#F5F3FF] hover:border-[#60A5FA]'
@@ -403,7 +314,7 @@ export const UploadModal = ({
           />
 
           {/* Centerpiece 3D Glossy White Cloud with Liquid Blue Wave Fill */}
-          <div className="relative mx-auto w-[190px] h-[126px] flex items-center justify-center">
+          <div className="relative mx-auto w-[184px] h-[120px] flex items-center justify-center">
             <svg
               viewBox="0 0 200 132"
               className="w-full h-full drop-shadow-[0_14px_24px_rgba(37,99,235,0.20)]"
@@ -424,7 +335,6 @@ export const UploadModal = ({
                 </linearGradient>
               </defs>
 
-              {/* Soft outer cloud body */}
               <path
                 d="M54 114 H152 C172 114 186 100 186 82 C186 66 174 52 158 50 C154 27 134 10 109 10 C86 10 66 25 60 46 C40 46 24 62 24 81 C24 99 37 114 54 114 Z"
                 fill="url(#ts-cloud-body)"
@@ -432,7 +342,6 @@ export const UploadModal = ({
                 strokeWidth="2"
               />
 
-              {/* Animated translucent blue liquid wave rising inside cloud */}
               <g clipPath="url(#ts-upload-cloud-clip)">
                 <g
                   style={{
@@ -452,12 +361,9 @@ export const UploadModal = ({
                     fillOpacity="0.28"
                   />
                 </g>
-
-                {/* Glossy top highlight reflection */}
                 <ellipse cx="102" cy="27" rx="34" ry="9" fill="#FFFFFF" fillOpacity="0.72" />
               </g>
 
-              {/* Bold blue upward arrow in center */}
               <g className={uploading ? 'animate-upload-arrow' : ''}>
                 <path
                   d="M104 82 V50 M90 64 L104 49 L118 64"
@@ -472,8 +378,7 @@ export const UploadModal = ({
           </div>
 
           {/* Floating Tilted File Preview Cards below Cloud */}
-          <div className="relative h-14 flex items-end justify-center gap-3.5 mt-0.5 pointer-events-none">
-            {/* PNG Photo Card */}
+          <div className="relative h-14 flex items-end justify-center gap-3.5 mt-1 pointer-events-none">
             <div
               className={`w-12 h-11 rounded-xl bg-white border border-sky-100 shadow-md p-1.5 flex flex-col justify-between ${
                 uploading ? 'animate-file-absorb' : ''
@@ -484,7 +389,6 @@ export const UploadModal = ({
               <span className="text-[7.5px] font-extrabold text-sky-700 tracking-wide">PNG</span>
             </div>
 
-            {/* PDF Document Card with mini bar-chart icon */}
             <div
               className={`w-12 h-12 rounded-xl bg-white border border-rose-100 shadow-md p-1.5 flex flex-col justify-between ${
                 uploading ? 'animate-file-absorb' : ''
@@ -501,7 +405,6 @@ export const UploadModal = ({
               </span>
             </div>
 
-            {/* MP4 Video Card */}
             <div
               className={`w-12 h-11 rounded-xl bg-white border border-indigo-100 shadow-md p-1.5 flex flex-col justify-between ${
                 uploading ? 'animate-file-absorb' : ''
@@ -515,7 +418,7 @@ export const UploadModal = ({
             </div>
           </div>
 
-          <p className="mt-2 text-xs font-medium text-slate-600">
+          <p className="mt-3 text-xs font-medium text-slate-600">
             {isDragging ? (
               <span className="text-[#2563EB] font-semibold">Release to add files</span>
             ) : (
@@ -531,7 +434,7 @@ export const UploadModal = ({
 
         {/* File Queue List */}
         {queue.length > 0 && (
-          <div className="space-y-2 max-h-52 overflow-y-auto pr-0.5" aria-label="Queued files">
+          <div className="space-y-2 max-h-48 overflow-y-auto pr-0.5" aria-label="Queued files">
             {queue.map((item) => {
               const kind = getFileKind(item.name, item.type);
               const ThumbIcon = kind.icon;
@@ -553,7 +456,6 @@ export const UploadModal = ({
                           : 'border-slate-200/80'
                   }`}
                 >
-                  {/* Full-row pale blue progress fill sliding left-to-right */}
                   {isActive && (
                     <div
                       aria-hidden="true"
@@ -616,8 +518,8 @@ export const UploadModal = ({
           </div>
         )}
 
-        {/* Destination Folder (only when real folders exist & not demoing) */}
-        {!isDemoMode && folders && folders.length > 0 && (
+        {/* Destination Folder */}
+        {folders && folders.length > 0 && (
           <div className="pt-0.5">
             <label
               htmlFor="upload-destination-folder"
@@ -658,31 +560,30 @@ export const UploadModal = ({
           </div>
         </div>
 
-        {/* Action Footer */}
+        {/* Action Footer (No Demo Option) */}
         <div className="flex items-center gap-2.5 pt-1">
           <button
             type="button"
-            onClick={startDemoUpload}
+            onClick={handleClose}
             disabled={uploading}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-xs font-semibold text-[#1D4ED8] transition-colors disabled:opacity-50"
+            className="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors disabled:opacity-50"
           >
-            <Play className="w-3.5 h-3.5 fill-current" />
-            <span>Demo Upload</span>
+            Cancel
           </button>
 
           <button
             type="button"
             onClick={handleUpload}
             disabled={uploading}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-bold text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.55)] transition-all disabled:opacity-50"
+            className="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-bold text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.55)] transition-all disabled:opacity-50"
           >
             {uploading
               ? 'Uploading...'
-              : realPendingCount > 1
-                ? `Upload ${realPendingCount} Files`
-                : realPendingCount === 1
+              : pendingCount > 1
+                ? `Upload ${pendingCount} Files`
+                : pendingCount === 1
                   ? 'Upload File'
-                  : 'Select & Demo'}
+                  : 'Select Files'}
           </button>
         </div>
       </div>

@@ -1,6 +1,17 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
+const MAX_WIDTH_PX = {
+  'max-w-xs': '320px',
+  'max-w-sm': '384px',
+  'max-w-md': '448px',
+  'max-w-lg': '512px',
+  'max-w-xl': '576px',
+  'max-w-2xl': '672px',
+  'max-w-[420px]': '420px',
+  'max-w-[440px]': '440px',
+};
+
 export const Modal = ({
   isOpen,
   onClose,
@@ -79,14 +90,25 @@ export const Modal = ({
 
   if (!isOpen) return null;
 
+  const resolvedMax = MAX_WIDTH_PX[maxWidth] || '512px';
+
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: 'any' })}
-      className={`m-auto w-[calc(100vw-2rem)] ${maxWidth} rounded-3xl overflow-visible bg-transparent p-0 border-0 animate-modal-in`}
+      style={{
+        width: `min(${resolvedMax}, calc(100vw - 2rem))`,
+        maxWidth: resolvedMax,
+        margin: 'auto',
+      }}
+      className="rounded-3xl overflow-visible bg-transparent p-0 border-0 animate-modal-in"
     >
-      <div className={`rounded-3xl overflow-hidden text-left shadow-[0_32px_70px_-18px_rgba(25,26,35,0.45)] ${cardClassName || 'clay-card border border-[#191A23]/15 bg-white'}`}>
+      <div
+        className={`w-full rounded-3xl overflow-hidden text-left shadow-[0_32px_70px_-18px_rgba(25,26,35,0.45)] ${
+          cardClassName || 'clay-card border border-[#191A23]/15 bg-white'
+        }`}
+      >
         {!hideHeader && (
           <div className="flex items-center justify-between border-b border-[#191A23]/10 px-6 py-4 bg-[#F3F3F3]/60">
             <h1 id={titleId} className="font-serif text-lg font-semibold text-[#191A23] tracking-tight">
