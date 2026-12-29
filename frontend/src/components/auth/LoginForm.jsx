@@ -307,10 +307,10 @@ export const LoginForm = ({
 
         <Button
           type="submit"
-          variant="primary"
+          variant="lime"
           size="lg"
           isLoading={loading}
-          className="w-full clay-button !rounded-2xl mt-2 hover:-translate-y-0.5 transition-all duration-200"
+          className="w-full !rounded-2xl mt-2 hover:-translate-y-0.5 transition-all duration-200"
         >
           Sign in
         </Button>

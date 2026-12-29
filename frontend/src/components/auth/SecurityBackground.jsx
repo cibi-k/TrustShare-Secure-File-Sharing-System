@@ -1,59 +1,71 @@
 import React from 'react';
 
-const CLAY_ORBS = [
-  { top: '12%', left: '10%', size: 'w-14 h-14', delay: '0s' },
-  { top: '20%', left: '80%', size: 'w-20 h-20', delay: '1.8s' },
-  { top: '74%', left: '10%', size: 'w-16 h-16', delay: '3.2s' },
-  { top: '80%', left: '78%', size: 'w-12 h-12', delay: '2.4s' },
-];
-
 export const SecurityBackground = () => {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden bg-gradient-to-br from-[#DCF5E5] via-[#C5ECD6] to-[#ADDEC3]"
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+      style={{
+        background:
+          'radial-gradient(36rem 34rem at 15% 20%, #1E462D 0%, #122119 58%, #0E1511 100%)',
+      }}
     >
-      {/* Sculpted ambient light washes */}
+      {/* Oversized curved emerging sphere backdrop */}
       <div
-        className="hidden md:block absolute -top-28 -left-28 w-[26rem] h-[26rem] rounded-full blur-3xl opacity-85"
-        style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.92) 0%, transparent 72%)' }}
-      />
-      <div
-        className="hidden md:block absolute -bottom-32 -right-24 w-[30rem] h-[30rem] rounded-full blur-3xl opacity-60"
-        style={{ background: 'radial-gradient(circle, rgba(16,120,66,0.28) 0%, transparent 72%)' }}
+        className="hidden md:block absolute -top-28 -left-24 w-[135%] h-[120%] rounded-full"
+        style={{
+          background:
+            'radial-gradient(circle at 38% 36%, #245C36 0%, #163322 54%, #101A14 100%)',
+          boxShadow: 'inset -18px -18px 46px rgba(0,0,0,0.45)',
+        }}
       />
 
-      {/* Soft clay spheres with dual inner highlight/shadow on tablet & desktop */}
-      <div className="hidden md:block">
-        {CLAY_ORBS.map((orb, idx) => (
-          <span
-            key={idx}
-            style={{
-              top: orb.top,
-              left: orb.left,
-              animationDelay: orb.delay,
-              background: 'linear-gradient(145deg, rgba(255,255,255,0.72) 0%, rgba(190,238,208,0.45) 100%)',
-              boxShadow:
-                '10px 14px 26px -8px rgba(17, 74, 43, 0.16), inset 4px 4px 10px rgba(255,255,255,0.88), inset -4px -5px 10px rgba(21,128,61,0.12)',
-            }}
-            className={`animate-float-slow absolute ${orb.size} rounded-full backdrop-blur-[2px]`}
-          />
-        ))}
-      </div>
+      {/* Primary emerging 3D lime-jade sphere overlapping the edge */}
+      <div
+        className="hidden md:block absolute -bottom-12 right-4 lg:right-8 w-36 h-36 lg:w-44 lg:h-44 rounded-full animate-sphere-float"
+        style={{
+          background:
+            'radial-gradient(circle at 32% 28%, #D9FFA3 0%, #86E33D 38%, #15803D 78%, #0D331B 100%)',
+          boxShadow:
+            '0 28px 50px -12px rgba(0,0,0,0.58), inset 8px 10px 22px rgba(255,255,255,0.42), inset -8px -10px 24px rgba(10,36,20,0.55)',
+        }}
+      />
 
-      {/* Subtle architectural dot matrix */}
+      {/* Secondary emerging 3D obsidian-emerald sphere at bottom left */}
+      <div
+        className="hidden md:block absolute -bottom-16 -left-14 w-44 h-44 rounded-full animate-float-slow"
+        style={{
+          background:
+            'radial-gradient(circle at 30% 25%, #2D6A44 0%, #152E20 55%, #0A140F 100%)',
+          boxShadow:
+            '0 22px 44px -10px rgba(0,0,0,0.65), inset 6px 8px 18px rgba(185,255,102,0.18)',
+        }}
+      />
+
+      {/* Small floating lime bead */}
+      <div
+        className="hidden md:block absolute top-16 right-8 w-10 h-10 rounded-full animate-float-gentle"
+        style={{
+          background:
+            'radial-gradient(circle at 30% 30%, #EEFFCF 0%, #B9FF66 55%, #2E7D32 100%)',
+          boxShadow:
+            '0 14px 26px -8px rgba(0,0,0,0.45), inset 3px 3px 8px rgba(255,255,255,0.6)',
+        }}
+      />
+
+      {/* Subtle architectural dot grid overlay */}
       <svg
-        className="hidden md:block absolute inset-0 w-full h-full opacity-25"
+        className="hidden md:block absolute inset-0 w-full h-full opacity-20"
         viewBox="0 0 600 800"
         preserveAspectRatio="xMidYMid slice"
         fill="none"
       >
         <defs>
-          <pattern id="ts-clay-dots" width="36" height="36" patternUnits="userSpaceOnUse">
-            <circle cx="2" cy="2" r="1.15" fill="#14532D" fillOpacity="0.24" />
+          <pattern id="ts-emerging-dots" width="34" height="34" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="1.2" fill="#B9FF66" fillOpacity="0.45" />
           </pattern>
         </defs>
-        <rect width="600" height="800" fill="url(#ts-clay-dots)" />
+        <rect width="600" height="800" fill="url(#ts-emerging-dots)" />
       </svg>
     </div>
   );

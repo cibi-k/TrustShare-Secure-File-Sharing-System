@@ -66,7 +66,7 @@ export const StorageStatsWidget = ({
             ? 'Access files shared with your verified email via controlled invitations, expiration timers, and SHA-256 verification.'
             : isOrgMode
               ? `Managed company workspace (${user.organization.business_email}) with team folders, internal/external sharing, and org activity tracking.`
-              : 'Real-time summary of encrypted storage custody, active sharing links, and account activity.'
+              : 'Live diagrammatic summary of storage custody, active sharing links, and workspace posture.'
         }
         actions={
           canWrite && (
@@ -77,7 +77,7 @@ export const StorageStatsWidget = ({
                 </Button>
               )}
               {onOpenUpload && (
-                <Button variant="primary" size="md" icon={UploadCloud} onClick={onOpenUpload}>
+                <Button variant="lime" size="md" icon={UploadCloud} onClick={onOpenUpload}>
                   Upload File
                 </Button>
               )}
@@ -86,70 +86,75 @@ export const StorageStatsWidget = ({
         }
       />
 
-      {/* 4 Editorial Liquid Glass Overview Cards */}
+      {/* 4 Claymorphic Pastel KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* Storage Used (Smoked Green Glass Feature Card) */}
-        <div className="glass-smoked rounded-2xl p-5 text-white flex flex-col justify-between">
+        {/* Card 1: Electric Lime Clay — Storage Utilization */}
+        <div className="clay-lime-card glass-panel-interactive rounded-[26px] p-5 text-[#191A23] flex flex-col justify-between">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#DCFCE7]/80">
-              Storage Utilization
+            <span className="text-[11px] font-bold uppercase tracking-[0.11em] text-[#191A23]/80">
+              Storage Used
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#DCFCE7]/15 text-[#DCFCE7] border border-[#DCFCE7]/25 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-2xl bg-[#191A23] text-[#B9FF66] flex items-center justify-center shadow-sm">
               <HardDrive className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
-          <div className="font-serif text-3xl font-semibold tracking-tight text-white">
+          <div className="font-sans text-3xl font-extrabold tracking-tight text-[#191A23]">
             {formatBytes(used)}
           </div>
           <div className="mt-3">
-            <ProgressBar progress={percentage} />
-            <div className="flex justify-between text-[11px] text-[#DCFCE7]/75 mt-1.5 font-mono">
+            <div className="h-2.5 w-full rounded-full bg-[#191A23]/15 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#191A23] transition-all duration-700"
+                style={{ width: `${Math.min(100, Math.max(percentage, used > 0 ? 4 : 0))}%` }}
+              />
+            </div>
+            <div className="flex justify-between text-[11px] text-[#191A23]/80 mt-1.5 font-mono font-semibold">
               <span>{percentage}% used</span>
-              <span>{formatBytes(quota)} quota</span>
+              <span>{formatBytes(quota)}</span>
             </div>
           </div>
         </div>
 
-        {/* Total Files */}
-        <div className="glass-panel glass-panel-interactive rounded-2xl p-5 flex flex-col justify-between">
+        {/* Card 2: Obsidian Charcoal Clay — Vault Files */}
+        <div className="glass-smoked glass-panel-interactive rounded-[26px] p-5 text-white flex flex-col justify-between">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#344256]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.11em] text-[#B9FF66]">
               Vault Files
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#DCFCE7] text-[#166534] border border-[#15803D]/20 flex items-center justify-center">
-              <Files className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+            <div className="w-9 h-9 rounded-2xl bg-[#B9FF66] text-[#191A23] flex items-center justify-center shadow-sm">
+              <Files className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
-          <div className="font-serif text-3xl font-semibold tracking-tight text-[#101722]">
+          <div className="font-sans text-3xl font-extrabold tracking-tight text-white">
             {totalFiles}
           </div>
-          <p className="text-xs text-[#344256] mt-2">
+          <p className="text-xs text-white/75 mt-2">
             {encryptionEnabled
-              ? `${encryptedFiles} encrypted with AES-256-GCM`
+              ? `${encryptedFiles} protected objects verified`
               : 'Active workspace objects'}
           </p>
         </div>
 
-        {/* Active Share Links */}
-        <div className="glass-panel glass-panel-interactive rounded-2xl p-5 flex flex-col justify-between">
+        {/* Card 3: Soft Mint Clay — Active Share Links */}
+        <div className="clay-mint-card glass-panel-interactive rounded-[26px] p-5 text-[#14532D] flex flex-col justify-between">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#344256]">
-              Active Share Links
+            <span className="text-[11px] font-bold uppercase tracking-[0.11em] text-[#166534]">
+              Active Shares
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#DCFCE7] text-[#166534] border border-[#15803D]/20 flex items-center justify-center">
-              <Share2 className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+            <div className="w-9 h-9 rounded-2xl bg-[#166534] text-white flex items-center justify-center shadow-sm">
+              <Share2 className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
-          <div className="font-serif text-3xl font-semibold tracking-tight text-[#101722]">
+          <div className="font-sans text-3xl font-extrabold tracking-tight text-[#14532D]">
             {activeShareLinks}
           </div>
-          <div className="flex items-center justify-between text-xs text-[#344256] mt-2">
+          <div className="flex items-center justify-between text-xs text-[#166534] mt-2">
             <span>{sharedWithMe} shared with you</span>
             {onNavigate && (
               <button
                 type="button"
                 onClick={() => onNavigate('shared-with-me')}
-                className="text-[#15803D] font-semibold hover:underline"
+                className="px-2 py-0.5 rounded-full bg-white/80 text-[#166534] font-bold hover:bg-white transition-colors"
               >
                 Review
               </button>
@@ -157,35 +162,35 @@ export const StorageStatsWidget = ({
           </div>
         </div>
 
-        {/* Security & Notifications Summary */}
-        <div className="glass-panel glass-panel-interactive rounded-2xl p-5 flex flex-col justify-between">
+        {/* Card 4: Soft Slate Clay — Alerts & Role Posture */}
+        <div className="clay-slate-card glass-panel-interactive rounded-[26px] p-5 text-[#191A23] flex flex-col justify-between">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#344256]">
-              Alerts &amp; Role Posture
+            <span className="text-[11px] font-bold uppercase tracking-[0.11em] text-[#334155]">
+              Role Posture
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#DCFCE7] text-[#166534] border border-[#15803D]/20 flex items-center justify-center">
-              <ShieldCheck className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+            <div className="w-9 h-9 rounded-2xl bg-[#191A23] text-white flex items-center justify-center shadow-sm">
+              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="font-serif text-xl sm:text-2xl font-semibold text-[#101722] truncate">
+            <span className="font-sans text-2xl font-extrabold text-[#191A23] truncate">
               {isExternal ? 'External' : isOrgMode ? 'Organization' : isAdmin ? 'Admin' : 'Individual'}
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#166534]">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-white text-[#191A23] border border-[#191A23]/10">
               <Bell className="w-3 h-3" aria-hidden="true" />
-              {unreadNotifications} unread
+              {unreadNotifications}
             </span>
           </div>
-          <div className="flex items-center justify-between text-xs text-[#15803D] font-medium mt-2">
-            <span>{isExternal ? 'Invitation-scoped access' : 'RBAC & SHA-256 verified'}</span>
+          <div className="flex items-center justify-between text-xs text-[#334155] font-medium mt-2">
+            <span>{isExternal ? 'Invitation-scoped' : 'RBAC & SHA-256 live'}</span>
             {onNavigate && (
               <button
                 type="button"
                 onClick={() => onNavigate(isAdmin ? 'security-monitoring' : isOrgMode ? 'org-members' : 'activities')}
-                className="inline-flex items-center gap-1 hover:underline"
+                className="inline-flex items-center gap-1 text-[#166534] font-bold hover:underline"
               >
                 <Activity className="w-3 h-3" aria-hidden="true" />
-                {isAdmin ? 'Security' : isOrgMode ? 'Members' : 'Activity'}
+                {isAdmin ? 'Security' : isOrgMode ? 'Teams' : 'Activity'}
               </button>
             )}
           </div>

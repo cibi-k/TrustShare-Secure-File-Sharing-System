@@ -1,25 +1,31 @@
 import React from 'react';
 import { SecurityBackground } from './SecurityBackground';
-import { LoginIllustration } from './LoginIllustration';
 
 export const BrandPanel = () => {
   return (
     <aside
       aria-label="TrustShare workspace branding"
-      className="relative w-full md:w-[39%] lg:w-[48%] md:min-h-screen flex flex-col justify-between px-5 py-4 sm:px-6 sm:py-6 lg:px-12 lg:py-10 text-[#0F2419] overflow-hidden select-none border-b md:border-b-0 md:border-r border-white/60"
+      className="relative w-full md:w-[46%] lg:w-[48%] flex flex-col justify-between px-6 py-5 sm:px-8 sm:py-8 lg:px-11 lg:py-11 text-white overflow-hidden select-none"
     >
       <SecurityBackground />
 
-      {/* Top Clay Brand Badge & Wordmark */}
+      {/* Top Brand Mark */}
       <div className="relative z-10 flex items-center justify-between md:justify-start gap-3 animate-fade-in">
         <div className="flex items-center gap-3">
-          <div className="clay-button w-10 h-10 lg:w-11 lg:h-11 rounded-2xl text-white flex items-center justify-center">
+          <div
+            className="w-10 h-10 lg:w-11 lg:h-11 rounded-2xl flex items-center justify-center shrink-0"
+            style={{
+              background: 'linear-gradient(145deg, #CEFF8E 0%, #B9FF66 65%, #9AE640 100%)',
+              boxShadow:
+                '0 10px 22px -6px rgba(185,255,102,0.45), inset 0 2px 4px rgba(255,255,255,0.75)',
+            }}
+          >
             <svg
-              className="w-5 h-5 text-[#DCFCE7]"
+              className="w-5 h-5 text-[#191A23]"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
@@ -30,33 +36,48 @@ export const BrandPanel = () => {
             </svg>
           </div>
           <div>
-            <span className="font-sans text-lg sm:text-xl lg:text-2xl font-bold tracking-tight text-[#114E2A] block leading-none">
+            <span className="font-sans text-lg sm:text-xl lg:text-2xl font-bold tracking-tight text-white block leading-none">
               TrustShare
             </span>
-            <span className="md:hidden text-[11px] font-medium text-[#15803D] block mt-0.5">
+            <span className="md:hidden text-[11px] font-medium text-[#B9FF66] block mt-0.5">
               Secure. Share. Collaborate.
             </span>
           </div>
         </div>
       </div>
 
-      {/* Center Clay Illustration & Tagline (Tablet & Desktop) */}
-      <div className="relative z-10 hidden md:flex flex-col items-center text-center my-auto py-4 animate-shield-enter">
-        <LoginIllustration className="max-w-[230px] lg:max-w-[390px] mb-4 lg:mb-7" />
+      {/* Emerging Headline Block (Tablet & Desktop) */}
+      <div className="relative z-10 hidden md:flex flex-col justify-center my-auto py-8 animate-shield-enter">
+        <span className="inline-flex w-fit items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-[#B9FF66]/30 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B9FF66] mb-5 backdrop-blur-sm">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#B9FF66] animate-pulse" />
+          Welcome
+        </span>
 
-        <h2 className="font-sans text-xl lg:text-[32px] font-bold tracking-tight text-[#0F3D22] leading-tight">
-          Secure. Share. Collaborate.
+        <h2 className="font-sans text-3xl lg:text-[42px] font-extrabold tracking-tight text-white leading-[1.08]">
+          Secure. Share.{' '}
+          <span className="text-[#B9FF66]">Collaborate.</span>
         </h2>
-        <p className="mt-2.5 text-sm lg:text-[15px] text-[#285038] max-w-sm leading-relaxed">
+        <p className="mt-4 text-sm lg:text-[15px] text-white/80 max-w-xs leading-relaxed">
           Your trusted workspace for secure file sharing and collaboration.
         </p>
+
+        {/* Minimal visual feature pills (no encryption algorithm labels) */}
+        <div className="mt-7 flex flex-wrap gap-2">
+          {['Role-Based Access', 'Team Workspaces', 'Live Activity'].map((label) => (
+            <span
+              key={label}
+              className="px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-medium text-white/90 backdrop-blur-sm"
+            >
+              {label}
+            </span>
+          ))}
+        </div>
       </div>
 
-      {/* Clay Pill Footer Tag */}
-      <div className="relative z-10 hidden md:flex items-center justify-center">
-        <span className="clay-soft-card px-4 py-1.5 rounded-full text-xs font-semibold text-[#166534] tracking-wide">
-          Trusted File Collaboration Platform
-        </span>
+      {/* Footer Tag */}
+      <div className="relative z-10 hidden md:flex items-center justify-between text-[11px] font-medium text-white/60 tracking-wide">
+        <span>TRUSTED FILE PLATFORM</span>
+        <span className="text-[#B9FF66]/85">ENTERPRISE READY</span>
       </div>
     </aside>
   );
