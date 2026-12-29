@@ -218,10 +218,10 @@ export const ActivityMonitoringView = ({ currentUser }) => {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="relative lg:col-span-2">
+      {/* Uncongested Two-Row Filters (Zero Overflow) */}
+      <div className="glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div className="relative md:col-span-6">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -231,7 +231,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
                 setPage(1);
               }}
               placeholder="Search user, file, description, IP..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#191A23]"
+              className="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#191A23]"
             />
           </div>
 
@@ -242,7 +242,7 @@ export const ActivityMonitoringView = ({ currentUser }) => {
               setPage(1);
             }}
             aria-label="Filter by activity type"
-            className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
+            className="md:col-span-3 text-xs border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
           >
             {ACTIVITY_TYPE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -258,15 +258,17 @@ export const ActivityMonitoringView = ({ currentUser }) => {
               setPage(1);
             }}
             aria-label="Filter by status"
-            className="text-xs border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
+            className="md:col-span-3 text-xs border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-700 focus:outline-none focus:border-[#191A23]"
           >
             <option value="">All Statuses</option>
             <option value="SUCCESS">SUCCESS</option>
             <option value="FAILURE">FAILURE</option>
             <option value="DENIED">DENIED</option>
           </select>
+        </div>
 
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-2.5">
             <input
               type="date"
               value={dateFrom}
@@ -275,8 +277,9 @@ export const ActivityMonitoringView = ({ currentUser }) => {
                 setPage(1);
               }}
               aria-label="Start date"
-              className="w-full text-xs border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:border-[#191A23]"
+              className="text-xs border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-[#191A23]"
             />
+            <span className="text-xs text-slate-400">to</span>
             <input
               type="date"
               value={dateTo}
@@ -285,23 +288,23 @@ export const ActivityMonitoringView = ({ currentUser }) => {
                 setPage(1);
               }}
               aria-label="End date"
-              className="w-full text-xs border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:border-[#191A23]"
+              className="text-xs border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-[#191A23]"
             />
           </div>
-        </div>
 
-        {(search || activityType || statusFilter || dateFrom || dateTo) && (
-          <div className="flex items-center justify-between pt-1 text-xs text-slate-500">
-            <span>Showing {data.total} matching records</span>
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="inline-flex items-center gap-1 text-[#191A23] hover:text-[#191A23] font-medium"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Reset Filters
-            </button>
-          </div>
-        )}
+          {(search || activityType || statusFilter || dateFrom || dateTo) && (
+            <div className="flex items-center gap-3 text-xs text-slate-500">
+              <span>{data.total} matching</span>
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#F3F3F3] hover:bg-[#B9FF66] text-[#191A23] font-semibold transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> Reset Filters
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Error State */}
@@ -313,18 +316,18 @@ export const ActivityMonitoringView = ({ currentUser }) => {
       )}
 
       {/* Activity Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+      <div className="glass-panel rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50/80 border-b border-slate-100 text-slate-500 font-medium">
+          <table className="w-full min-w-[820px] text-left text-xs">
+            <thead className="bg-[#F3F3F3] border-b border-[#191A23]/12 text-[#191A23] font-bold">
               <tr>
-                <th className="py-3 pl-5 pr-3">Activity</th>
-                {scope === 'all' && isAdmin && <th className="py-3 px-3">User</th>}
-                <th className="py-3 px-3">Description</th>
-                <th className="py-3 px-3">Resource</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-3 hidden lg:table-cell">IP Address</th>
-                <th className="py-3 pr-5 pl-3 text-right">Timestamp</th>
+                <th className="py-3.5 pl-5 pr-3">Activity</th>
+                {scope === 'all' && isAdmin && <th className="py-3.5 px-3">User</th>}
+                <th className="py-3.5 px-3">Description</th>
+                <th className="py-3.5 px-3">Resource</th>
+                <th className="py-3.5 px-3">Status</th>
+                <th className="py-3.5 px-3 hidden xl:table-cell">IP Address</th>
+                <th className="py-3.5 pr-5 pl-3 text-right">Timestamp</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -342,22 +345,22 @@ export const ActivityMonitoringView = ({ currentUser }) => {
                 </tr>
               ) : (
                 data.items.map((item) => (
-                  <tr key={item.id} className="hover:bg-[#F3F3F3]/40 transition-colors">
-                    <td className="py-3 pl-5 pr-3 whitespace-nowrap">
+                  <tr key={item.id} className="hover:bg-[#F3F3F3]/60 transition-colors">
+                    <td className="py-3.5 pl-5 pr-3 whitespace-nowrap">
                       <Badge variant={getActionVariant(item.action)}>{item.action}</Badge>
                     </td>
                     {scope === 'all' && isAdmin && (
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="font-medium text-slate-800">{item.user_email}</div>
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <div className="font-semibold text-[#191A23]">{item.user_email}</div>
                       </td>
                     )}
-                    <td className="py-3 px-3 text-slate-600 max-w-xs truncate" title={item.details || ''}>
+                    <td className="py-3.5 px-3 text-slate-600 max-w-[240px] truncate" title={item.details || ''}>
                       {item.details || item.action}
                     </td>
-                    <td className="py-3 px-3 text-slate-500 max-w-[160px] truncate" title={item.resource || ''}>
+                    <td className="py-3.5 px-3 text-slate-500 max-w-[160px] truncate" title={item.resource || ''}>
                       {item.resource || '—'}
                     </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
+                    <td className="py-3.5 px-3 whitespace-nowrap">
                       <Badge variant={getStatusVariant(item.status)}>{item.status || 'SUCCESS'}</Badge>
                     </td>
                     <td className="py-3 px-3 text-slate-400 font-mono hidden lg:table-cell whitespace-nowrap">

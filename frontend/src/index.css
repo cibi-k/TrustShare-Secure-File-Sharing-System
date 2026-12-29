@@ -576,3 +576,132 @@ dialog::backdrop {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(21, 128, 61, 0.45);
 }
+
+/* ============================================================
+   TRUSTSHARE DARK THEME (OBSIDIAN #12131A + ELECTRIC LIME #B9FF66)
+   ============================================================ */
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: #12131a;
+  color: #f3f3f3;
+}
+
+html.dark .editorial-backdrop {
+  background-color: #12131a;
+}
+
+html.dark .glass-panel {
+  background: #1b1d27;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.42);
+}
+
+html.dark .glass-panel-interactive:hover {
+  border-color: #b9ff66;
+  box-shadow: 0 6px 0 rgba(185, 255, 102, 0.25);
+}
+
+html.dark .glass-header {
+  background: rgba(20, 22, 30, 0.94);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+html.dark .glass-smoked {
+  background: #0f1016;
+  border-color: rgba(185, 255, 102, 0.32);
+}
+
+html.dark .clay-mint-card {
+  background: #1b1d27;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f3f3f3;
+}
+
+html.dark .clay-slate-card {
+  background: #222532;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f3f3f3;
+}
+
+/* Remap common light utility classes cleanly inside dark mode */
+html.dark aside,
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80 {
+  background-color: #1b1d27 !important;
+}
+
+html.dark .bg-\[\#F3F3F3\],
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/40,
+html.dark .bg-slate-100 {
+  background-color: #232634 !important;
+}
+
+html.dark .text-\[\#191A23\],
+html.dark .text-\[\#101722\],
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-slate-700 {
+  color: #f3f3f3 !important;
+}
+
+html.dark .text-\[\#344256\],
+html.dark .text-\[\#475569\],
+html.dark .text-slate-600,
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #9ca3af !important;
+}
+
+/* Keep dark ink strictly readable on bright Electric Lime pills/buttons */
+html.dark .bg-\[\#B9FF66\],
+html.dark .bg-\[\#B9FF66\] *,
+html.dark .clay-lime-card,
+html.dark .clay-lime-card *,
+html.dark .liquid-pill-indicator,
+html.dark .liquid-pill-indicator * {
+  color: #191a23 !important;
+}
+
+html.dark .clay-lime-card .bg-\[\#191A23\],
+html.dark .clay-lime-card .bg-\[\#191A23\] * {
+  color: #b9ff66 !important;
+}
+
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-100,
+html.dark .border-\[\#E5E7EB\],
+html.dark .border-\[\#191A23\]\/12,
+html.dark .border-\[\#191A23\]\/10,
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #232634 !important;
+  color: #f3f3f3 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+html.dark input::placeholder {
+  color: #9ca3af !important;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #12131a;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(185, 255, 102, 0.32);
+}
