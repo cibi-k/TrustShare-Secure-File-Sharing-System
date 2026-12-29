@@ -192,17 +192,27 @@ export const GoogleSignInButton = ({
         },
       });
 
-      buttonContainerRef.current.innerHTML = '';
-      const containerWidth = Math.min(Math.max(buttonContainerRef.current.offsetWidth || 340, 220), 400);
-      googleObj.accounts.id.renderButton(buttonContainerRef.current, {
-        type: 'standard',
-        theme: 'outline',
-        size: 'large',
-        text: mode === 'link' ? 'continue_with' : mode === 'signup' ? 'signup_with' : 'signin_with',
-        shape: 'rectangular',
-        logo_alignment: 'left',
-        width: containerWidth,
-      });
+      const renderSizedButton = () => {
+        if (!window.google?.accounts?.id || !buttonContainerRef.current) return;
+        const measured = Math.floor(
+          buttonContainerRef.current.getBoundingClientRect().width ||
+            buttonContainerRef.current.offsetWidth ||
+            300
+        );
+        const containerWidth = Math.min(Math.max(measured, 200), 390);
+        buttonContainerRef.current.innerHTML = '';
+        window.google.accounts.id.renderButton(buttonContainerRef.current, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          text: mode === 'link' ? 'continue_with' : mode === 'signup' ? 'signup_with' : 'signin_with',
+          shape: 'pill',
+          logo_alignment: 'left',
+          width: containerWidth,
+        });
+      };
+
+      renderSizedButton();
       setSdkReady(true);
     } catch (err) {
       setUnavailableReason(extractGoogleAuthErrorMessage(err));
@@ -216,6 +226,30 @@ export const GoogleSignInButton = ({
     initializeGoogleButton();
   }, [initializeGoogleButton]);
 
+  useEffect(() => {
+    if (!sdkReady || !buttonContainerRef.current || typeof ResizeObserver === 'undefined') return undefined;
+    let lastWidth = Math.floor(buttonContainerRef.current.getBoundingClientRect().width || 0);
+    const observer = new ResizeObserver((entries) => {
+      const nextWidth = Math.floor(entries[0]?.contentRect?.width || 0);
+      if (!nextWidth || Math.abs(nextWidth - lastWidth) < 6) return;
+      lastWidth = nextWidth;
+      if (!window.google?.accounts?.id || !buttonContainerRef.current) return;
+      const clamped = Math.min(Math.max(nextWidth, 200), 390);
+      buttonContainerRef.current.innerHTML = '';
+      window.google.accounts.id.renderButton(buttonContainerRef.current, {
+        type: 'standard',
+        theme: 'outline',
+        size: 'large',
+        text: mode === 'link' ? 'continue_with' : mode === 'signup' ? 'signup_with' : 'signin_with',
+        shape: 'pill',
+        logo_alignment: 'left',
+        width: clamped,
+      });
+    });
+    observer.observe(buttonContainerRef.current);
+    return () => observer.disconnect();
+  }, [sdkReady, mode]);
+
   if (!frontendClientId || unavailableReason) {
     return (
       <div className="w-full rounded-xl border border-[#166534]/15 bg-[#F8FAF8] px-3.5 py-2.5 text-xs text-[#344256] flex items-center gap-2.5">
@@ -228,10 +262,10 @@ export const GoogleSignInButton = ({
   }
 
   return (
-    <div className="relative w-full">
+    <div className="relative w-full max-w-full overflow-hidden">
       <div
         ref={buttonContainerRef}
-        className={`w-full flex justify-center min-h-[42px] transition-opacity ${
+        className={`w-full max-w-full overflow-hidden flex justify-center min-h-[42px] transition-opacity ${
           disabled || submitting ? 'opacity-50 pointer-events-none' : 'opacity-100'
         }`}
         aria-label={mode === 'link' ? 'Link Google Account' : 'Sign in with Google'}

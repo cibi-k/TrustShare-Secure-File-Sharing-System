@@ -6,14 +6,14 @@ export const BrandPanel = () => {
   return (
     <aside
       aria-label="TrustShare workspace branding"
-      className="relative w-full md:w-[44%] lg:w-[48%] md:min-h-screen flex flex-col justify-between px-5 py-4 sm:px-8 sm:py-6 lg:px-12 lg:py-10 text-[#101722] overflow-hidden select-none border-b md:border-b-0 md:border-r border-[#166534]/10"
+      className="relative w-full md:w-[39%] lg:w-[48%] md:min-h-screen flex flex-col justify-between px-5 py-4 sm:px-6 sm:py-6 lg:px-12 lg:py-10 text-[#0F2419] overflow-hidden select-none border-b md:border-b-0 md:border-r border-white/60"
     >
       <SecurityBackground />
 
-      {/* Top Brand Logo & Wordmark */}
+      {/* Top Clay Brand Badge & Wordmark */}
       <div className="relative z-10 flex items-center justify-between md:justify-start gap-3 animate-fade-in">
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-[#166534] text-white flex items-center justify-center shadow-[0_8px_18px_-6px_rgba(22,101,52,0.45)]">
+        <div className="flex items-center gap-3">
+          <div className="clay-button w-10 h-10 lg:w-11 lg:h-11 rounded-2xl text-white flex items-center justify-center">
             <svg
               className="w-5 h-5 text-[#DCFCE7]"
               viewBox="0 0 24 24"
@@ -30,7 +30,7 @@ export const BrandPanel = () => {
             </svg>
           </div>
           <div>
-            <span className="font-sans text-lg sm:text-xl lg:text-2xl font-bold tracking-tight text-[#166534] block leading-none">
+            <span className="font-sans text-lg sm:text-xl lg:text-2xl font-bold tracking-tight text-[#114E2A] block leading-none">
               TrustShare
             </span>
             <span className="md:hidden text-[11px] font-medium text-[#15803D] block mt-0.5">
@@ -40,21 +40,23 @@ export const BrandPanel = () => {
         </div>
       </div>
 
-      {/* Center Illustration & Tagline (Tablet & Desktop) */}
+      {/* Center Clay Illustration & Tagline (Tablet & Desktop) */}
       <div className="relative z-10 hidden md:flex flex-col items-center text-center my-auto py-4 animate-shield-enter">
-        <LoginIllustration className="max-w-[260px] lg:max-w-[380px] mb-5 lg:mb-7" />
+        <LoginIllustration className="max-w-[230px] lg:max-w-[390px] mb-4 lg:mb-7" />
 
-        <h2 className="font-sans text-2xl lg:text-[32px] font-bold tracking-tight text-[#166534] leading-tight">
+        <h2 className="font-sans text-xl lg:text-[32px] font-bold tracking-tight text-[#0F3D22] leading-tight">
           Secure. Share. Collaborate.
         </h2>
-        <p className="mt-2.5 text-sm lg:text-[15px] text-[#344256] max-w-sm leading-relaxed">
+        <p className="mt-2.5 text-sm lg:text-[15px] text-[#285038] max-w-sm leading-relaxed">
           Your trusted workspace for secure file sharing and collaboration.
         </p>
       </div>
 
-      {/* Minimal Footer Spacing Balance on Desktop/Tablet */}
-      <div className="relative z-10 hidden md:flex items-center justify-center text-xs font-medium text-[#166534]/75 tracking-wide">
-        <span>Trusted File Collaboration Platform</span>
+      {/* Clay Pill Footer Tag */}
+      <div className="relative z-10 hidden md:flex items-center justify-center">
+        <span className="clay-soft-card px-4 py-1.5 rounded-full text-xs font-semibold text-[#166534] tracking-wide">
+          Trusted File Collaboration Platform
+        </span>
       </div>
     </aside>
   );
