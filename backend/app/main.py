@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from app.core.config import settings
 from app.core.database import engine, Base, SessionLocal, ensure_milestone2_schema
 from app.core.security import get_password_hash, validate_production_security
@@ -62,6 +63,9 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc"
 )
+
+# Compress JSON API responses >= 500 bytes for faster network transfers
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 # HTTP Security Headers Middleware
 @app.middleware("http")

@@ -8,16 +8,25 @@ _database_url = settings.DATABASE_URL
 if _database_url.startswith("postgres://"):
     _database_url = "postgresql://" + _database_url[len("postgres://"):]
 
-# Configure connection arguments based on database engine
-connect_args = {}
-if _database_url.startswith("sqlite"):
-    connect_args = {"check_same_thread": False}
+# Configure connection arguments and pooling based on database engine
+_is_sqlite = _database_url.startswith("sqlite")
+connect_args = {"check_same_thread": False} if _is_sqlite else {}
+_pool_kwargs = (
+    {}
+    if _is_sqlite
+    else {
+        "pool_size": 5,
+        "max_overflow": 10,
+        "pool_recycle": 300,
+    }
+)
 
 engine = create_engine(
     _database_url,
     connect_args=connect_args,
-    pool_pre_ping=not _database_url.startswith("sqlite"),
-    echo=False
+    pool_pre_ping=not _is_sqlite,
+    echo=False,
+    **_pool_kwargs,
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
