@@ -101,8 +101,8 @@ def run_four_role_suite():
         )
         assert_true(r_admin_reg.status_code == 403, f"Admin signup must be 403, got {r_admin_reg.status_code}")
 
-        # Admin rejected on non-admin portals
-        for wrong_portal in ("individual", "organization", "external"):
+        # Admin rejected on non-admin portals (including unified 'user' role card)
+        for wrong_portal in ("user", "individual", "organization", "external"):
             r_adm_wrong = client.post(
                 "/api/v1/auth/login",
                 json={"email": "admin@trustshare.io", "password": "AdminPassword123!", "login_portal": wrong_portal},
@@ -114,6 +114,18 @@ def run_four_role_suite():
             json={"email": "admin@trustshare.io", "password": "AdminPassword123!", "login_portal": "admin"},
         )
         assert_true(r_adm.status_code == 200 and r_adm.json()["user"]["account_type"] == "admin", "Admin portal login failed")
+
+        # User card login accepts non-admin Individual user cleanly
+        r_ind_user_card = client.post(
+            "/api/v1/auth/login",
+            json={"email": "intern@trustshare.io", "password": "UserPassword123!", "login_portal": "user"},
+        )
+        assert_true(r_ind_user_card.status_code == 200 and r_ind_user_card.json()["user"]["role"] == "User", "User card login failed")
+        r_ind_wrong_admin = client.post(
+            "/api/v1/auth/login",
+            json={"email": "intern@trustshare.io", "password": "UserPassword123!", "login_portal": "admin"},
+        )
+        assert_true(r_ind_wrong_admin.status_code == 403, "Normal user selecting Administrator card must get 403")
 
         # Unified login form sends no login_portal; Admin must authenticate cleanly & access Admin RBAC routes
         r_adm_unified = client.post(

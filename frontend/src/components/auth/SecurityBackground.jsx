@@ -47,8 +47,16 @@ export const SecurityBackground = () => {
           <line x1="512" y1="196" x2="300" y2="395" />
           <line x1="92" y1="538" x2="298" y2="410" />
           <line x1="490" y1="628" x2="302" y2="412" />
-          <line x1="78" y1="148" x2="512" y2="196" strokeDasharray="4 6" />
-          <line x1="92" y1="538" x2="490" y2="628" strokeDasharray="4 6" />
+          <line x1="78" y1="148" x2="512" y2="196" className="animate-network-flow" />
+          <line x1="92" y1="538" x2="490" y2="628" className="animate-network-flow" />
+        </g>
+
+        {/* Animated encrypted signal pulses along core node links */}
+        <g stroke="#4ADE80" strokeOpacity="0.42" strokeWidth="1.25">
+          <line x1="78" y1="148" x2="298" y2="310" className="animate-network-flow" />
+          <line x1="512" y1="196" x2="300" y2="395" className="animate-network-flow" />
+          <line x1="92" y1="538" x2="298" y2="410" className="animate-network-flow" />
+          <line x1="490" y1="628" x2="302" y2="412" className="animate-network-flow" />
         </g>
 
         {/* Geometric rings & node anchors */}
