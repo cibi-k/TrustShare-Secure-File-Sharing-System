@@ -11,6 +11,8 @@ import {
   Check,
   CheckCheck,
   Settings,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import api from '../../services/api';
 import { Button } from '../ui/Button';
@@ -34,8 +36,22 @@ export const Navbar = ({
   const [bellOpen, setBellOpen] = useState(false);
   const [recentNotifs, setRecentNotifs] = useState([]);
   const [loadingBell, setLoadingBell] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.localStorage.getItem('trustshare_theme') === 'dark';
+  });
   const menuRef = useRef(null);
   const bellRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      window.localStorage.setItem('trustshare_theme', darkMode ? 'dark' : 'light');
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  }, [darkMode]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -185,6 +201,21 @@ export const Navbar = ({
         )}
 
         <div className="h-5 w-px bg-[#191A23]/15 mx-0.5 hidden sm:block" aria-hidden="true" />
+
+        {/* Light / Dark Theme Toggle */}
+        <button
+          type="button"
+          onClick={() => setDarkMode((prev) => !prev)}
+          aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={darkMode ? 'Light mode' : 'Dark mode'}
+          className="p-2 rounded-xl border border-[#191A23]/15 bg-white hover:bg-[#B9FF66] text-[#191A23] transition-colors"
+        >
+          {darkMode ? (
+            <Sun className="w-4 h-4" aria-hidden="true" />
+          ) : (
+            <Moon className="w-4 h-4" aria-hidden="true" />
+          )}
+        </button>
 
         {/* Notification Bell Center */}
         <div className="relative" ref={bellRef}>

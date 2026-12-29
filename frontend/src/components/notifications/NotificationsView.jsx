@@ -232,12 +232,12 @@ export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast })
         </div>
       )}
 
-      {/* Notification List */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+      {/* Uncongested Claymorphic Notification Cards */}
+      <div className="space-y-3">
         {loading && data.items.length === 0 ? (
-          <div className="p-10 text-center text-xs text-slate-400">Loading notifications...</div>
+          <div className="glass-panel rounded-2xl p-10 text-center text-xs text-slate-400">Loading notifications...</div>
         ) : data.items.length === 0 ? (
-          <div className="p-10 text-center space-y-2">
+          <div className="glass-panel rounded-2xl p-10 text-center space-y-2">
             <Bell className="w-7 h-7 text-slate-300 mx-auto" />
             <p className="text-sm font-medium text-slate-600">No notifications found</p>
             <p className="text-xs text-slate-400">
@@ -245,68 +245,71 @@ export const NotificationsView = ({ currentUser, onUnreadCountChange, onToast })
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
-            {data.items.map((n) => (
-              <div
-                key={n.id}
-                className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                  !n.is_read ? 'bg-[#F3F3F3]/60' : 'hover:bg-slate-50/70'
-                }`}
-              >
-                <div className="flex items-start gap-3 min-w-0">
-                  <div
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                      n.severity === 'CRITICAL' || n.severity === 'HIGH'
-                        ? 'bg-rose-50 text-rose-600'
-                        : 'bg-[#B9FF66] text-[#191A23]'
-                    }`}
-                  >
-                    {n.severity === 'CRITICAL' || n.severity === 'HIGH' ? (
-                      <ShieldAlert className="w-4 h-4" />
-                    ) : (
-                      <Bell className="w-4 h-4" />
-                    )}
-                  </div>
-
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {!n.is_read && (
-                        <span className="w-2 h-2 rounded-full bg-[#191A23] inline-block" title="Unread" />
+          <div className="space-y-3">
+            {data.items.map((n) => {
+              const isHigh = n.severity === 'CRITICAL' || n.severity === 'HIGH';
+              return (
+                <div
+                  key={n.id}
+                  className={`glass-panel rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all duration-150 ${
+                    !n.is_read ? 'border-l-4 border-l-[#B9FF66]' : 'opacity-90'
+                  }`}
+                >
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <div
+                      className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 mt-0.5 border ${
+                        isHigh
+                          ? 'bg-rose-50 text-rose-600 border-rose-200'
+                          : 'bg-[#B9FF66] text-[#191A23] border-[#191A23]/20'
+                      }`}
+                    >
+                      {isHigh ? (
+                        <ShieldAlert className="w-5 h-5" />
+                      ) : (
+                        <Bell className="w-4 h-4" />
                       )}
-                      <span className="text-xs font-semibold text-slate-900">{n.title}</span>
-                      <Badge variant={getSeverityBadge(n.severity)}>{n.notification_type}</Badge>
                     </div>
-                    <p className="text-xs text-slate-600">{n.description}</p>
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
-                      <span>{n.created_at ? new Date(n.created_at).toLocaleString() : 'Recent'}</span>
-                      {n.resource && <span className="truncate max-w-xs">Resource: {n.resource}</span>}
-                    </div>
-                  </div>
-                </div>
 
-                {viewMode === 'mine' && (
-                  <div className="shrink-0">
-                    {n.is_read ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 px-2.5 py-1 rounded-lg bg-slate-50">
-                        <Check className="w-3 h-3" /> Read
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleMarkRead(n)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#191A23] hover:bg-[#B9FF66] px-3 py-1.5 rounded-lg border border-[#BBF7D0] transition-colors"
-                      >
-                        <Check className="w-3.5 h-3.5" /> Mark Read
-                      </button>
-                    )}
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!n.is_read && (
+                          <span className="w-2 h-2 rounded-full bg-[#B9FF66] border border-[#191A23] inline-block" title="Unread" />
+                        )}
+                        <span className="text-sm font-bold text-[#191A23]">{n.title}</span>
+                        <Badge variant={getSeverityBadge(n.severity)}>{n.notification_type}</Badge>
+                      </div>
+                      <p className="text-xs text-slate-600 leading-relaxed">{n.description}</p>
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 font-mono">
+                        <span>{n.created_at ? new Date(n.created_at).toLocaleString() : 'Recent'}</span>
+                        {n.resource && <span className="truncate max-w-sm">Resource: {n.resource}</span>}
+                      </div>
+                    </div>
                   </div>
-                )}
-              </div>
-            ))}
+
+                  {viewMode === 'mine' && (
+                    <div className="shrink-0">
+                      {n.is_read ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 px-3 py-1.5 rounded-xl bg-[#F3F3F3]">
+                          <Check className="w-3.5 h-3.5" /> Read
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleMarkRead(n)}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#191A23] bg-[#F3F3F3] hover:bg-[#B9FF66] px-3.5 py-2 rounded-xl border border-[#191A23]/20 transition-colors"
+                        >
+                          <Check className="w-3.5 h-3.5" /> Mark Read
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
 
-        <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 bg-slate-50/40">
+        <div className="glass-panel rounded-2xl px-5 py-3.5 flex items-center justify-between text-xs text-slate-600">
           <span>
             Page {data.page} of {data.total_pages} ({data.total} total)
           </span>

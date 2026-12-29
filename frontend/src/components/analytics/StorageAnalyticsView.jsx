@@ -183,6 +183,171 @@ export const StorageAnalyticsView = () => {
         </div>
       </div>
 
+      {/* Visual Analytics Charts (Curves, Donut, Grouped Bars) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Chart 1: Smooth Multi-Line Activity Curve */}
+        <div className="glass-panel rounded-3xl p-5 space-y-3 flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-[#191A23]">Traffic Trend Curve</h2>
+              <p className="text-[11px] text-slate-500">Uploads vs downloads over time</p>
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-[#B9FF66] text-[#191A23] text-[10px] font-bold">
+              Live
+            </span>
+          </div>
+          {trends.length === 0 ? (
+            <p className="text-xs text-slate-400 py-10 text-center">No trend events in selected range.</p>
+          ) : (() => {
+            const w = 320;
+            const h = 140;
+            const pad = 16;
+            const stepX = trends.length > 1 ? (w - pad * 2) / (trends.length - 1) : 0;
+            const toCurve = (key) => {
+              const pts = trends.map((t, i) => ({
+                x: pad + i * stepX,
+                y: h - pad - ((t[key] || 0) / maxTrend) * (h - pad * 2),
+              }));
+              let d = `M ${pts[0].x} ${pts[0].y}`;
+              for (let i = 1; i < pts.length; i += 1) {
+                const cx = (pts[i - 1].x + pts[i].x) / 2;
+                d += ` C ${cx} ${pts[i - 1].y}, ${cx} ${pts[i].y}, ${pts[i].x} ${pts[i].y}`;
+              }
+              return { d, pts };
+            };
+            const up = toCurve('uploads');
+            const dl = toCurve('downloads');
+            return (
+              <svg viewBox="0 0 320 140" className="w-full h-36 overflow-visible">
+                {[32, 68, 104].map((gy) => (
+                  <line key={gy} x1="12" y1={gy} x2="308" y2={gy} stroke="currentColor" strokeOpacity="0.1" strokeDasharray="4 4" />
+                ))}
+                <path d={dl.d} fill="none" stroke="#38BDF8" strokeWidth="2.6" strokeLinecap="round" className="animate-draw-curve" />
+                <path d={up.d} fill="none" stroke="#84CC16" strokeWidth="2.8" strokeLinecap="round" className="animate-draw-curve" />
+                {up.pts.map((p, i) => (
+                  <circle key={`u-${i}`} cx={p.x} cy={p.y} r="3" fill="#B9FF66" stroke="#191A23" strokeWidth="1.2" />
+                ))}
+              </svg>
+            );
+          })()}
+          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-600 font-medium">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#B9FF66] border border-[#191A23]" /> Uploads
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-sky-400" /> Downloads
+            </span>
+          </div>
+        </div>
+
+        {/* Chart 2: Storage Category Donut Ring */}
+        <div className="glass-panel rounded-3xl p-5 space-y-3 flex flex-col justify-between">
+          <div>
+            <h2 className="text-sm font-bold text-[#191A23]">Category Distribution</h2>
+            <p className="text-[11px] text-slate-500">Proportional share by stored bytes</p>
+          </div>
+          {(() => {
+            const totalCatBytes = Math.max(1, categories.reduce((acc, c) => acc + (c.bytes || 0), 0));
+            const palette = ['#B9FF66', '#191A23', '#38BDF8', '#A78BFA', '#F59E0B', '#94A3B8'];
+            const r = 42;
+            const circ = 2 * Math.PI * r;
+            let offsetAcc = 0;
+            return (
+              <div className="flex items-center gap-4 my-auto py-1">
+                <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
+                  <svg viewBox="0 0 110 110" className="w-full h-full -rotate-90">
+                    <circle cx="55" cy="55" r={r} stroke="currentColor" strokeOpacity="0.1" strokeWidth="14" fill="none" />
+                    {categories.filter((c) => c.bytes > 0).map((c, idx) => {
+                      const frac = c.bytes / totalCatBytes;
+                      const dash = frac * circ;
+                      const curOffset = offsetAcc;
+                      offsetAcc += dash;
+                      return (
+                        <circle
+                          key={c.category}
+                          cx="55"
+                          cy="55"
+                          r={r}
+                          fill="none"
+                          stroke={palette[idx % palette.length]}
+                          strokeWidth="14"
+                          strokeDasharray={`${dash} ${circ}`}
+                          strokeDashoffset={-curOffset}
+                        />
+                      );
+                    })}
+                  </svg>
+                  <div className="absolute text-center">
+                    <span className="block text-sm font-extrabold text-[#191A23] leading-none">
+                      {dbSum.total_stored_files ?? 0}
+                    </span>
+                    <span className="block text-[9.5px] text-slate-500 font-semibold mt-0.5">FILES</span>
+                  </div>
+                </div>
+                <div className="space-y-1.5 flex-1 min-w-0 text-[11px]">
+                  {categories.slice(0, 5).map((c, idx) => (
+                    <div key={c.category} className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 capitalize truncate text-slate-700 font-medium">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: palette[idx % palette.length] }}
+                        />
+                        {c.category}
+                      </span>
+                      <span className="font-mono text-slate-500 shrink-0">{c.count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+            <span>Total DB Bytes</span>
+            <span className="font-mono font-bold text-[#191A23]">{formatBytes(dbSum.total_used_bytes)}</span>
+          </div>
+        </div>
+
+        {/* Chart 3: Daily Operations Grouped Vertical Bars */}
+        <div className="glass-panel rounded-3xl p-5 space-y-3 flex flex-col justify-between">
+          <div>
+            <h2 className="text-sm font-bold text-[#191A23]">Daily Volume Bars</h2>
+            <p className="text-[11px] text-slate-500">Recent {Math.min(7, trends.length)} active dates</p>
+          </div>
+          {trends.length === 0 ? (
+            <p className="text-xs text-slate-400 py-10 text-center">No daily bar data available.</p>
+          ) : (
+            <div className="h-36 flex items-end justify-between gap-2 px-1 pt-3">
+              {trends.slice(-7).map((t, idx) => {
+                const upH = t.uploads > 0 ? Math.max(12, Math.round((t.uploads / maxTrend) * 100)) : 4;
+                const dlH = t.downloads > 0 ? Math.max(12, Math.round((t.downloads / maxTrend) * 100)) : 4;
+                return (
+                  <div key={t.date} className="flex-1 flex flex-col items-center justify-end h-full gap-1.5">
+                    <div className="flex items-end justify-center gap-1 h-[96px] w-full">
+                      <div
+                        className="w-2.5 rounded-t-md bg-[#B9FF66] border border-[#191A23]/40 animate-bar-grow"
+                        style={{ height: `${upH}%`, animationDelay: `${idx * 60}ms` }}
+                        title={`${t.date}: ${t.uploads} uploads`}
+                      />
+                      <div
+                        className="w-2.5 rounded-t-md bg-[#191A23] animate-bar-grow"
+                        style={{ height: `${dlH}%`, animationDelay: `${idx * 60 + 40}ms` }}
+                        title={`${t.date}: ${t.downloads} downloads`}
+                      />
+                    </div>
+                    <span className="text-[9.5px] font-mono text-slate-500">
+                      {(t.date || '').slice(5)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+            <span>Uploads (Lime) · Downloads (Charcoal)</span>
+          </div>
+        </div>
+      </div>
+
       {/* Category Chart & Upload/Download Trends */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
