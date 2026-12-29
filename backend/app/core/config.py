@@ -24,10 +24,25 @@ class Settings(BaseSettings):
     LOGIN_RATE_LIMIT_MAX_ATTEMPTS: int = 15
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
     ENABLE_DEMO_SEED: bool = True
+    DEMO_MODE_ENABLED: Optional[bool] = None
+    DEMO_USER_EMAIL: Optional[str] = None
+    DEMO_USER_PASSWORD: Optional[str] = None
+    DEMO_ORG_EMAIL: Optional[str] = None
+    DEMO_ORG_PASSWORD: Optional[str] = None
+    DEMO_EXTERNAL_EMAIL: Optional[str] = None
+    DEMO_EXTERNAL_PASSWORD: Optional[str] = None
+    DEMO_ADMIN_EMAIL: Optional[str] = None
+    DEMO_EXPOSE_PASSWORDS: bool = False
 
     @property
     def allow_demo_seeding(self) -> bool:
         return (not self.is_production) and bool(self.ENABLE_DEMO_SEED)
+
+    @property
+    def is_demo_mode_enabled(self) -> bool:
+        if self.DEMO_MODE_ENABLED is not None:
+            return bool(self.DEMO_MODE_ENABLED)
+        return self.allow_demo_seeding
 
     @property
     def cookie_samesite(self) -> str:

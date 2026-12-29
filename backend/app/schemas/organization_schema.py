@@ -103,3 +103,58 @@ class OrganizationAdminSummary(BaseModel):
 class OrganizationAdminUpdateRequest(BaseModel):
     is_active: Optional[bool] = None
     storage_quota_bytes: Optional[int] = Field(default=None, ge=1048576, le=1099511627776)
+
+
+class TeamCreateRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    description: Optional[str] = Field(default=None, max_length=300)
+
+
+class TeamMemberAssignRequest(BaseModel):
+    user_id: str
+    team_role: str = Field(default="member")  # admin | member | viewer
+
+
+class TeamMemberRoleUpdateRequest(BaseModel):
+    team_role: str  # admin | member | viewer
+
+
+class TeamMemberSummary(BaseModel):
+    id: str
+    team_id: str
+    user_id: str
+    email: str
+    full_name: str
+    team_role: str
+    created_at: datetime
+
+
+class TeamResponse(BaseModel):
+    id: str
+    organization_id: str
+    name: str
+    description: Optional[str] = None
+    member_count: int = 0
+    shared_folders_count: int = 0
+    members: List[TeamMemberSummary] = []
+    created_at: datetime
+    updated_at: datetime
+
+
+class FolderShareCreateRequest(BaseModel):
+    team_id: Optional[str] = None
+    shared_with_user_id: Optional[str] = None
+    access_level: str = Field(default="viewer")  # viewer | editor
+
+
+class FolderShareResponse(BaseModel):
+    id: str
+    folder_id: str
+    organization_id: str
+    team_id: Optional[str] = None
+    team_name: Optional[str] = None
+    shared_with_user_id: Optional[str] = None
+    shared_with_email: Optional[str] = None
+    access_level: str
+    is_revoked: bool = False
+    created_at: datetime

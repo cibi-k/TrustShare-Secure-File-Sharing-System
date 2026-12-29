@@ -1,5 +1,5 @@
 import React from 'react';
-import { Folder as FolderIcon, FolderPlus, Pencil, Trash2, ArrowRight } from 'lucide-react';
+import { Folder as FolderIcon, FolderPlus, Pencil, Trash2, ArrowRight, Share2 } from 'lucide-react';
 import { EditorialHeading } from '../ui/EditorialHeading';
 import { Button } from '../ui/Button';
 import { SplitConfirmButton } from '../ui/SplitConfirmButton';
@@ -9,6 +9,7 @@ export const FoldersView = ({
   isReadOnly = false,
   onOpenNewFolder,
   onEditFolder,
+  onShareFolder,
   onDeleteFolder,
   onOpenFolderInFiles,
   headingId,
@@ -79,6 +80,17 @@ export const FoldersView = ({
 
                 {!isReadOnly && (
                   <div className="flex items-center gap-1.5">
+                    {folder.organization_id && onShareFolder && (
+                      <button
+                        type="button"
+                        onClick={() => onShareFolder(folder)}
+                        aria-label={`Share folder ${folder.name}`}
+                        className="p-1.5 rounded-lg text-[#15803D] hover:text-[#166534] hover:bg-[#DCFCE7]/70 transition-colors"
+                        title="Share folder with team or member"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onEditFolder(folder)}

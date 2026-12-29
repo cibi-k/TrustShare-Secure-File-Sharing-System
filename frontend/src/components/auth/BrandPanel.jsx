@@ -98,17 +98,17 @@ export const BrandPanel = () => {
         </div>
 
         <p className="mt-3 sm:mt-4 lg:mt-6 font-serif text-xl sm:text-2xl lg:text-3xl font-semibold tracking-tight text-[#DCFCE7]">
-          Secure. Share. Trust.
+          Secure. Share. Collaborate.
         </p>
-        <p className="hidden sm:block mt-2 text-xs sm:text-sm text-white/75 max-w-xs leading-relaxed">
-          Private encrypted file exchange protected by AES-256-GCM and verified access policies.
+        <p className="hidden sm:block mt-2 text-xs sm:text-sm text-white/80 max-w-xs leading-relaxed">
+          Your trusted workspace for secure file sharing and collaboration.
         </p>
       </div>
 
       {/* Subtle Footer Alignment Spacer on Desktop */}
-      <div className="relative z-10 hidden lg:flex items-center justify-between text-[11px] text-[#DCFCE7]/60 tracking-wide">
-        <span>END-TO-END VAULT</span>
-        <span>ZERO-TRUST ACCESS</span>
+      <div className="relative z-10 hidden lg:flex items-center justify-between text-[11px] text-[#DCFCE7]/65 tracking-wide">
+        <span>PRIVATE WORKSPACE</span>
+        <span>ROLE-BASED ACCESS</span>
       </div>
     </aside>
   );

@@ -52,6 +52,7 @@ def ensure_milestone2_schema(target_engine=engine) -> None:
             ("created_by_user_id", "VARCHAR(36)"),
             ("is_revoked", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
             ("organization_id", "VARCHAR(36)"),
+            ("team_id", "VARCHAR(36)"),
             ("share_scope", "VARCHAR(20) NOT NULL DEFAULT 'external'"),
             ("invitation_status", "VARCHAR(20) NOT NULL DEFAULT 'accepted'"),
         ],

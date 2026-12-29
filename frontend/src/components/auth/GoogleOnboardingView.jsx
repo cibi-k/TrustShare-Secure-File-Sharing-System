@@ -126,7 +126,7 @@ export const GoogleOnboardingView = ({
             <User className="w-4 h-4 text-[#166534]" aria-hidden="true" />
             <span className="text-xs font-semibold text-[#101722]">Individual</span>
           </div>
-          <p className="text-[11px] text-[#344256] mt-1">Personal encrypted vault</p>
+          <p className="text-[11px] text-[#344256] mt-1">Personal secure workspace</p>
         </button>
 
         <button

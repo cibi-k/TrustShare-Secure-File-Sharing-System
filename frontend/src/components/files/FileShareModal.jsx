@@ -10,6 +10,8 @@ export const FileShareModal = ({ isOpen, onClose, file, isOrganization = false }
   const [shareScope, setShareScope] = useState(isOrganization ? 'internal' : 'external');
   const [expiresInHours, setExpiresInHours] = useState(72);
   const [recipientEmail, setRecipientEmail] = useState('');
+  const [selectedTeamId, setSelectedTeamId] = useState('');
+  const [orgTeams, setOrgTeams] = useState([]);
   const [shareData, setShareData] = useState(null);
   const [existingShares, setExistingShares] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -32,8 +34,18 @@ export const FileShareModal = ({ isOpen, onClose, file, isOrganization = false }
 
   useEffect(() => {
     if (isOpen && file) {
-      setShareScope(file.organization_id || isOrganization ? 'internal' : 'external');
+      const orgContext = Boolean(file.organization_id || isOrganization);
+      setShareScope(orgContext ? 'internal' : 'external');
+      setSelectedTeamId('');
       fetchShares();
+      if (orgContext) {
+        api
+          .get('/organizations/teams')
+          .then((res) => setOrgTeams(res.data || []))
+          .catch(() => setOrgTeams([]));
+      } else {
+        setOrgTeams([]);
+      }
     }
   }, [isOpen, file, isOrganization]);
 
@@ -48,13 +60,17 @@ export const FileShareModal = ({ isOpen, onClose, file, isOrganization = false }
       };
       if (file.organization_id || isOrganization) {
         payload.share_scope = shareScope;
+        if (shareScope === 'internal' && selectedTeamId) {
+          payload.team_id = selectedTeamId;
+        }
       }
-      if (recipientEmail.trim()) {
+      if (recipientEmail.trim() && !(shareScope === 'internal' && selectedTeamId)) {
         payload.shared_with_email = recipientEmail.trim();
       }
       const res = await api.post(`/files/${file.id}/share`, payload);
       setShareData(res.data);
       setRecipientEmail('');
+      setSelectedTeamId('');
       fetchShares();
     } catch (err) {
       setError(err.response?.data?.detail || 'Failed to generate share link.');
@@ -152,19 +168,45 @@ export const FileShareModal = ({ isOpen, onClose, file, isOrganization = false }
               </div>
             )}
 
-            <Input
-              label={
-                (file?.organization_id || isOrganization) && shareScope === 'internal'
-                  ? 'Teammate email (optional for org link)'
-                  : 'Recipient email (optional — sends invitation)'
-              }
-              type="email"
-              name="recipientEmail"
-              icon={Mail}
-              placeholder={shareScope === 'external' ? 'partner@external.com' : 'teammate@company.com'}
-              value={recipientEmail}
-              onChange={(e) => setRecipientEmail(e.target.value)}
-            />
+            {(file?.organization_id || isOrganization) && shareScope === 'internal' && orgTeams.length > 0 && (
+              <div>
+                <label
+                  htmlFor="file-share-team-select"
+                  className="block text-xs font-medium text-slate-700 mb-1.5"
+                >
+                  Target Organization Team (optional)
+                </label>
+                <select
+                  id="file-share-team-select"
+                  value={selectedTeamId}
+                  onChange={(e) => setSelectedTeamId(e.target.value)}
+                  className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800 focus:outline-none focus:border-[#15803D]"
+                >
+                  <option value="">Share by email or internal link instead</option>
+                  {orgTeams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      Team: {t.name} ({t.member_count} member{t.member_count === 1 ? '' : 's'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {!(file?.organization_id || isOrganization ? shareScope === 'internal' && selectedTeamId : false) && (
+              <Input
+                label={
+                  (file?.organization_id || isOrganization) && shareScope === 'internal'
+                    ? 'Teammate email (optional for org link)'
+                    : 'Recipient email (optional — sends invitation)'
+                }
+                type="email"
+                name="recipientEmail"
+                icon={Mail}
+                placeholder={shareScope === 'external' ? 'partner@external.com' : 'teammate@company.com'}
+                value={recipientEmail}
+                onChange={(e) => setRecipientEmail(e.target.value)}
+              />
+            )}
 
             {/* Permissions */}
             <div>
@@ -299,7 +341,9 @@ export const FileShareModal = ({ isOpen, onClose, file, isOrganization = false }
                     </span>
                     <span className="text-slate-400 shrink-0">·</span>
                     <span className="text-slate-500 truncate">
-                      {s.shared_with_email || `Token ${s.share_token.slice(0, 8)}...`}
+                      {s.team_id
+                        ? `Team: ${orgTeams.find((t) => t.id === s.team_id)?.name || 'Org Team'}`
+                        : s.shared_with_email || `Token ${s.share_token.slice(0, 8)}...`}
                     </span>
                   </div>
                   <button

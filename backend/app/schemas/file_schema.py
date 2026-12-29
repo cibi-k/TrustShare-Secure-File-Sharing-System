@@ -37,6 +37,7 @@ class FileShareRequest(BaseModel):
     expires_in_hours: Optional[int] = Field(default=72, ge=1, le=8760)
     shared_with_email: Optional[EmailStr] = None
     share_scope: Optional[str] = Field(default=None, max_length=20)  # internal | external | link
+    team_id: Optional[str] = None
 
 
 class FilePermissionUpdate(BaseModel):
@@ -64,6 +65,7 @@ class FilePermissionSummary(BaseModel):
     share_token: str
     share_url: str
     shared_with_email: Optional[str] = None
+    team_id: Optional[str] = None
     expires_at: Optional[datetime] = None
     is_revoked: bool
     created_at: datetime

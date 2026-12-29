@@ -29,6 +29,7 @@ export const SharedLinkLanding = ({
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [accepting, setAccepting] = useState(false);
+  const [declining, setDeclining] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
@@ -89,6 +90,19 @@ export const SharedLinkLanding = ({
       setError(err.response?.data?.detail || 'Unable to accept this invitation.');
     } finally {
       setAccepting(false);
+    }
+  };
+
+  const handleDeclineAuthenticated = async () => {
+    setDeclining(true);
+    setError('');
+    try {
+      await api.post(`/files/invitations/${shareToken}/decline`);
+      onBackToApp?.();
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Unable to decline this invitation.');
+    } finally {
+      setDeclining(false);
     }
   };
 
@@ -247,16 +261,27 @@ export const SharedLinkLanding = ({
 
             {/* Authenticated acceptance OR new External account setup */}
             {currentUser ? (
-              <Button
-                variant="secondary"
-                size="md"
-                icon={UserCheck}
-                isLoading={accepting}
-                onClick={handleAcceptAuthenticated}
-                className="w-full"
-              >
-                Accept Invitation into Shared With Me
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  variant="secondary"
+                  size="md"
+                  icon={UserCheck}
+                  isLoading={accepting}
+                  onClick={handleAcceptAuthenticated}
+                  className="w-full"
+                >
+                  Accept Invitation into Shared With Me
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  isLoading={declining}
+                  onClick={handleDeclineAuthenticated}
+                  className="w-full text-rose-700 hover:bg-rose-50"
+                >
+                  Decline Invitation
+                </Button>
+              </div>
             ) : metadata.shared_with_email ? (
               metadata.existing_account ? (
                 <Button

@@ -4,8 +4,10 @@ from typing import List, Optional
 from app.core.database import get_db
 from app.models.folder import Folder
 from app.models.file import File
+from app.models.organization import FolderPermission, OrganizationMember, Team, TeamMember
 from app.models.user import User
 from app.schemas.folder_schema import FolderCreate, FolderResponse, FolderUpdate
+from app.schemas.organization_schema import FolderShareCreateRequest, FolderShareResponse
 from app.services.audit_service import record_event
 from app.services.auth_service import get_current_user, require_not_guest
 from app.services.organization_service import require_org_membership
@@ -337,3 +339,189 @@ def delete_folder(
     )
 
     return {"message": f"Folder '{folder_name}' deleted successfully"}
+
+
+def _serialize_folder_share(db: Session, perm: FolderPermission) -> FolderShareResponse:
+    team_name = None
+    if perm.team_id:
+        team = db.query(Team).filter(Team.id == perm.team_id).first()
+        team_name = team.name if team else None
+    user_email = None
+    if perm.shared_with_user_id:
+        u = db.query(User).filter(User.id == perm.shared_with_user_id).first()
+        user_email = u.email if u else None
+    return FolderShareResponse(
+        id=perm.id,
+        folder_id=perm.folder_id,
+        organization_id=perm.organization_id,
+        team_id=perm.team_id,
+        team_name=team_name,
+        shared_with_user_id=perm.shared_with_user_id,
+        shared_with_email=user_email,
+        access_level=perm.access_level,
+        is_revoked=bool(perm.is_revoked),
+        created_at=perm.created_at,
+    )
+
+
+@router.get("/{folder_id}/shares", response_model=List[FolderShareResponse])
+def list_folder_shares(
+    folder_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_not_guest),
+):
+    """List team and teammate shares configured on an organization folder."""
+    folder = db.query(Folder).filter(Folder.id == folder_id).first()
+    if not folder or not folder.organization_id:
+        raise HTTPException(status_code=404, detail="Organization folder not found")
+    require_org_membership(db, user=current_user, organization_id=folder.organization_id, request=request)
+    perms = (
+        db.query(FolderPermission)
+        .filter(FolderPermission.folder_id == folder.id, FolderPermission.is_revoked == False)
+        .order_by(FolderPermission.created_at.desc())
+        .all()
+    )
+    return [_serialize_folder_share(db, p) for p in perms]
+
+
+@router.post("/{folder_id}/share", response_model=FolderShareResponse, status_code=status.HTTP_201_CREATED)
+def share_organization_folder(
+    folder_id: str,
+    share_in: FolderShareCreateRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_not_guest),
+):
+    """Share an organization folder with a specific Team or active Organization member."""
+    folder = db.query(Folder).filter(Folder.id == folder_id).first()
+    if not folder or not folder.organization_id:
+        raise HTTPException(status_code=404, detail="Organization folder not found")
+
+    _org, member = require_org_membership(
+        db,
+        user=current_user,
+        organization_id=folder.organization_id,
+        allowed_roles=("owner", "manager", "member"),
+        request=request,
+    )
+    if folder.owner_id != current_user.id and member.member_role not in ("owner", "manager"):
+        raise HTTPException(status_code=403, detail="Only folder owner or organization Owner/Manager can share folders.")
+
+    access_level = (share_in.access_level or "viewer").strip().lower()
+    if access_level not in ("viewer", "editor"):
+        raise HTTPException(status_code=400, detail="access_level must be 'viewer' or 'editor'.")
+
+    if not share_in.team_id and not share_in.shared_with_user_id:
+        raise HTTPException(status_code=400, detail="Provide either team_id or shared_with_user_id.")
+
+    target_team = None
+    if share_in.team_id:
+        target_team = (
+            db.query(Team)
+            .filter(Team.id == share_in.team_id, Team.organization_id == folder.organization_id, Team.is_active == True)
+            .first()
+        )
+        if not target_team:
+            raise HTTPException(status_code=404, detail="Target team not found in this organization.")
+
+    target_user_id = None
+    if share_in.shared_with_user_id:
+        org_m = (
+            db.query(OrganizationMember)
+            .filter(
+                OrganizationMember.organization_id == folder.organization_id,
+                OrganizationMember.user_id == share_in.shared_with_user_id,
+                OrganizationMember.status == "active",
+            )
+            .first()
+        )
+        if not org_m:
+            raise HTTPException(status_code=404, detail="Target user is not an active member of this organization.")
+        target_user_id = org_m.user_id
+
+    existing = (
+        db.query(FolderPermission)
+        .filter(
+            FolderPermission.folder_id == folder.id,
+            FolderPermission.team_id == (target_team.id if target_team else None),
+            FolderPermission.shared_with_user_id == target_user_id,
+            FolderPermission.is_revoked == False,
+        )
+        .first()
+    )
+    if existing:
+        existing.access_level = access_level
+        db.add(existing)
+        perm = existing
+    else:
+        perm = FolderPermission(
+            folder_id=folder.id,
+            organization_id=folder.organization_id,
+            team_id=target_team.id if target_team else None,
+            shared_with_user_id=target_user_id,
+            access_level=access_level,
+            created_by_user_id=current_user.id,
+            is_revoked=False,
+        )
+        db.add(perm)
+
+    target_label = target_team.name if target_team else target_user_id
+    record_event(
+        db,
+        action="FOLDER_SHARED",
+        details=f"Shared folder '{folder.name}' with {target_label} ({access_level})",
+        user=current_user,
+        organization_id=folder.organization_id,
+        resource=folder.name,
+        status="SUCCESS",
+        activity_category="SHARING",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+    db.refresh(perm)
+    return _serialize_folder_share(db, perm)
+
+
+@router.delete("/shares/{share_id}")
+def revoke_folder_share(
+    share_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_not_guest),
+):
+    """Revoke a team or teammate share permission on an organization folder."""
+    perm = db.query(FolderPermission).filter(FolderPermission.id == share_id).first()
+    if not perm:
+        raise HTTPException(status_code=404, detail="Folder share permission not found.")
+    folder = db.query(Folder).filter(Folder.id == perm.folder_id).first()
+    if not folder:
+        raise HTTPException(status_code=404, detail="Folder not found.")
+
+    _org, member = require_org_membership(
+        db,
+        user=current_user,
+        organization_id=perm.organization_id,
+        allowed_roles=("owner", "manager", "member"),
+        request=request,
+    )
+    if folder.owner_id != current_user.id and member.member_role not in ("owner", "manager"):
+        raise HTTPException(status_code=403, detail="Only folder owner or organization Owner/Manager can revoke folder shares.")
+
+    perm.is_revoked = True
+    db.add(perm)
+    record_event(
+        db,
+        action="FOLDER_SHARE_REVOKED",
+        details=f"Revoked folder share on '{folder.name}'",
+        user=current_user,
+        organization_id=perm.organization_id,
+        resource=folder.name,
+        status="SUCCESS",
+        activity_category="SHARING",
+        request=request,
+        commit=False,
+    )
+    db.commit()
+    return {"message": "Folder share permission revoked."}

@@ -202,6 +202,125 @@ def _clear_login_failures(client_key: str) -> None:
         _failed_login_attempts.pop(client_key, None)
 
 
+@router.get("/demo-accounts")
+def get_demo_accounts_status(db: Session = Depends(get_db)):
+    """
+    Expose honest availability & instructions for mentor demonstration accounts.
+    Inspects actual database records; never auto-provisions privileged users or exposes Admin passwords.
+    """
+    if not settings.is_demo_mode_enabled:
+        return {
+            "demo_mode": False,
+            "environment": settings.ENVIRONMENT,
+            "accounts": [],
+        }
+
+    from app.services.organization_service import get_primary_organization_membership
+    from app.services.auth_service import is_admin_role, is_external_role
+
+    dev_defaults = (not settings.is_production) and settings.allow_demo_seeding
+    can_expose_non_admin_pw = dev_defaults or bool(settings.DEMO_EXPOSE_PASSWORDS)
+
+    specs = [
+        {
+            "role_key": "individual",
+            "label": "User",
+            "login_portal": "individual",
+            "description": "Personal vault with folder hierarchy, file sharing, starred files, and storage tracking.",
+            "email": (settings.DEMO_USER_EMAIL or ("intern@trustshare.io" if dev_defaults else "")).strip().lower() or None,
+            "candidate_pw": settings.DEMO_USER_PASSWORD or ("UserPassword123!" if dev_defaults else None),
+            "allow_pw_expose": can_expose_non_admin_pw,
+            "missing_hint": "Individual demo user is not provisioned in this environment.",
+            "no_pw_hint": "Enter your provisioned Individual User password or continue with Google.",
+        },
+        {
+            "role_key": "organization",
+            "label": "Organization",
+            "login_portal": "organization",
+            "description": "Company workspace with teams, team roles, member invitations, shared folders, and org audit logs.",
+            "email": (settings.DEMO_ORG_EMAIL or ("org.demo@trustshare.io" if dev_defaults else "")).strip().lower() or None,
+            "candidate_pw": settings.DEMO_ORG_PASSWORD or ("OrgPassword123!" if dev_defaults else None),
+            "allow_pw_expose": can_expose_non_admin_pw,
+            "missing_hint": "Organization demo workspace is not provisioned in this environment.",
+            "no_pw_hint": "Enter your Organization workspace owner password.",
+        },
+        {
+            "role_key": "external",
+            "label": "External User",
+            "login_portal": "external",
+            "description": "Collaborator sandbox scoped strictly to invited and authorized shared files.",
+            "email": (settings.DEMO_EXTERNAL_EMAIL or ("guest@trustshare.io" if dev_defaults else "")).strip().lower() or None,
+            "candidate_pw": settings.DEMO_EXTERNAL_PASSWORD or ("GuestPassword123!" if dev_defaults else None),
+            "allow_pw_expose": can_expose_non_admin_pw,
+            "missing_hint": "External collaborator demo account is not provisioned in this environment.",
+            "no_pw_hint": "Accept a share invitation email or sign in with your external collaborator password.",
+        },
+        {
+            "role_key": "admin",
+            "label": "Administrator",
+            "login_portal": "admin",
+            "description": "Platform governance console for users, permissions, security monitoring, and system audit logs.",
+            "email": (settings.DEMO_ADMIN_EMAIL or ("admin@trustshare.io" if dev_defaults else "")).strip().lower() or None,
+            "candidate_pw": None,  # Security rule: NEVER expose administrator password via public endpoint
+            "allow_pw_expose": False,
+            "missing_hint": "Administrator demo account is not provisioned in this environment.",
+            "no_pw_hint": "Administrator password is hidden for security. Use your authorized mentor/admin credential.",
+        },
+    ]
+
+    results = []
+    for spec in specs:
+        email = spec["email"]
+        user = get_user_by_email(db, email) if email else None
+        is_ready = False
+        if user and user.is_active:
+            rk = spec["role_key"]
+            if rk == "admin":
+                is_ready = is_admin_role(user.role)
+            elif rk == "external":
+                is_ready = is_external_role(user.role)
+            elif rk == "organization":
+                is_ready = ((user.role or "").strip().lower() == "organization") or (
+                    get_primary_organization_membership(db, user) is not None
+                )
+            else:
+                is_ready = (not is_admin_role(user.role)) and (not is_external_role(user.role)) and (
+                    (user.role or "").strip().lower() != "organization"
+                )
+
+        verified_pw = None
+        if is_ready and spec["allow_pw_expose"] and spec["candidate_pw"] and user and user.hashed_password:
+            try:
+                if verify_password(spec["candidate_pw"], user.hashed_password):
+                    verified_pw = spec["candidate_pw"]
+            except Exception:
+                verified_pw = None
+
+        results.append(
+            {
+                "role_key": spec["role_key"],
+                "label": spec["label"],
+                "login_portal": spec["login_portal"],
+                "description": spec["description"],
+                "email": user.email if (is_ready and user) else email,
+                "password": verified_pw,
+                "available": bool(is_ready),
+                "status_label": "Available" if is_ready else "Unavailable",
+                "access_instructions": (
+                    "Select this role to pre-fill email and test workspace sign-in."
+                    if (is_ready and verified_pw)
+                    else (spec["no_pw_hint"] if is_ready else spec["missing_hint"])
+                ),
+            }
+        )
+
+    return {
+        "demo_mode": True,
+        "environment": settings.ENVIRONMENT,
+        "accounts": results,
+    }
+
+
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(user_in: UserCreate, request: Request, db: Session = Depends(get_db)):
     """Register a new non-privileged TrustShare account (Individual, Organization, or External)."""

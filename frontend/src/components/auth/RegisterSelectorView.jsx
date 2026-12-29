@@ -80,7 +80,7 @@ export const RegisterSelectorView = ({
               />
             </div>
             <p className="text-xs text-[#344256] mt-0.5 leading-relaxed">
-              Personal encrypted file storage, smart folders, and link sharing.
+              Personal secure file storage, smart folders, and controlled sharing.
             </p>
           </div>
         </button>

@@ -10,7 +10,7 @@ from app.models.notification import Notification
 from app.models.security_event import SecurityEvent
 from app.models.email_token import EmailToken
 from app.models.email_log import EmailDeliveryLog
-from app.models.organization import Organization, OrganizationMember
+from app.models.organization import Organization, OrganizationMember, Team, TeamMember, FolderPermission
 
 __all__ = [
     "Base",
@@ -27,4 +27,7 @@ __all__ = [
     "EmailDeliveryLog",
     "Organization",
     "OrganizationMember",
+    "Team",
+    "TeamMember",
+    "FolderPermission",
 ]
