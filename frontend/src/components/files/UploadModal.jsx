@@ -545,22 +545,6 @@ export const UploadModal = ({
           </div>
         )}
 
-        {/* Bottom Overall Progress Pill Bar */}
-        <div className="space-y-2 pt-1">
-          <div className="flex items-center justify-between text-[11.5px] font-semibold">
-            <span className="text-[#191A23]/65">
-              {totalFiles > 0 ? `${formatMB(uploadedBytes)} of ${formatMB(totalBytes)}` : 'Ready to upload'}
-            </span>
-            <span className="text-[#191A23] font-bold tabular-nums">{overallPct}%</span>
-          </div>
-          <div className="w-full h-3 rounded-full bg-[#F3F3F3] border border-[#191A23]/10 overflow-hidden p-0.5">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#191A23] to-[#B9FF66] transition-[width] duration-200 ease-out"
-              style={{ width: `${overallPct}%` }}
-            />
-          </div>
-        </div>
-
         {/* Action Footer */}
         <div className="flex items-center gap-2.5 pt-1">
           <button
