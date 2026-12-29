@@ -158,11 +158,11 @@ export const LoginForm = ({
     <div className="w-full">
       {/* Form Header */}
       <div className="mb-5">
-        <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-[#191A23]">
-          Welcome back!
+        <h1 className="font-['Space_Grotesk','Plus_Jakarta_Sans',sans-serif] text-[28px] sm:text-[32px] font-bold tracking-[-0.03em] text-[#191A23] leading-tight">
+          Welcome back
         </h1>
-        <p className="text-sm text-[#191A23]/65 mt-1">
-          Sign in to continue to TrustShare.
+        <p className="font-['Plus_Jakarta_Sans','Inter',sans-serif] text-sm text-[#191A23]/65 mt-1">
+          Sign in to open your private files.
         </p>
       </div>
 
