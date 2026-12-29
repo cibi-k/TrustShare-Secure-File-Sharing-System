@@ -287,8 +287,8 @@ export const UploadModal = ({
             onClick={() => !uploading && fileInputRef.current?.click()}
             className={`group relative flex flex-col items-center justify-center text-center rounded-2xl border-2 border-dashed transition-all duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#B9FF66] ${
               hasQueuedFiles
-                ? 'w-full max-w-[244px] aspect-[5/4] p-4'
-                : 'w-full max-w-[264px] sm:max-w-[276px] aspect-square p-5'
+                ? 'w-full max-w-[280px] py-5 px-4'
+                : 'w-full max-w-[292px] aspect-square p-5'
             } ${uploading ? 'cursor-default opacity-80' : 'cursor-pointer'} ${
               isDragging
                 ? 'border-[#191A23] bg-[#B9FF66]/75 scale-[1.02] shadow-[0_12px_30px_-10px_rgba(21,128,61,0.32)]'
@@ -350,7 +350,7 @@ export const UploadModal = ({
                 browse device
               </span>
             </p>
-            <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-[#191A23]/15 text-[10px] font-medium text-[#191A23]">
+            <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 border border-[#191A23]/15 text-[10px] font-semibold text-[#191A23] whitespace-nowrap">
               <ShieldCheck className="w-3 h-3 text-[#191A23] shrink-0" aria-hidden="true" />
               <span>SHA-256 · AES-256-GCM · Max 50 MB</span>
             </div>
